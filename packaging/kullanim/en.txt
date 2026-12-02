@@ -1,0 +1,34 @@
+﻿KASA Mirror 1.0.0
+Publisher: KASA Family Apps
+
+Note: this translation is for information only and has not been legally reviewed. The original Turkish text is installed as KULLANIM.txt in the program folder.
+
+KASA Mirror shows the screen of Android devices (phones, tablets, foldables) on your computer over USB and lets you control them with the mouse and keyboard.
+
+USAGE
+- USB debugging must be turned on on your device.
+- KASA Mirror does not install a permanent app on the device. It runs a small server temporarily; it closes when the connection ends.
+- The software is provided "as is". No warranty is given for any consequences of its use.
+- Use it only on your own devices or with the owner's permission.
+
+COPYRIGHT
+KASA Mirror is free software, provided under the GNU General Public License, version 3 or any later version (GPL-3.0-or-later), without any warranty. Under that licence you may use, study, change and share it. The KASA Mirror name and logo are not covered by that licence. The licence text is in the licenses folder.
+This text does not restrict your rights over the Qt and FFmpeg libraries (see below).
+
+THIRD-PARTY COMPONENTS
+KASA Mirror uses the following components under their own licences:
+- Qt 6 and Qt for Python (PySide6) 6.12.0: LGPL-3.0
+- FFmpeg libraries (KASA Mirror's own build from the official source, n9.0.1): LGPL-2.1 or later
+- Python runtime: PSF License
+- Some components inside Qt (for example Emoji Segmenter, Apache Tika data): Apache-2.0
+- PyInstaller bootloader: GPL-2.0-or-later, with linking exception
+The full list, versions and licence texts are in THIRD_PARTY_NOTICES.md and the licenses folder in the installation folder.
+
+LGPL REQUIREMENT
+The Qt and FFmpeg libraries are separate DLL files in the "_internal\PySide6 (Qt) / _internal\ffmpeg (FFmpeg)" folder. You can replace them with your own (compatible) version; KASA Mirror does not lock these files. Addresses for the source code of these libraries are in the "written offer for source code" section of THIRD_PARTY_NOTICES.md.
+
+ADB (ANDROID PLATFORM-TOOLS)
+To connect your phone or tablet, you need to install Google's free ADB tool. If a compatible, trusted ADB is already on your computer, it is used and is not downloaded again. Otherwise, Setup offers the download, which you can skip; the program offers it again later. The download starts only when you accept Google's Android SDK License Agreement, and the file's size, integrity and Google LLC digital signature are verified. The downloaded copy is placed in the %LOCALAPPDATA%\KASA Mirror\platform-tools folder. Uninstalling also deletes the application settings, caches and temporary files, the downloaded ADB tool and the licence acceptance record; if that ADB copy is still running, it is closed first. Files you save, other ADB installations and phone connection records are not touched.
+
+INSTALLER SIGNATURE
+This installer is not digitally signed; Windows SmartScreen may show an "unknown publisher" warning.

@@ -1,0 +1,267 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KASA Family Apps (Emre Doğan)
+"""The menu bar of a window: Görünüm, Yakalama, Dosyalar, Ayarlar.
+
+WHAT EACH MENU HOLDS IS DECIDED IN ONE PLACE: the LAYOUT table below. To add an entry, move it to another menu or change its order, edit that table (nothing else): an entry names an
+action by its id, which is the translation key of its label (for example "fit.fit"). The arms only offer actions; the workspace decides where they show up. Lasting preferences live in
+the Settings window (Ayarlar menu) and are not repeated here; their actions keep their toolbar buttons and shortcuts (see HIDDEN).
+
+* An id that the phone in front offers becomes that phone's QAction (the same one its toolbar button uses, so shortcut, check mark and enabled state are shared).
+* An id that no phone offers (no phone is open) is shown greyed out, so the menus always show what exists and a menu never "disappears".
+* A few window-wide entries are built here (Ayrı pencerede aç, the multi view, the file window, Ayarlar and the zoom row).
+* An action an arm offers that neither the table nor HIDDEN names still appears, at the end of the menu of its `group` (so a new arm's action is never lost).
+
+Alt+letter opens a menu. It must never be a letter an action shortcut uses (Alt+F, Alt+G, Alt+L, Alt+P and Alt+S belong to actions)."""
+from __future__ import annotations
+
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import QMenu, QMenuBar, QWidgetAction
+
+from ...ports import texts, tr
+
+SEP = ("sep",)
+MAGNET_INFO = ("magnetinfo",)   # the permanent information row about separating magnetic windows (magnet_hint.py)
+ZOOM = ("zoomrow",)           # the one-line zoom control (zoom_row.py): label, minus, percentage, plus, reset
+
+
+def section(key: str):
+    """A heading inside a menu (not clickable): it names what the entries below it act on."""
+    return ("section", key)
+
+
+def sub(key: str, *items):
+    """A submenu with a translated title."""
+    return ("sub", key, items)
+
+
+# menu key -> title key. The order is the order of the bar.
+GROUPS = (("view", "menu.view"), ("capture", "menu.capture"), ("files", "menu.files"), ("settings", "menu.settings"))
+
+LAYOUT = {
+    "view": (
+        "fit.fit", ZOOM, "fit.full",
+        SEP, sub("menu.rotate", section("section.rotate_phone"), "rotate.left", "rotate.right", "rotate.auto", section("section.rotate_view"), "view.left", "view.right"),
+        sub("menu.quality", "quality.auto", "quality.full", "quality.high", "quality.medium", "quality.low"),
+        SEP, "multi.toggle", "multi.focus", "multi.reset",
+        SEP, "window.detach",
+        SEP, MAGNET_INFO,
+    ),
+    "capture": ("capture.shot", "capture.snip", SEP, "rec.start", "rec.stop"),
+    "files": ("transfer.open", SEP, "transfer.pick", "transfer.send"),
+    "settings": ("settings.open",),
+}
+# preferences that live in the Settings window: their actions keep the toolbar button and the shortcut, and are listed in no menu
+HIDDEN = {"fit.lock", "scrollhint.menu", "audio.toggle"}
+# entries that exist only in the main window (a phone in its own window has nothing to separate from): not greyed out elsewhere, just absent
+MAIN_WINDOW_ONLY = {"window.detach", "multi.toggle", "multi.focus", "multi.reset", "transfer.open", "transfer.pick", "transfer.send"}
+
+SHORTCUT_LETTERS = set("FGLPS")
+
+
+def titles(keys: list[str]) -> list[str]:
+    """The menu-bar titles in the current language with their Alt+letter: a catalogue text that already holds an "&"
+    keeps it; otherwise the first Latin letter nobody else (menu or action shortcut) uses is underlined. Scripts without
+    Latin letters (Arabic, Cyrillic, CJK) get no underlined letter."""
+    taken = set(SHORTCUT_LETTERS)
+    out = [tr(k) for k in keys]
+    for text in out:
+        if "&" in text:
+            taken.add(text[text.index("&") + 1].upper())
+    for i, text in enumerate(out):
+        if "&" in text:
+            continue
+        for j, ch in enumerate(text):
+            if ch.isascii() and ch.isalpha() and ch.upper() not in taken:
+                taken.add(ch.upper())
+                out[i] = text[:j] + "&" + text[j:]
+                break
+    return out
+
+
+class ActionMenus:
+    def __init__(self, menubar: QMenuBar, owner, detach=None, multi=None, files=None, settings=None):
+        """`detach`: what "Ayrı pencerede aç" does for the phone in front (the main window only; None = no such entry).
+        `multi`: the multi view's callbacks {"toggle": f(bool), "focus": f(), "reset": f()} (the main window only; None = no such entries).
+        `files`: opens the file window; `settings`: opens the Settings window at (category, part)."""
+        self._owner = owner
+        self._multi = multi
+        self._settings = settings
+        self._files = files
+        self._detach = detach
+        self._tab = None
+        self._globals: dict[str, QAction] = {}                  # window-wide entries by id
+        self._global_keys: dict[str, str] = {}                  # ... and the translation key of each
+        self._extra: list[tuple[QMenu, str]] = []              # menus of the owner that follow the language: (menu, key)
+        self._spare: list = []                                  # submenus / placeholders of the previous build, deleted after it
+        self._menubar = menubar
+        self.menus = {key: menubar.addMenu(tr(title)) for key, title in GROUPS}
+        self.settings = self.menus["settings"]
+        self._build_window_entries()
+        self.menus["view"].aboutToShow.connect(self._view_opening)
+        texts.changed.connect(self._language_changed)
+        self.retranslate()                                     # titles with their Alt letters
+
+    # ---- window-wide entries ----------------------------------------------------------------------------------
+
+    def _make_global(self, entry_id: str, key: str, callback, enabled: bool = True, checkable: bool = False) -> QAction:
+        act = QAction(tr(key), self._owner)
+        if checkable:
+            act.setCheckable(True)
+            act.triggered.connect(lambda checked=False: callback(checked))
+        else:
+            act.triggered.connect(lambda _c=False: callback())
+        act.setEnabled(enabled)
+        self._globals[entry_id] = act
+        self._global_keys[entry_id] = key
+        return act
+
+    def _build_window_entries(self):
+        if self._detach is not None:
+            self._make_global("window.detach", "tab.detach", self._detach, enabled=False)
+        if self._files is not None:
+            self._make_global("transfer.open", "xfer.open", lambda: self._files("open", ""))
+            self._make_global("transfer.pick", "xfer.pick", lambda: self._files("pick", self._tab.device.serial if self._tab is not None else ""), enabled=False)
+            self._make_global("transfer.send", "xfer.send", lambda: self._files("send", self._tab.device.serial if self._tab is not None else ""), enabled=False)
+        if self._multi is not None:
+            self._make_global("multi.toggle", "multi.menu", self._multi["toggle"], checkable=True)
+            self._make_global("multi.focus", "multi.focus", self._multi["focus"], enabled=False)
+            self._make_global("multi.reset", "multi.reset", self._multi["reset"], enabled=False)
+        if self._settings is not None:
+            opener = self._make_global("settings.open", "settings.menu", lambda: self._settings("general", ""))
+            opener.setShortcut(QKeySequence("Ctrl+,"))
+            self._owner.addAction(opener)                      # the shortcut works wherever the window has the keyboard
+
+    def set_multi_state(self, on: bool, focused: bool, custom: bool, count: int):
+        """The multi view's entries follow its state: the check mark, "focus" / "back to the grid", and "reset" only while the order was changed."""
+        toggle, focus, reset = (self._globals.get(k) for k in ("multi.toggle", "multi.focus", "multi.reset"))
+        if toggle is None:
+            return
+        toggle.blockSignals(True)
+        toggle.setChecked(on)
+        toggle.blockSignals(False)
+        self._global_keys["multi.focus"] = "multi.unfocus" if focused else "multi.focus"
+        focus.setText(tr(self._global_keys["multi.focus"]))
+        focus.setEnabled(on and count > 0)
+        reset.setEnabled(on and custom)
+
+    def add_menu(self, key: str) -> QMenu:
+        """A further menu of the bar that is written again when the language changes (for a future menu the layout table does not cover)."""
+        menu = self._menubar.addMenu(tr(key))
+        self._extra.append((menu, key))
+        self.retranslate()
+        return menu
+
+    def _zoom_action(self, menu: QMenu) -> QAction:
+        """The zoom row for the phone in front (greyed text when no phone is open)."""
+        if self._tab is None:
+            act = QAction(tr("zoom.label"), self._owner)
+            act.setEnabled(False)
+            self._spare.append(act)
+            return act
+        from .zoom_row import ZoomRow
+        act = QWidgetAction(menu)
+        act.setDefaultWidget(ZoomRow(self._tab))
+        self._spare.append(act)
+        return act
+
+    def _info_action(self, menu: QMenu) -> QAction:
+        """The quiet information row: how to separate magnetic windows (rebuilt with the menu, so it follows the language)."""
+        from .magnet_hint import InfoRow
+        act = QWidgetAction(menu)
+        act.setDefaultWidget(InfoRow())
+        self._spare.append(act)
+        return act
+
+    def _view_opening(self):
+        """Görünüm is about to open: the entries that depend on the screen and the window (sizes that do not fit, full screen) are brought up to date."""
+        if self._tab is not None:
+            self._tab.fit.refresh_options()
+
+    # ---- language ---------------------------------------------------------------------------------------------
+
+    def _language_changed(self):
+        self.retranslate()
+
+    def retranslate(self):
+        """The language changed: menu titles (with fresh Alt letters), the window-wide entries and the layout's headings are written again."""
+        keys = [k for _, k in GROUPS] + [k for _, k in self._extra]
+        shown = titles(keys)
+        for (key, _), title in zip(GROUPS, shown):
+            self.menus[key].setTitle(title)
+        for (menu, _), title in zip(self._extra, shown[len(GROUPS):]):
+            menu.setTitle(title)
+        for entry_id, act in self._globals.items():
+            act.setText(tr(self._global_keys[entry_id]))
+        QTimer.singleShot(0, lambda: self.set_tab(self._tab))      # headings, submenu titles and greyed entries speak the new language
+
+    # ---- the content of the menus ----------------------------------------------------------------------------
+
+    def set_tab(self, tab):
+        """List the entries of `tab` (a PhoneTab); with no phone in front the phone-bound entries are shown greyed out."""
+        self._tab = tab
+        offered = tab.action_map() if tab is not None else {}
+        placed: set[str] = set()
+        old, self._spare = self._spare, []
+        detach = self._globals.get("window.detach")
+        if detach is not None:
+            detach.setEnabled(tab is not None)
+        for entry in ("transfer.pick", "transfer.send"):             # about the phone in front: greyed out with none
+            if entry in self._globals:
+                self._globals[entry].setEnabled(tab is not None)
+        for key, menu in self.menus.items():
+            menu.clear()
+            self._fill(menu, LAYOUT.get(key, ()), offered, placed)
+            if tab is not None:                                  # an action the table does not name: at the end of the menu of its group
+                extra = [(a, q) for a, q in tab.menu_entries(key) if a.label not in placed and a.label not in HIDDEN]
+                if extra and menu.actions():
+                    menu.addSeparator()
+                for a, q in extra:
+                    menu.addAction(q)
+            self._tidy(menu)
+        for obj in old:
+            try:
+                obj.deleteLater()
+            except RuntimeError:
+                pass                                              # already gone with its parent
+
+    def _fill(self, menu: QMenu, items, offered: dict, placed: set):
+        for item in items:
+            if item == SEP:
+                menu.addSeparator()
+            elif item == ZOOM:
+                menu.addAction(self._zoom_action(menu))
+            elif item == MAGNET_INFO:
+                menu.addAction(self._info_action(menu))
+            elif isinstance(item, tuple) and item[0] == "section":
+                menu.addSection(tr(item[1]))
+            elif isinstance(item, tuple) and item[0] == "sub":
+                submenu = QMenu(tr(item[1]), menu)
+                self._spare.append(submenu)
+                self._fill(submenu, item[2], offered, placed)
+                submenu.setEnabled(any(a.isEnabled() for a in submenu.actions() if not a.isSeparator()))      # nothing usable inside: the submenu is greyed too
+                menu.addMenu(submenu)
+            else:
+                act = offered.get(item) or self._globals.get(item)
+                if act is None and item in MAIN_WINDOW_ONLY:
+                    continue
+                if act is None:                                  # no phone offers it: greyed out, named in the current language
+                    act = QAction(tr(item), self._owner)       # owned by the window, not the menu: clearing a menu must not delete it behind our back
+                    act.setEnabled(False)
+                    self._spare.append(act)
+                else:
+                    placed.add(item)
+                menu.addAction(act)
+
+    @staticmethod
+    def _tidy(menu: QMenu):
+        """No separator or heading at the top or the bottom of a menu, and no two in a row (entries that were left out)."""
+        previous_loose = True
+        for a in menu.actions():
+            loose = a.isSeparator() and not a.text()            # a heading (a separator with a text) stays
+            if loose and previous_loose:
+                menu.removeAction(a)
+                continue
+            previous_loose = loose
+        while menu.actions() and menu.actions()[-1].isSeparator() and not menu.actions()[-1].text():
+            menu.removeAction(menu.actions()[-1])

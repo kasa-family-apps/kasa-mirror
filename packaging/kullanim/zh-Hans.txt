@@ -1,0 +1,34 @@
+﻿KASA Mirror 1.0.0
+发布者: KASA Family Apps
+
+注意：本译文仅供参考，未经法律审阅。土耳其语原文将以 KULLANIM.txt 的名称安装在程序文件夹中。
+
+KASA Mirror 通过 USB 将 Android 设备（手机、平板电脑、折叠屏设备）的屏幕显示在您的计算机上，并让您用鼠标和键盘进行控制。
+
+使用说明
+- 您的设备上必须已开启 USB 调试。
+- KASA Mirror 不会在设备上安装常驻应用。它会临时运行一个小型服务器；连接结束后服务器即关闭。
+- 本软件按“现状”提供。对于使用所产生的任何后果，不提供任何保证。
+- 请仅在您自己的设备上使用，或在获得设备所有者许可的情况下使用。
+
+版权
+KASA Mirror 是自由软件，依据 GNU 通用公共许可证第 3 版或任何更高版本（GPL-3.0-or-later）提供，不附带任何担保。依据该许可证，您可以使用、研究、修改和分享本软件。KASA Mirror 的名称和徽标不在该许可证范围内。许可证全文位于 licenses 文件夹。
+本文不限制您对 Qt 和 FFmpeg 库享有的权利（见下文）。
+
+第三方组件
+KASA Mirror 按各自的许可使用以下组件：
+- Qt 6 和 Qt for Python (PySide6) 6.12.0：LGPL-3.0
+- FFmpeg 库（KASA Mirror 用官方源代码自行构建，n9.0.1）：LGPL-2.1 或更高版本
+- Python 运行时：PSF 许可
+- Qt 内部的部分组件（例如 Emoji Segmenter、Apache Tika 数据）：Apache-2.0
+- PyInstaller 引导程序：GPL-2.0 或更高版本（含链接例外）
+完整列表、版本和许可文本位于安装文件夹中的 THIRD_PARTY_NOTICES.md 文件和 licenses 文件夹内。
+
+LGPL 要求
+Qt 和 FFmpeg 库是位于“_internal\PySide6 (Qt) / _internal\ffmpeg (FFmpeg)”文件夹中的独立 DLL 文件。您可以用自己的（兼容）版本替换它们；KASA Mirror 不会锁定这些文件。这些库的源代码地址见 THIRD_PARTY_NOTICES.md 中的“源代码书面提供”部分。
+
+ADB（ANDROID PLATFORM-TOOLS）
+要连接手机或平板,需要安装 Google 提供的免费 ADB 工具。 如果电脑上已有兼容且可信的 ADB,将直接使用,不会重新下载。否则安装程序会提供下载,您可以跳过,程序稍后会再次提供。只有在您接受 Google 的 Android SDK 许可协议后才会开始下载,并校验文件的大小、完整性和 Google LLC 数字签名。 下载的副本存放在 %LOCALAPPDATA%\KASA Mirror\platform-tools 文件夹中。卸载时还会删除应用设置、缓存和临时文件、已下载的 ADB 工具和许可接受记录;如果该 ADB 仍在运行,会先将其关闭。您保存的文件、其他 ADB 安装和手机连接记录不受影响。
+
+安装程序签名
+此安装文件没有数字签名；Windows SmartScreen 可能会显示“未知发布者”警告。

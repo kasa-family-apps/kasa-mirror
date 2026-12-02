@@ -1,0 +1,112 @@
+# KASA Mirror source repository
+# Python caches, virtual environments, IDE state
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.idea/
+.vscode/
+*.egg-info/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Build and installer output (rebuilt by packaging/build_installer.ps1 and server/build.ps1)
+/build/
+/dist/
+/output/
+server/build/
+server/*.jar
+*.exe
+*.msi
+*.zip
+*.7z
+*.dmp
+
+# Secrets, keys, certificates and machine-local settings: never tracked
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.cer
+*.snk
+signing*.properties
+local.properties
+credentials*.json
+client_secret*.json
+*secret*.json
+*.token
+adb_keys
+adbkey
+adbkey.pub
+
+# Logs and crash output
+*.log
+hs_err_pid*
+
+# Machine-specific launcher
+*.lnk
+
+# Real device screens, screenshots and recordings from tests (personal content): never tracked
+tools/*.png
+tools/*.jpg
+tools/*.mp4
+tools/*.webm
+/screenshots/
+/captures/
+
+# Local application data, downloaded tools (adb copy lives under %LOCALAPPDATA%, not here)
+platform-tools/
+
+# the small FFmpeg build (made by packaging/ffmpeg/build-ffmpeg.sh; the script and the official source are the source offer for these LGPL libraries)
+/packaging/ffmpeg/bin/
+
+# more key / certificate / credential shapes
+*.crt
+*.der
+*.p7b
+*.p7s
+*.spc
+*.ppk
+*.gpg
+*.asc
+*.sqlite
+*.db
+id_rsa*
+id_ed25519*
+.git-credentials
+.netrc
+.npmrc
+.pypirc
+# store and Android packages built or downloaded for tests are never source
+*.msix
+*.msixbundle
+*.appx
+*.appxbundle
+*.appxupload
+*.apk
+*.aab
+*.cab
+*.sig
+# personal test material: recordings and audio
+*.wav
+*.aac
+*.m4a
+*.mp3
+*.ogg
+# editor, tool and debugger leftovers
+.claude/
+*.bak
+*.tmp
+*.orig
+*.rej
+*.pdb
+*.ilk
+*.obj

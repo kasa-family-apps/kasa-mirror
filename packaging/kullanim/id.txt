@@ -1,0 +1,34 @@
+﻿KASA Mirror 1.0.0
+Penerbit: KASA Family Apps
+
+Catatan: terjemahan ini hanya untuk informasi dan belum ditinjau secara hukum. Teks asli dalam bahasa Turki dipasang sebagai KULLANIM.txt di folder program.
+
+KASA Mirror menampilkan layar perangkat Android (ponsel, tablet, perangkat lipat) di komputer Anda melalui USB dan memungkinkan Anda mengendalikannya dengan mouse dan keyboard.
+
+PENGGUNAAN
+- Debugging USB harus diaktifkan di perangkat Anda.
+- KASA Mirror tidak memasang aplikasi permanen di perangkat. Aplikasi ini menjalankan server kecil secara sementara; server ditutup saat koneksi berakhir.
+- Perangkat lunak ini disediakan "apa adanya". Tidak ada jaminan atas akibat penggunaannya.
+- Gunakan hanya pada perangkat Anda sendiri atau dengan izin pemiliknya.
+
+HAK CIPTA
+KASA Mirror adalah perangkat lunak bebas, disediakan di bawah GNU General Public License, versi 3 atau versi yang lebih baru (GPL-3.0-or-later), tanpa jaminan apa pun. Berdasarkan lisensi itu Anda boleh menggunakan, mempelajari, mengubah, dan membagikannya. Nama dan logo KASA Mirror tidak tercakup oleh lisensi tersebut. Teks lisensi ada di folder licenses.
+Teks ini tidak membatasi hak Anda atas pustaka Qt dan FFmpeg (lihat di bawah).
+
+KOMPONEN PIHAK KETIGA
+KASA Mirror menggunakan komponen berikut di bawah lisensinya masing-masing:
+- Qt 6 dan Qt for Python (PySide6) 6.12.0: LGPL-3.0
+- Pustaka FFmpeg (build KASA Mirror sendiri dari sumber resmi, n9.0.1): LGPL-2.1 atau lebih baru
+- Runtime Python: Lisensi PSF
+- Beberapa komponen di dalam Qt (mis. Emoji Segmenter, data Apache Tika): Apache-2.0
+- Bootloader PyInstaller: GPL-2.0 atau lebih baru, dengan pengecualian penautan
+Daftar lengkap, versi, dan teks lisensi ada di THIRD_PARTY_NOTICES.md dan folder licenses di dalam folder pemasangan.
+
+PERSYARATAN LGPL
+Pustaka Qt dan FFmpeg adalah berkas DLL terpisah di folder "_internal\PySide6 (Qt) / _internal\ffmpeg (FFmpeg)". Anda dapat menggantinya dengan versi Anda sendiri (yang kompatibel); KASA Mirror tidak mengunci berkas-berkas ini. Alamat kode sumber pustaka-pustaka ini ada di bagian "penawaran tertulis kode sumber" pada THIRD_PARTY_NOTICES.md.
+
+ADB (ANDROID PLATFORM-TOOLS)
+Untuk menghubungkan ponsel atau tablet Anda, Anda perlu memasang alat ADB gratis dari Google. Jika sudah ada ADB yang kompatibel dan tepercaya di komputer Anda, ADB itu digunakan dan tidak diunduh lagi. Jika tidak, Setup menawarkan unduhan yang dapat Anda lewati; program akan menawarkannya lagi nanti. Unduhan hanya dimulai saat Anda menerima Perjanjian Lisensi Android SDK dari Google, dan ukuran, integritas, serta tanda tangan digital Google LLC pada berkas diperiksa. Salinan yang diunduh ditempatkan di folder %LOCALAPPDATA%\KASA Mirror\platform-tools. Pencopotan juga menghapus pengaturan aplikasi, cache dan berkas sementara, alat ADB yang diunduh, dan catatan persetujuan lisensi; jika salinan ADB itu masih berjalan, salinan itu ditutup lebih dulu. Berkas yang Anda simpan, instalasi ADB lain, dan catatan sambungan ponsel tidak disentuh.
+
+TANDA TANGAN PEMASANG
+Berkas pemasangan ini tidak ditandatangani secara digital; Windows SmartScreen dapat menampilkan peringatan "penerbit tidak dikenal".

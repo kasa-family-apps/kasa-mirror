@@ -1,0 +1,3 @@
+# Run-time dependencies of KASA Mirror (the only third-party Python packages the application imports).
+# H.264 decoding uses the LGPL FFmpeg that ships inside PySide6, so no separate FFmpeg or PyAV is needed.
+PySide6==6.12.0

@@ -1,0 +1,34 @@
+﻿KASA Mirror 1.0.0
+Herausgeber: KASA Family Apps
+
+Hinweis: Diese Übersetzung dient nur der Information und wurde nicht rechtlich geprüft. Der türkische Originaltext wird als KULLANIM.txt im Programmordner installiert.
+
+KASA Mirror zeigt den Bildschirm von Android-Geräten (Smartphones, Tablets, faltbare Geräte) per USB auf Ihrem Computer und lässt Sie sie mit Maus und Tastatur steuern.
+
+VERWENDUNG
+- Auf Ihrem Gerät muss das USB-Debugging eingeschaltet sein.
+- KASA Mirror installiert keine dauerhafte App auf dem Gerät. Es führt vorübergehend einen kleinen Server aus; dieser wird beendet, wenn die Verbindung endet.
+- Die Software wird „wie besehen“ bereitgestellt. Für Folgen der Nutzung wird keine Gewähr übernommen.
+- Verwenden Sie sie nur auf Ihren eigenen Geräten oder mit Erlaubnis des Eigentümers.
+
+URHEBERRECHT
+KASA Mirror ist freie Software und wird unter der GNU General Public License, Version 3 oder jeder späteren Version (GPL-3.0-or-later), ohne jede Gewährleistung bereitgestellt. Unter dieser Lizenz dürfen Sie es nutzen, untersuchen, ändern und weitergeben. Name und Logo von KASA Mirror fallen nicht unter diese Lizenz. Der Lizenztext liegt im Ordner licenses.
+Dieser Text schränkt Ihre Rechte an den Bibliotheken Qt und FFmpeg nicht ein (siehe unten).
+
+KOMPONENTEN VON DRITTANBIETERN
+KASA Mirror verwendet die folgenden Komponenten unter ihren eigenen Lizenzen:
+- Qt 6 und Qt for Python (PySide6) 6.12.0: LGPL-3.0
+- FFmpeg-Bibliotheken (eigener Build von KASA Mirror aus dem offiziellen Quellcode, n9.0.1): LGPL-2.1 oder höher
+- Python-Laufzeit: PSF-Lizenz
+- Einige Komponenten in Qt (z. B. Emoji Segmenter, Apache-Tika-Daten): Apache-2.0
+- PyInstaller-Bootloader: GPL-2.0-oder-später, mit Linking-Ausnahme
+Die vollständige Liste, die Versionen und die Lizenztexte befinden sich in THIRD_PARTY_NOTICES.md und im Ordner licenses im Installationsordner.
+
+LGPL-ANFORDERUNG
+Die Bibliotheken Qt und FFmpeg liegen als separate DLL-Dateien im Ordner „_internal\PySide6 (Qt) / _internal\ffmpeg (FFmpeg)“. Sie können sie durch Ihre eigene (kompatible) Version ersetzen; KASA Mirror sperrt diese Dateien nicht. Adressen für den Quellcode dieser Bibliotheken stehen im Abschnitt „Schriftliches Angebot für den Quellcode“ in THIRD_PARTY_NOTICES.md.
+
+ADB (ANDROID PLATFORM-TOOLS)
+Um Ihr Telefon oder Tablet zu verbinden, müssen Sie das kostenlose ADB-Tool von Google installieren. Ist auf Ihrem Computer bereits ein kompatibles, vertrauenswürdiges ADB vorhanden, wird es verwendet und nicht erneut heruntergeladen. Andernfalls bietet Setup den Download an; Sie können ihn überspringen, das Programm bietet ihn später erneut an. Der Download beginnt erst, wenn Sie Googles Android SDK-Lizenzvereinbarung akzeptieren; Größe, Integrität und die digitale Signatur von Google LLC der Datei werden geprüft. Die heruntergeladene Kopie wird im Ordner %LOCALAPPDATA%\KASA Mirror\platform-tools abgelegt. Beim Deinstallieren werden auch die Anwendungseinstellungen, Zwischenspeicher und temporären Dateien, das heruntergeladene ADB-Tool und die Aufzeichnung der Lizenzzustimmung gelöscht; läuft diese ADB-Kopie noch, wird sie vorher beendet. Von Ihnen gespeicherte Dateien, andere ADB-Installationen und Verbindungsdaten von Telefonen bleiben unberührt.
+
+INSTALLATIONSSIGNATUR
+Diese Installationsdatei ist nicht digital signiert; Windows SmartScreen zeigt möglicherweise eine Warnung „unbekannter Herausgeber“ an.

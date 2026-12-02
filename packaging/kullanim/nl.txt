@@ -1,0 +1,34 @@
+﻿KASA Mirror 1.0.0
+Uitgever: KASA Family Apps
+
+Let op: deze vertaling is alleen ter informatie en is niet juridisch getoetst. De oorspronkelijke Turkse tekst wordt als KULLANIM.txt in de programmamap geïnstalleerd.
+
+KASA Mirror toont het scherm van Android-apparaten (telefoons, tablets, opvouwbare apparaten) via USB op uw computer en laat u ze met de muis en het toetsenbord bedienen.
+
+GEBRUIK
+- USB-foutopsporing moet op uw apparaat zijn ingeschakeld.
+- KASA Mirror installeert geen permanente app op het apparaat. Het voert tijdelijk een kleine server uit; deze sluit wanneer de verbinding eindigt.
+- De software wordt geleverd "zoals deze is". Voor de gevolgen van het gebruik wordt geen garantie gegeven.
+- Gebruik het alleen op uw eigen apparaten of met toestemming van de eigenaar.
+
+AUTEURSRECHT
+KASA Mirror is vrije software, geleverd onder de GNU General Public License, versie 3 of een latere versie (GPL-3.0-or-later), zonder enige garantie. Onder die licentie mag u het gebruiken, bestuderen, wijzigen en delen. De naam en het logo van KASA Mirror vallen niet onder die licentie. De licentietekst staat in de map licenses.
+Deze tekst beperkt uw rechten op de bibliotheken Qt en FFmpeg niet (zie hieronder).
+
+COMPONENTEN VAN DERDEN
+KASA Mirror gebruikt de volgende componenten onder hun eigen licenties:
+- Qt 6 en Qt for Python (PySide6) 6.12.0: LGPL-3.0
+- FFmpeg-bibliotheken (eigen build van KASA Mirror uit de officiële broncode, n9.0.1): LGPL-2.1 of hoger
+- Python-runtime: PSF-licentie
+- Enkele onderdelen binnen Qt (bijv. Emoji Segmenter, Apache Tika-gegevens): Apache-2.0
+- PyInstaller-bootloader: GPL-2.0 of hoger, met koppelingsuitzondering
+De volledige lijst, de versies en de licentieteksten staan in THIRD_PARTY_NOTICES.md en in de map licenses in de installatiemap.
+
+LGPL-VEREISTE
+De bibliotheken Qt en FFmpeg zijn aparte DLL-bestanden in de map "_internal\PySide6 (Qt) / _internal\ffmpeg (FFmpeg)". U kunt ze vervangen door uw eigen (compatibele) versie; KASA Mirror vergrendelt deze bestanden niet. Adressen van de broncode van deze bibliotheken staan in het gedeelte "schriftelijk aanbod voor broncode" van THIRD_PARTY_NOTICES.md.
+
+ADB (ANDROID PLATFORM-TOOLS)
+Om je telefoon of tablet te verbinden, moet je de gratis ADB-tool van Google installeren. Als er al een compatibele, vertrouwde ADB op je computer staat, wordt die gebruikt en niet opnieuw gedownload. Anders biedt Setup de download aan, die je kunt overslaan; het programma biedt hem later opnieuw aan. De download begint pas als je de Android SDK-licentieovereenkomst van Google accepteert; de grootte, integriteit en digitale handtekening van Google LLC van het bestand worden gecontroleerd. De gedownloade kopie wordt in de map %LOCALAPPDATA%\KASA Mirror\platform-tools geplaatst. Bij het verwijderen worden ook de app-instellingen, caches en tijdelijke bestanden, de gedownloade ADB-tool en de vastlegging van je licentieaanvaarding verwijderd; als die ADB-kopie nog actief is, wordt hij eerst afgesloten. Bestanden die je opslaat, andere ADB-installaties en verbindingsgegevens van telefoons blijven ongemoeid.
+
+HANDTEKENING VAN HET INSTALLATIEPROGRAMMA
+Dit installatiebestand is niet digitaal ondertekend; Windows SmartScreen kan een waarschuwing voor een "onbekende uitgever" tonen.

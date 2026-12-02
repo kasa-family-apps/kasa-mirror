@@ -1,0 +1,8 @@
+# Only for the measurement tools and the documentation build. Never distributed with the application.
+-r requirements.txt
+numpy==2.5.4            # tools/*.py only (frame and colour measurements); the application does not import it
+Pillow==13.0.0          # tools/*.py (screenshots, sharpness), logo generation
+markdown==3.11.3        # docs/build_report.py
+segno==1.6.6            # tools/wirelesstest.py: reference QR encoder to compare the program's own small QR encoder with
+opencv-python-headless==5.1.0.95   # tools/wirelesstest.py: a real QR decoder to read the drawn code back
+av==19.0.2              # tools/decodecompare.py and tools/colorcheck.py use it as a reference decoder only

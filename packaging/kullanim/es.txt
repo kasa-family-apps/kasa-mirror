@@ -1,0 +1,34 @@
+﻿KASA Mirror 1.0.0
+Editor: KASA Family Apps
+
+Nota: esta traducción es solo informativa y no ha sido revisada jurídicamente. El texto original en turco se instala como KULLANIM.txt en la carpeta del programa.
+
+KASA Mirror muestra la pantalla de dispositivos Android (teléfonos, tabletas, plegables) en su ordenador por USB y le permite controlarlos con el ratón y el teclado.
+
+USO
+- La depuración por USB debe estar activada en su dispositivo.
+- KASA Mirror no instala ninguna aplicación permanente en el dispositivo. Ejecuta un pequeño servidor de forma temporal; se cierra cuando termina la conexión.
+- El software se ofrece «tal cual». No se da ninguna garantía sobre las consecuencias de su uso.
+- Úselo solo en sus propios dispositivos o con permiso de su propietario.
+
+DERECHOS DE AUTOR
+KASA Mirror es software libre, ofrecido bajo la Licencia Pública General de GNU, versión 3 o cualquier versión posterior (GPL-3.0-or-later), sin ninguna garantía. Bajo esa licencia puede usarlo, estudiarlo, modificarlo y compartirlo. El nombre y el logotipo de KASA Mirror no están cubiertos por esa licencia. El texto de la licencia está en la carpeta licenses.
+Este texto no restringe sus derechos sobre las bibliotecas Qt y FFmpeg (véase más abajo).
+
+COMPONENTES DE TERCEROS
+KASA Mirror utiliza los siguientes componentes con sus propias licencias:
+- Qt 6 y Qt for Python (PySide6) 6.12.0: LGPL-3.0
+- Bibliotecas FFmpeg (compilación propia de KASA Mirror a partir del código oficial, n9.0.1): LGPL-2.1 o posterior
+- Entorno de ejecución de Python: licencia PSF
+- Algunos componentes dentro de Qt (p. ej. Emoji Segmenter, datos de Apache Tika): Apache-2.0
+- Cargador de PyInstaller: GPL-2.0 o posterior, con excepción de enlazado
+La lista completa, las versiones y los textos de las licencias están en THIRD_PARTY_NOTICES.md y en la carpeta licenses de la carpeta de instalación.
+
+REQUISITO LGPL
+Las bibliotecas Qt y FFmpeg son archivos DLL independientes en la carpeta «_internal\PySide6 (Qt) / _internal\ffmpeg (FFmpeg)». Puede sustituirlos por su propia versión (compatible); KASA Mirror no bloquea estos archivos. Las direcciones del código fuente de estas bibliotecas están en la sección «oferta escrita de código fuente» de THIRD_PARTY_NOTICES.md.
+
+ADB (ANDROID PLATFORM-TOOLS)
+Para conectar su teléfono o tableta, debe instalar la herramienta ADB gratuita de Google. Si ya hay en su equipo un ADB compatible y de confianza, se usa y no se vuelve a descargar. De lo contrario, Setup ofrece la descarga, que puede omitir; el programa la ofrecerá de nuevo más tarde. La descarga solo comienza cuando acepta el Acuerdo de licencia del SDK de Android de Google; se comprueban el tamaño, la integridad y la firma digital de Google LLC del archivo. La copia descargada se coloca en la carpeta %LOCALAPPDATA%\KASA Mirror\platform-tools. La desinstalación elimina también los ajustes de la aplicación, las cachés y los archivos temporales, la herramienta ADB descargada y el registro de aceptación de la licencia; si esa copia de ADB sigue en ejecución, antes se cierra. No se tocan los archivos que guarde, otras instalaciones de ADB ni los registros de conexión de los teléfonos.
+
+FIRMA DEL INSTALADOR
+Este archivo de instalación no está firmado digitalmente; Windows SmartScreen puede mostrar una advertencia de «editor desconocido».

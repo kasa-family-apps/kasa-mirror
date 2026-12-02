@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- KASA Mirror, Microsoft Store package (MSIX). The @...@ values are filled in by build_msix.ps1: the package identity Partner Center issued for the reserved
+     name "KASA Mirror" and the product version. The package is built unsigned; the Microsoft Store signs it after certification. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <Identity Name="@IDENTITY_NAME@" Publisher="@PUBLISHER@" Version="@VERSION@" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>KASA Mirror</DisplayName>
+    <PublisherDisplayName>@PUBLISHER_DISPLAY_NAME@</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <!-- Windows 11 (build 22000) and later: the desktop platform the Store edition is offered for -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <!-- the 15 languages of the program (kasamirror/arms/language/locales); English first: it is the default -->
+    <Resource Language="en-us" />
+    <Resource Language="tr-tr" />
+    <Resource Language="de-de" />
+    <Resource Language="fr-fr" />
+    <Resource Language="es-es" />
+    <Resource Language="it-it" />
+    <Resource Language="pt-br" />
+    <Resource Language="pl-pl" />
+    <Resource Language="nl-nl" />
+    <Resource Language="ru-ru" />
+    <Resource Language="ar-sa" />
+    <Resource Language="ja-jp" />
+    <Resource Language="ko-kr" />
+    <Resource Language="zh-hans-cn" />
+    <Resource Language="id-id" />
+  </Resources>
+  <Applications>
+    <Application Id="KasaMirror" Executable="KASA Mirror.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="KASA Mirror"
+                          Description="Mirror and control your Android device on your PC over USB or local Wi-Fi."
+                          BackgroundColor="transparent"
+                          Square150x150Logo="Assets\Square150x150Logo.png"
+                          Square44x44Logo="Assets\Square44x44Logo.png" />
+    </Application>
+  </Applications>
+  <Capabilities>
+    <!-- A normal desktop program (Python and Qt) that starts Google's adb and talks to it: it needs the full-trust process model.
+         Partner Center asks for a written reason for this restricted capability at submission. No other capability is declared. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

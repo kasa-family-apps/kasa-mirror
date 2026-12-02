@@ -1,0 +1,40 @@
+﻿KASA Mirror 1.0.0
+Yayıncı: KASA Family Apps
+
+KASA Mirror, Android cihazların (telefon, tablet, katlanabilir) ekranını USB üzerinden bilgisayara yansıtır ve fare/klavyeyle kontrol etmenizi sağlar.
+
+KULLANIM
+- Cihazınızda USB hata ayıklamanın açık olması gerekir.
+- KASA Mirror cihaza kalıcı bir uygulama kurmaz. Küçük bir sunucuyu geçici olarak çalıştırır; bağlantı bitince kapanır.
+- Yazılım "olduğu gibi" sunulur. Kullanımdan doğabilecek sonuçlar için garanti verilmez.
+- Yalnızca kendi cihazlarınızda ya da sahibinin izniyle kullanın.
+
+TELİF
+KASA Mirror özgür yazılımdır: GNU Genel Kamu Lisansı'nın 3. sürümü veya sonraki herhangi bir sürümü (GPL-3.0-or-later) koşullarıyla, hiçbir garanti olmaksızın sunulur. Bu lisans altında programı kullanabilir, inceleyebilir, değiştirebilir ve paylaşabilirsiniz. KASA Mirror adı ve logosu bu lisansın kapsamında değildir. Lisans metni licenses klasöründedir.
+Bu yazı, Qt ve FFmpeg kütüphaneleri üzerindeki haklarınızı (aşağıya bakın) kısıtlamaz.
+
+ÜÇÜNCÜ TARAF BİLEŞENLER
+KASA Mirror aşağıdaki bileşenleri kendi lisansları altında kullanır:
+- Qt 6 ve Qt for Python (PySide6) 6.12.0: LGPL-3.0
+- FFmpeg kütüphaneleri (KASA Mirror'ın resmî kaynaktan kendi derlemesi, n9.0.1): LGPL-2.1 veya üstü
+- Python çalışma zamanı: PSF Lisansı
+- Qt'nin içindeki bazı bileşenler (ör. Emoji Segmenter, Apache Tika verisi): Apache-2.0
+- PyInstaller önyükleyicisi: GPL-2.0-veya-üstü, bağlama istisnasıyla
+Tam liste, sürümler ve lisans metinleri kurulum klasöründeki THIRD_PARTY_NOTICES.md dosyasında ve licenses klasöründedir.
+
+LGPL GEREĞİ
+Qt ve FFmpeg kütüphaneleri ayrı DLL dosyaları olarak "_internal\PySide6" (Qt) ve "_internal\ffmpeg" (FFmpeg) klasörlerinde durur. Kendi (uyumlu) sürümünüzle
+değiştirebilirsiniz; KASA Mirror bu dosyaları kilitlemez. Bu kütüphanelerin kaynak kodu için adresler THIRD_PARTY_NOTICES.md
+dosyasındaki "Kaynak kodu için yazılı teklif" bölümündedir.
+
+ADB (ANDROID PLATFORM-TOOLS)
+Telefonunuzu veya tabletinizi bağlamak için Google'ın ücretsiz ADB aracını kurmanız gerekiyor. Bilgisayarınızda uyumlu
+ve güvenilir bir ADB varsa o kullanılır ve yeniden indirilmez. Yoksa kurulum indirmeyi önerir; bunu atlayabilirsiniz,
+program daha sonra yeniden önerir. İndirme, ancak Google'ın Android SDK Lisans Sözleşmesi'ni kabul ettiğinizde başlar;
+dosyanın boyutu, bütünlüğü ve Google LLC dijital imzası doğrulanır. İndirilen kopya
+%LOCALAPPDATA%\KASA Mirror\platform-tools klasörüne konur. Kaldırma sırasında uygulama ayarları, önbellek ve geçici dosyalar, indirilen ADB
+aracı ve lisans kabul kaydı da silinir; bu ADB kopyası hâlâ çalışıyorsa önce kapatılır. Kaydettiğiniz dosyalara,
+diğer ADB kurulumlarına ve telefon bağlantı kayıtlarına dokunulmaz.
+
+KURULUM İMZASI
+Bu kurulum dosyası dijital olarak imzalı değildir; Windows SmartScreen "bilinmeyen yayıncı" uyarısı gösterebilir.
