@@ -1,6 +1,14 @@
 # KASA Mirror
 
+![KASA Mirror on Windows with an Android phone](images/KASA-Mirror-reference-updated-preview.png)
+
+*Development preview: the appearance and features shown may differ from Microsoft Store version 1.0.0.*
+
 KASA Mirror is a free program (GPL-3.0-or-later) that shows and controls Android devices on a Windows computer over USB or an encrypted local wireless connection. This repository holds its source code.
+
+## Screenshots
+
+[View the screenshot gallery](GALLERY.md)
 
 ## Download
 
