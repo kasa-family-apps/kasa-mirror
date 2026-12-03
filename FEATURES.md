@@ -270,7 +270,7 @@ More animations: [Drag files: phone to PC](ANIMATIONS.md#drag-files-phone-to-pc)
 
 ## Installing, updating and uninstalling
 
-- **Download:** the Microsoft Store is the main distribution and update channel (KASA Mirror 1.0.0 is available there). A signed standalone installer may be offered on GitHub later; an unsigned installer is never published. See [Download](README.md#download).
+- **Download:** the Microsoft Store is the main distribution and update channel (KASA Mirror 1.0.0 is available there). A standalone installer (`KASA-Mirror-Setup.exe`, unsigned, with the same version and features) will also be offered on GitHub Releases; it is not available yet. See [Download](README.md#download).
 - The Setup, `KASA-Mirror-Setup.exe`, is one file. Designed for per-user installation without administrator elevation; see [compatibility notes](#compatibility-notes). Setup offers 15 languages, an optional desktop shortcut and an optional adb download step.
 - If a copy installed for all users already exists, Setup asks before installing beside it.
 - Scripted installation is possible; it downloads nothing unless you explicitly request the adb download.
