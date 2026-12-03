@@ -204,6 +204,7 @@ The KASA name and logos are not covered by the code licence and are handled sepa
 | Features in motion | [ANIMATIONS.md](ANIMATIONS.md) |
 | Screenshots | [GALLERY.md](GALLERY.md) |
 | Common questions and problems | [FAQ.md](FAQ.md) |
+| AI assistants and coding agents | [AGENTS.md](AGENTS.md) |
 | Building from source | [BUILDING.md](BUILDING.md) |
 | Licence, third-party components, name and logos | [LICENSE](LICENSE) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) · [TRADEMARKS.md](TRADEMARKS.md) |
 
