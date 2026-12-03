@@ -33,7 +33,7 @@ See [limitations](FEATURES.md#limitations) and [compatibility notes](FEATURES.md
 
 ## Release status
 
-KASA Mirror 1.0.0 is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3), the main download and update channel (see [Download](README.md#download)). There is no standalone Setup yet. A standalone installation requires an official signed Setup with its published checksum; an unsigned installer is never published. Do not use unapproved installers.
+KASA Mirror 1.0.0 is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3), the main download and update channel (see [Download](README.md#download)). There is no standalone installer yet. When `KASA-Mirror-Setup.exe` is published on GitHub Releases it will be unsigned, with the same version and features as the Store edition, and will list its SHA-256 checksum; compare the checksum and do not use unofficial installers.
 
 The commands below apply only to an official signed standalone Setup when available, not to a Store installation.
 
