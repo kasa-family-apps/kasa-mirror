@@ -36,13 +36,13 @@ KASA Mirror is **free and open source**: the complete source code is in this rep
 
 **Recommended** · Digitally signed · Automatic updates
 
-**Standalone installer (unsigned):** [Download KASA-Mirror-Setup.exe](https://github.com/kasa-family-apps/kasa-mirror/releases/latest/download/KASA-Mirror-Setup.exe) · compare its SHA-256 in the [release notes](https://github.com/kasa-family-apps/kasa-mirror/releases/latest) before running it; Windows may ask for confirmation because the file is not signed.
-
 <https://apps.microsoft.com/detail/9NQK6K1V4JB3>
 
 KASA Mirror 1.1.0 is available in the Microsoft Store (64-bit Windows 11). It is free and needs no account. The Store signs its own package after certification and keeps it up to date.
 
 ### Standalone installer
+
+**[Download KASA-Mirror-Setup.exe](https://github.com/kasa-family-apps/kasa-mirror/releases/latest/download/KASA-Mirror-Setup.exe)** (unsigned; direct download)
 
 A standalone installer, `KASA-Mirror-Setup.exe`, is also available on [GitHub Releases](https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.1.0), with the same version and features as the Store edition. It is **unsigned**, so Windows may require confirmation; compare its SHA-256 checksum, listed in the release notes, before running it (see [Code signing](#code-signing)).
 
