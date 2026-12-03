@@ -30,9 +30,19 @@ KASA Mirror is **free and open source**: the complete source code is in this rep
 
 ## Download
 
-**KASA Mirror 1.0.0 is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3)** (64-bit Windows 11). It is free and needs no account. The Store signs its own package after certification and keeps it up to date.
+### Microsoft Store
 
-There is no other official download yet. A standalone Setup will be published here only after it is signed (see [Code signing policy](#code-signing-policy)); an unsigned installer is never published.
+<a href="https://apps.microsoft.com/detail/9NQK6K1V4JB3"><picture><source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get KASA Mirror from Microsoft" width="161" height="44"></picture></a>
+
+**Recommended** · Digitally signed · Automatic updates
+
+<https://apps.microsoft.com/detail/9NQK6K1V4JB3>
+
+KASA Mirror 1.0.0 is available in the Microsoft Store (64-bit Windows 11). It is free and needs no account. The Store signs its own package after certification and keeps it up to date.
+
+### Standalone installer
+
+A standalone installer, `KASA-Mirror-Setup.exe`, will also be offered on GitHub Releases, with the same version and features as the Store edition. It will be **unsigned**, so Windows may require confirmation, and its SHA-256 checksum will be published with it (see [Code signing](#code-signing)). It is not available yet.
 
 You do not need Python, Java or the Android SDK.
 
@@ -179,13 +189,14 @@ No analytics or telemetry and no developer server. Screen, sound, input and file
 - Building the program from source with free tools, the manual build workflow, and replacing the Qt and FFmpeg libraries: [BUILDING.md](BUILDING.md).
 - The KASA name and logos are not covered by the code licence: [TRADEMARKS.md](TRADEMARKS.md).
 
-## Code signing policy
+## Code signing
 
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org) — for signed Windows installers, once the project is accepted by the SignPath Foundation. Until then the only official Windows release is the Microsoft Store edition and no unsigned installer is published.
+KASA Mirror applied to the free code-signing programme of the [SignPath Foundation](https://signpath.org). The application was declined on 3 December 2026 (insufficient public recognition). No paid code-signing service will be used.
 
-- **What will be signed:** the installer `KASA-Mirror-Setup.exe`, built by the GitHub Actions workflow [`build-setup.yml`](.github/workflows/build-setup.yml) from the tagged source in this repository. Every signing request needs manual approval. Third-party libraries (Qt/PySide6, Python, FFmpeg, OpenSSL and the Microsoft runtime) are included as published by their upstream projects and are not signed by this project.
+- **Microsoft Store edition:** the Store signs its own package after certification. This is the recommended way to install KASA Mirror.
+- **Standalone installer (planned):** `KASA-Mirror-Setup.exe`, built by the GitHub Actions workflow [`build-setup.yml`](.github/workflows/build-setup.yml) from the tagged source in this repository, will be **unsigned**. It is never presented as signed; Windows SmartScreen may ask for confirmation. Compare the SHA-256 checksum published with the release. Third-party libraries (Qt/PySide6, Python, FFmpeg, OpenSSL and the Microsoft runtime) are included as published by their upstream projects and are not signed by this project.
 - **Team roles:** KASA Mirror has one maintainer, Emre Doğan (KASA Family Apps), who is author, reviewer and approver. There are no other committers.
-- **Security:** multi-factor authentication is used for GitHub and will be used for SignPath.
+- **Security:** multi-factor authentication is used for GitHub.
 - **Privacy policy:** [KASA Mirror privacy policy](https://kasa-family-apps.github.io/kasa-mirror/privacy/). The program has no account, advertising or telemetry. The standalone edition's update check only asks GitHub for the latest release number and can be switched off in the settings.
 
 ## Licence
