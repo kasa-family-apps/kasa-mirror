@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # KASA Mirror — information for AI assistants and coding agents
 
+Which part to use: for questions about the product, installing or uninstalling it, read the sections up to *Decisions that belong to the user*; for development tasks go directly to *Working on the source code*.
+
 ## What it is
 
 A free, open-source (GPL-3.0-or-later) Windows program that mirrors and controls Android devices over USB, or on the same local network with Android's encrypted wireless debugging, with phone sound, screenshots, MP4 recording and file copying. The complete, authoritative feature list with limitations is [FEATURES.md](FEATURES.md).
@@ -74,5 +76,6 @@ KASA Mirror does not bypass Android's prompts, content protection or Windows sec
 - Every user-visible text is a key in the 15 language catalogues (`kasamirror/arms/language/locales/`); all of them are kept complete.
 - New source files carry the `SPDX-License-Identifier: GPL-3.0-or-later` header.
 - The version number lives only in `kasamirror/__init__.py`.
+- `LICENSE`, `THIRD_PARTY_NOTICES.md` and the `licenses/` folder are legal texts: change them only when asked, and keep their notices intact.
 - Phone-free checks run through `tools/nophone.py`, which keeps them away from real devices, for example `python tools/nophone.py architecture_check languagetest`. A real device is used only with its owner's permission; untested points are reported as untested.
 - The project does not accept telemetry, accounts, silent downloads, or workarounds for Android's prompts or content protection. Never commit keys, tokens, personal paths, device identifiers or personal data. Approved product screenshots and recordings may contain only public-safe sample content.
