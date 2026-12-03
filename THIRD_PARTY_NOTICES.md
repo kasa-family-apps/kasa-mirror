@@ -10,7 +10,7 @@ This file ships inside every KASA Mirror package. The licence texts are in the `
 |---|---|---|
 | Windows application | `kasamirror/*.py` in the source repository | **GPL-3.0-or-later** (full text: `LICENSE` in the repository, `licenses\GPL-3.0.txt` in the package) |
 | Android device server | `server/src/dev/kasamirror/server/*.java` | **GPL-3.0-or-later** |
-| Build scripts, installer script, measurement and test tools | `packaging/`, `tools/` | **GPL-3.0-or-later** (tools and test scripts are not part of the installed program) |
+| Build scripts, installer script, measurement and test tools | `packaging/`, `tools/`, `docs/build_report.py` | **GPL-3.0-or-later** (tools and test scripts are not part of the installed program) |
 | QR Code encoder for the wireless pairing code (ISO/IEC 18004; written for this project from the standard's rules, no library is shipped) | `kasamirror/arms/wireless/qrcode.py` | GPL-3.0-or-later |
 | Texts and translations (15 interface languages) | `kasamirror/arms/language/locales/` | GPL-3.0-or-later |
 | Interface icons (KEIS symbols) and file-type pictures drawn in code | `kasamirror/arms/icons/` | GPL-3.0-or-later, with no further restriction. KEIS (KASA Engraved Icon Set) is owned by KASA Family Apps; unpublished parts of the shared KEIS library are not part of this source and are not needed to build the program |

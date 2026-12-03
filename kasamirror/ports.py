@@ -12,8 +12,9 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable, Protocol
 
-from PySide6.QtCore import QObject, Signal
-from PySide6.QtGui import QImage, QPalette
+from PySide6.QtCore import QEvent, QObject, Signal
+from PySide6.QtGui import QFont, QImage, QPalette
+from PySide6.QtWidgets import QApplication, QWidget
 
 _WIFI_SERIAL = re.compile(r"^(?:adb-.+-[A-Za-z0-9]{6}\._adb-tls-connect\._tcp\.?|\d{1,3}(?:\.\d{1,3}){3}:\d{1,5})$")
 _TLS_NAME = re.compile(r"^adb-(?P<serial>.+)-[A-Za-z0-9]{6}\._adb-tls-connect\._tcp\.?$")
@@ -201,6 +202,82 @@ class LookHub:
 looks = LookHub()
 
 
+class _FontFollower(QObject):
+    """Keeps the font of one widget at the application font times a factor (plus some points): set now and again whenever the text size changes. A child of the widget: it goes with it.
+    A style sheet that is written again (a new theme, a new text size) gives a widget back the font it found when the sheet was first applied; the follower sees that (the widget's style or
+    font changed) and puts its own font back, so the size is always the one the text size asks for."""
+
+    def __init__(self, hub: "TextSizeHub", widget: QWidget, factor: float, add: float, weight: "QFont.Weight | None"):
+        super().__init__(widget)
+        self._hub, self._widget, self._factor, self._add, self._weight = hub, widget, factor, add, weight
+        self._busy = False
+        hub.changed.connect(self.apply)
+        widget.installEventFilter(self)
+        self.apply()
+
+    def _wanted(self) -> QFont:
+        font = QFont(QApplication.font())
+        font.setPointSizeF(font.pointSizeF() * self._factor + self._add * self._hub.scale())          # (the extra points grow with the text too: the hierarchy keeps its proportions)
+        if self._weight is not None:
+            font.setWeight(self._weight)
+        return font
+
+    def apply(self) -> None:
+        self._busy = True
+        try:
+            self._widget.setFont(self._wanted())
+        finally:
+            self._busy = False
+
+    def eventFilter(self, watched, event):                        # noqa: N802 (Qt name)
+        if not self._busy and event.type() in (QEvent.Type.StyleChange, QEvent.Type.FontChange):
+            want = self._wanted()
+            have = watched.font()
+            if abs(have.pointSizeF() - want.pointSizeF()) > 0.01 or (self._weight is not None and have.weight() != want.weight()):
+                self.apply()
+        return False
+
+
+class TextSizeHub(QObject):
+    """The text size of the program as every arm sees it (YAZI-BOYUTU-01): the application font relative to the 9 pt Windows default (the workspace arm sets that font from Windows' Text size and
+    the user's choice and sends `changed` once when the choice changes). A size fixed in pixels is `px(value)` and is set again on `changed`; a heading font is `sized(widget, factor)` and follows by
+    itself. The phone's picture is not text and is never part of this."""
+    changed = Signal()
+    REFERENCE_PT = 9.0
+
+    def scale(self) -> float:
+        return max(1.0, QApplication.font().pointSizeF() / self.REFERENCE_PT)
+
+    def px(self, value: float) -> int:
+        return round(value * self.scale())
+
+    def sized(self, widget: QWidget, factor: float = 1.0, add: float = 0.0, weight: "QFont.Weight | None" = None) -> None:
+        """The widget's font is the application font times `factor` plus `add` points (with a weight if given); it follows a later change of the text size too."""
+        _FontFollower(self, widget, factor, add, weight)
+
+
+textsize = TextSizeHub()
+
+
+class ResizeHub(QObject):
+    """Whether a window is being resized by the user right now (the pointer holds an edge). The windows say so (workspace), the picture reads it (viewer): while it is on, the picture is drawn
+    with the cheap filter, so every step of the drag is quick; when it goes off the picture is drawn once more with the full filter. Nothing else is shared."""
+    changed = Signal(bool)
+
+    def __init__(self):
+        super().__init__()
+        self.active = False
+        self.preview = False        # the group preview is showing (the real windows are invisible and only need to run at half speed for Windows' live pictures to stay live)
+
+    def set(self, on: bool) -> None:
+        if bool(on) != self.active:
+            self.active = bool(on)
+            self.changed.emit(self.active)
+
+
+resizing = ResizeHub()
+
+
 class LanguagePort(Protocol):
     """What the workspace may use of the language arm: the list for Ayarlar > Dil, the current choice and the switch."""
     def languages(self) -> list[tuple[str, str]]: ...      # (code, name in the CURRENT language), always the same 15
@@ -367,6 +444,9 @@ class SettingsHooks:
     theme_choices: tuple = ()                              # ((mode, translation key), ...)
     theme_get: Callable[[], str] | None = None
     theme_set: Callable[[str], None] | None = None
+    text_size_choices: tuple = ()                          # (percent, ...): the text sizes the user may choose
+    text_size_get: Callable[[], int] | None = None
+    text_size_set: Callable[[int], None] | None = None
     aspect_lock_get: Callable[[], bool] | None = None
     aspect_lock_set: Callable[[bool], None] | None = None
     scroll_hint_get: Callable[[], bool] | None = None

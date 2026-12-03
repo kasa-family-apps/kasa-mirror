@@ -70,20 +70,31 @@ class WindowMemory:
 
     # --- the sizes the user typed in when the real ones cannot be known --------------------------------
 
+    # The sizes are asked for again and again while a window is resized (every step of a drag asks for the zoom the picture has now); reading the settings file each time cost about a quarter of
+    # every step of a resize. They are read once and kept; saving or forgetting them below drops what was kept (nothing else writes them).
+    _diag_kept: dict = {}
+
     @staticmethod
     def load_monitor_diag(screen_name: str) -> float | None:
         """The monitor's diagonal in inches the user typed in for the monitor with this name (None = use what the monitor reports)."""
-        return _float(_settings().value(f"screens/{screen_name}/diagonal_in", ""))
+        key = ("monitor", screen_name)
+        if key not in WindowMemory._diag_kept:
+            WindowMemory._diag_kept[key] = _float(_settings().value(f"screens/{screen_name}/diagonal_in", ""))
+        return WindowMemory._diag_kept[key]
 
     @staticmethod
     def save_monitor_diag(screen_name: str, inches: float | None):
         s = _settings()
         s.setValue(f"screens/{screen_name}/diagonal_in", "" if inches is None else f"{inches:g}")
         s.sync()
+        WindowMemory._diag_kept.clear()
 
     @staticmethod
     def load_phone_diag(serial: str) -> float | None:
-        return _float(device_prefs.get(serial, "diagonal_in"))
+        key = ("phone", serial)
+        if key not in WindowMemory._diag_kept:
+            WindowMemory._diag_kept[key] = _float(device_prefs.get(serial, "diagonal_in"))
+        return WindowMemory._diag_kept[key]
 
     @staticmethod
     def forget_diagonals():
@@ -94,20 +105,45 @@ class WindowMemory:
         s.endGroup()
         s.sync()
         device_prefs.forget_all("diagonal_in")
+        WindowMemory._diag_kept.clear()
 
     @staticmethod
     def save_phone_diag(serial: str, inches: float | None):
         device_prefs.put(serial, "diagonal_in", "" if inches is None else f"{inches:g}")
+        WindowMemory._diag_kept.clear()
 
 
 def load_aspect_lock() -> bool:
     """The aspect lock (the window keeps the phone's shape while it is resized) is on unless the user switched it off."""
-    return str(_settings().value("window/aspect_lock", "true")).lower() != "false"
+    global _lock_kept
+    if _lock_kept is None:                       # asked for at every step of a resize: read once, kept (save_aspect_lock below is the only writer)
+        _lock_kept = str(_settings().value("window/aspect_lock", "true")).lower() != "false"
+    return _lock_kept
+
+
+_lock_kept: bool | None = None
 
 
 def save_aspect_lock(on: bool):
+    global _lock_kept
+    _lock_kept = None
     s = _settings()
     s.setValue("window/aspect_lock", "true" if on else "false")
+    s.sync()
+
+
+def load_text_size() -> int:
+    """The text size the user chose in Ayarlar (percent of the size Windows asks for): 100, 105, 110, 115 or 120; 100 until it was changed or when the saved value is not one of them."""
+    try:
+        value = int(str(_settings().value("appearance/text_size", 100)))
+    except ValueError:
+        return 100
+    return value if value in (100, 105, 110, 115, 120) else 100
+
+
+def save_text_size(percent: int):
+    s = _settings()
+    s.setValue("appearance/text_size", int(percent))
     s.sync()
 
 

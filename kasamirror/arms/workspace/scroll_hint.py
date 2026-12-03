@@ -15,7 +15,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from ...ports import looks, icons, Action, texts, tr
-from .scale import px
+from .scale import notifier as text_size, px
 from .window_memory import load_scroll_hint, save_scroll_hint
 
 ANIMATE_MS = 3500       # the animation plays this long (two rounds), then the helper stands still
@@ -83,6 +83,10 @@ class _CloseButton(QWidget):
         self.setAccessibleName(tr("scrollhint.close"))
         self.setToolTip(tr("scrollhint.close"))
         self.hide()
+        text_size.changed.connect(self._rescale)
+
+    def _rescale(self):
+        self.setFixedSize(px(CLOSE), px(CLOSE))
 
     def retranslate(self):
         self.setAccessibleName(tr("scrollhint.close"))
@@ -143,6 +147,7 @@ class ScrollHint(QWidget):
         canvas.installEventFilter(self)
         texts.changed.connect(self._retranslate)
         setting.changed.connect(self._setting_changed)
+        text_size.changed.connect(self._relayout)            # the words and the helper's size follow the text size
 
     # --- the menu entry -----------------------------------------------------------------------
 

@@ -168,6 +168,26 @@ for label, size, rot, zoom in (("fills the area 300x643", (300, 643), 0, None), 
     check(f"[{label}] the card is as faithful to the original as the software", mad_g <= mad_c + 0.6, f"card {mad_g:.2f}, software {mad_c:.2f}")
     check(f"[{label}] the card is as sharp as the software", sh_g >= sh_c - 0.04, f"card {sh_g:.3f}, software {sh_c:.3f}")
 
+# while an edge is held the card draws in one cheap pass; it must look like the full filter (same place, same colours, a little softer), and the full filter is back the moment the edge is let go
+from kasamirror.ports import resizing  # noqa: E402
+for label, size, rot in (("300x643", (300, 643), 0), ("rotated 90 degrees 643x300", (643, 300), 90)):
+    full, ok_f, _s, _r = render(True, size, rot)
+    resizing.set(True)
+    quick, ok_q, _s2, _r2 = render(True, size, rot)
+    resizing.set(False)
+    again, ok_a, _s3, _r3 = render(True, size, rot)
+    if not (ok_f and ok_q and ok_a):
+        check(f"[drag filter {label}] the card path ran", False)
+        continue
+    h_ = min(full.shape[0], quick.shape[0]); w_ = min(full.shape[1], quick.shape[1])
+    def pooled(x):                                        # the picture in 8 x 8 blocks: the same places and colours, whatever the fine detail does
+        x = x[: h_ // 8 * 8, : w_ // 8 * 8]
+        return x.reshape(x.shape[0] // 8, 8, x.shape[1] // 8, 8, 3).mean(axis=(1, 3))
+    d = float(np.abs(pooled(full[:h_, :w_]) - pooled(quick[:h_, :w_])).mean())
+    check(f"[drag filter {label}] the cheap picture is the same picture: same places and colours (blocks differ by {d:.2f} / 255; the finest detail is softer while dragging)", d < 4.0)
+    h2 = min(full.shape[0], again.shape[0]); w2 = min(full.shape[1], again.shape[1])
+    check(f"[drag filter {label}] once the edge is let go the full filter draws again (identical to before)", float(np.abs(full[:h2, :w2] - again[:h2, :w2]).mean()) < 0.5)
+
 # the fallback: a card path that fails hands over to the software path
 glpicture._PROBE = True
 link = StubLink()

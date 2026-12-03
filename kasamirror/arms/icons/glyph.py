@@ -10,14 +10,18 @@ from PySide6.QtCore import QByteArray, QRectF, Qt
 from PySide6.QtGui import QIcon, QImage, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
-from .symbols import SYMBOLS
+from .symbols import FILLED, SYMBOLS
 from .tones import tone_color
 
 
 @lru_cache(maxsize=256)
 def _pixmap(n: int, dpr: float, symbol: str, rgb: str) -> QPixmap:
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="{n}" height="{n}"><g fill="none" stroke="{rgb}" stroke-width="2.3" '
-           f'stroke-linejoin="miter" stroke-linecap="square"><path d="{SYMBOLS[symbol]}"/></g></svg>')
+    if symbol in FILLED:                                       # a solid mark (the GitHub mark): filled in the tone, on its own grid
+        grid, path = FILLED[symbol]
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {grid} {grid}" width="{n}" height="{n}"><path fill="{rgb}" d="{path}"/></svg>'
+    else:
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="{n}" height="{n}"><g fill="none" stroke="{rgb}" stroke-width="2.3" '
+               f'stroke-linejoin="miter" stroke-linecap="square"><path d="{SYMBOLS[symbol]}"/></g></svg>')
     renderer = QSvgRenderer(QByteArray(svg.encode("utf-8")))
     img = QImage(n, n, QImage.Format.Format_ARGB32_Premultiplied)
     img.fill(Qt.GlobalColor.transparent)

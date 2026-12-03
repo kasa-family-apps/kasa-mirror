@@ -1,4 +1,4 @@
-﻿KASA Mirror 1.0.0
+﻿KASA Mirror 1.1.0
 Editora: KASA Family Apps
 
 Observação: esta tradução é apenas informativa e não foi revisada juridicamente. O texto original em turco é instalado como KULLANIM.txt na pasta do programa.

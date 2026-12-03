@@ -43,6 +43,7 @@ FORBIDDEN = [
     (r"-----BEGIN [A-Z ]*(PRIVATE KEY|CERTIFICATE|PGP)", "key or certificate material"),
     (r"\bgh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|\bAKIA[0-9A-Z]{16}\b|xox[abp]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}", "an access token"),
     (r"(?i)\b(password|passwd|secret|api[_-]?key|token)\b\s*[:=]\s*[\"'][^\"'\s]{8,}[\"']", "a literal password / secret / token"),
+    (r"docs/media/videos", "a link to a promotional video (the showcase uses animated WebP files)"),
 ]
 # Personal terms (the owner's PC user name, workspace and device names, private mail addresses ...) are NOT written in this public file: they are read from
 # .export-private-terms (one regular expression per line, "#" starts a comment), a local file that git ignores and the export never copies.
@@ -81,8 +82,21 @@ def selection() -> dict[str, Path]:
     if pub.is_dir():
         for f in sorted(pub.rglob("*")):
             if f.is_file() and "__pycache__" not in f.parts:
-                chosen[f.relative_to(pub).as_posix()] = f
+                rel = f.relative_to(pub).as_posix()
+                if not showcase_allowed(rel):
+                    continue
+                chosen[rel] = f
     return chosen
+
+
+# Owner decision (02.12.2026): the GitHub showcase uses animated WebP files, never promotional videos. A video file or a folder of videos under public/ is
+# never exported (the old MP4 files are kept in the private archive, outside the repository), and a text that links to one stops the export.
+SHOWCASE_VIDEO_SUFFIX = (".mp4", ".webm", ".mov", ".mkv", ".avi", ".gif")
+
+
+def showcase_allowed(rel: str) -> bool:
+    low = rel.lower()
+    return not (low.startswith("docs/media/videos/") or low.endswith(SHOWCASE_VIDEO_SUFFIX))
 
 
 def is_text(path: str) -> bool:

@@ -59,6 +59,7 @@ def _recess_sheet() -> str:
     return f"""
 QWidget#pane {{ background: {floor}; {lip} }}
 #settingswin QListWidget#netlist {{ background: {floor}; {lip} }}
+#settingswin QFrame#card[notes="true"] {{ background: {floor}; {lip} }}
 QLabel#pill {{ background: {FLOOR}; border-style: solid; border-width: 1px; border-color: {LIP_SHADE} {LIP_LIT} {LIP_LIT} {LIP_SHADE}; }}
 """
 

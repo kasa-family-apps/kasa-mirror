@@ -25,7 +25,7 @@ from PySide6.QtOpenGL import (QOpenGLFramebufferObject, QOpenGLFramebufferObject
                               QOpenGLShader, QOpenGLShaderProgram, QOpenGLTexture, QOpenGLVertexArrayObject)
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 
-from ...ports import looks
+from ...ports import looks, resizing
 
 PREHALF_CHROMA = 2.0             # the chroma planes are averaged first when they shrink by at least this much
 PREHALF = 3.0                    # the luma plane is halved first when both directions shrink by at least this much
@@ -45,6 +45,39 @@ _GL_BLEND = 0x0BE2
 VERTEX = """#version 330 core
 out vec2 uv;
 void main() { vec2 p = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)); uv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }
+"""
+
+# While the user holds a window's edge the picture is drawn in ONE pass with the card's own bilinear filter (no weight tables: working them out for every new size cost about 50 ms of
+# each step of a drag); when the edge is let go the full filter draws it once more.
+Q_PASS = """#version 330 core
+uniform sampler2D planeY;
+uniform sampler2D planeU;       // U, or U and V interleaved (NV12: red, green)
+uniform sampler2D planeV;
+uniform int interleaved;
+uniform vec2 origin;
+uniform vec2 shown;
+uniform vec2 widget;
+uniform int rotation;
+uniform vec3 background;
+out vec4 outv;
+void main() {
+    ivec2 d = ivec2(int(gl_FragCoord.x), int(widget.y) - 1 - int(gl_FragCoord.y)) - ivec2(origin);
+    if (d.x < 0 || d.y < 0 || d.x >= int(shown.x) || d.y >= int(shown.y)) { outv = vec4(background, 1.0); return; }
+    ivec2 size = rotation % 180 == 0 ? ivec2(shown) : ivec2(shown.y, shown.x);
+    ivec2 i;
+    if (rotation == 0) i = d;
+    else if (rotation == 90) i = ivec2(d.y, size.y - 1 - d.x);
+    else if (rotation == 180) i = ivec2(size.x - 1 - d.x, size.y - 1 - d.y);
+    else i = ivec2(size.x - 1 - d.y, d.x);
+    vec2 p = (vec2(i) + 0.5) / vec2(size);
+    float Y = texture(planeY, p).r;
+    vec2 c = interleaved == 1 ? texture(planeU, p).rg : vec2(texture(planeU, p).r, texture(planeV, p).r);
+    float y = (Y - 16.0 / 255.0) * (255.0 / 219.0);
+    float cb = (c.x - 128.0 / 255.0) * (255.0 / 224.0);
+    float cr = (c.y - 128.0 / 255.0) * (255.0 / 224.0);
+    vec3 rgb = vec3(y + 1.5748 * cr, y - 0.187324 * cb - 0.468124 * cr, y + 1.8556 * cb);
+    outv = vec4(clamp(rgb, 0.0, 1.0), 1.0);
+}
 """
 
 # The Lanczos weights of every output pixel are computed once per size (see weights()) and kept in two small textures, so the card only multiplies:
@@ -323,6 +356,7 @@ class GlPicture(QOpenGLWidget):
         self._progs: dict[str, QOpenGLShaderProgram] = {}
         self._vao: QOpenGLVertexArrayObject | None = None
         self.last_error = ""
+        self._last_update = 0.0
         self.timing: dict | None = None                     # tests only: milliseconds spent in each step of one picture
         self._t0 = 0.0
         self.setFormat(_surface_format())
@@ -334,6 +368,11 @@ class GlPicture(QOpenGLWidget):
 
     def show_frame(self, yuv):
         self._yuv = yuv
+        if resizing.preview:                                    # the window is invisible while the group preview shows it live: half the pictures are enough for Windows' live picture
+            now = time.perf_counter()
+            if now - self._last_update < 0.033:
+                return
+            self._last_update = now
         self.update()
 
     def clear(self):
@@ -412,11 +451,19 @@ class GlPicture(QOpenGLWidget):
                         and prog.addShaderFromSourceCode(QOpenGLShader.ShaderTypeBit.Fragment, source) and prog.link()):
                     raise RuntimeError(f"shader {name}: {prog.log()[:120]}")
                 self._progs[name] = prog
+            quick = QOpenGLShaderProgram()                  # (the drag filter is only a help: without it the full filter draws every step)
+            if quick.addShaderFromSourceCode(QOpenGLShader.ShaderTypeBit.Vertex, VERTEX) and quick.addShaderFromSourceCode(QOpenGLShader.ShaderTypeBit.Fragment, Q_PASS) and quick.link():
+                self._progs["quick"] = quick
             self._vao = QOpenGLVertexArrayObject()
             self._vao.create()
+            resizing.changed.connect(self._resizing_changed)
             self._ok = True
         except Exception as e:
             self._fail(str(e))
+
+    def _resizing_changed(self, _on: bool):
+        if self._ok and self.isVisible():
+            self.update()                                   # an edge was let go: the picture is drawn again with the full filter
 
     def _fail(self, why: str):
         self._ok = False
@@ -551,6 +598,32 @@ class GlPicture(QOpenGLWidget):
             sw, sh = yuv.width, yuv.height
             vao = self._vao
             vao.bind()
+            if resizing.active and "quick" in self._progs:
+                q = self._progs["quick"]
+                gl.glBindFramebuffer(_GL_FRAMEBUFFER, target)
+                gl.glViewport(0, 0, ww, wh)
+                q.bind()
+                for unit, tex in enumerate(self._textures[:3]):
+                    gl.glActiveTexture(0x84C0 + unit)
+                    tex.bind(unit)
+                self._u(q, "planeY", 0)
+                self._u(q, "planeU", 1)
+                self._u(q, "planeV", 2 if len(self._textures) > 2 else 1)
+                self._u(q, "interleaved", 1 if yuv.nv12 else 0)
+                self._u(q, "origin", float(round(placement.x)), float(round(placement.y)))
+                self._u(q, "shown", float(shown_w), float(shown_h))
+                self._u(q, "widget", float(ww), float(wh))
+                self._u(q, "rotation", int(rotation) % 360)
+                self._u(q, "background", bg.redF(), bg.greenF(), bg.blueF())
+                gl.glDrawArrays(_GL_TRIANGLE_STRIP, 0, 4)
+                q.release()
+                vao.release()
+                gl.glActiveTexture(0x84C0)
+                p = QPainter(self)
+                c.paint_overlays(p, placement, dpr, drawn=True)
+                p.end()
+                self._tick("quick")
+                return
             # 0. a big reduction: the luma plane is halved first (see HALF_PASS)
             ysrc, ysw, ysh = self._textures[0], sw, sh
             if sw / tw >= PREHALF and sh / th >= PREHALF:

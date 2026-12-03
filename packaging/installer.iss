@@ -3,7 +3,7 @@
 ; KASA Mirror installer (Inno Setup 6: free, including commercial use). Build with packaging\build_installer.ps1
 #define AppName "KASA Mirror"
 #ifndef AppVersion
-#define AppVersion "1.0.0"
+#define AppVersion "1.1.0"
 #endif
 #ifdef TESTUSER
 ; The isolated test build never shares a Start menu / desktop / Apps entry name with the real app.
@@ -123,7 +123,6 @@ arabic.ClickFinish=اضغط على «إنهاء» للخروج من معالج �
 korean.SetupLdrStartupMessage=%1 설치를 시작합니다. 계속하시겠습니까?
 korean.SetupAppRunningError=설치 프로그램이 현재 실행 중인 프로그램을 감지했습니다: %1%n%n지금 모든 인스턴스를 닫은 다음 확인을 클릭하여 계속하거나 취소를 클릭하여 종료하세요.
 korean.UninstallAppRunningError=제거 프로그램이 현재 실행 중인 프로그램을 감지했습니다: %1%n%n지금 모든 인스턴스를 닫은 다음 확인을 클릭하여 계속하거나 취소를 클릭하여 종료하세요.
-korean.WelcomeLabel2=다음 프로그램을 컴퓨터에 설치합니다: [name/ver]%n%n계속하기 전에 다른 모든 응용 프로그램을 닫는 것이 좋습니다.
 korean.SelectDirDesc=[name] 설치 위치를 선택하세요.
 korean.SelectDirLabel3=설치 프로그램이 다음 폴더에 [name] 프로그램을 설치합니다.
 korean.DirExists=다음 폴더가 이미 있습니다:%n%n%1%n%n그래도 해당 폴더에 설치하시겠습니까?
@@ -136,6 +135,23 @@ korean.UninstalledAll=컴퓨터에서 %1 프로그램을 제거했습니다.
 korean.StatusUninstalling=%1 제거 중...
 korean.ShutdownBlockReasonInstallingApp=설치 중: %1
 korean.ShutdownBlockReasonUninstallingApp=제거 중: %1
+; The welcome page says what KASA Mirror is: free and open source (GPL-3.0-or-later), no accounts, no ads, no tracking. The words are the program's own (settings.about_oss, settings.about_oss_sub in the locale files),
+; so Setup and the program say the same thing in the same words; each line is Inno's own welcome text of that language with these two lines added.
+english.WelcomeLabel2=This will install [name/ver] on your computer.%n%nFree and open source · GPL-3.0-or-later%nNo accounts · No ads · No tracking%n%nIt is recommended that you close all other applications before continuing.
+turkish.WelcomeLabel2=Bilgisayarınıza [name/ver] uygulaması kurulacak.%n%nÜcretsiz ve açık kaynak · GPL-3.0-or-later%nHesap yok · Reklam yok · Takip yok%n%nİlerlemeden önce çalışan diğer tüm uygulamaları kapatmanız önerilir.
+german.WelcomeLabel2=Dieser Assistent wird jetzt [name/ver] auf Ihrem Computer installieren.%n%nKostenlos und Open Source · GPL-3.0-or-later%nKeine Konten · Keine Werbung · Kein Tracking%n%nSie sollten alle anderen Anwendungen beenden, bevor Sie mit dem Setup fortfahren.
+french.WelcomeLabel2=Cet assistant va vous guider dans l'installation de [name/ver] sur votre ordinateur.%n%nGratuit et open source · GPL-3.0-or-later%nAucun compte · Aucune publicité · Aucun suivi%n%nIl est recommandé de fermer toutes les applications actives avant de continuer.
+spanish.WelcomeLabel2=Este programa instalará [name/ver] en su sistema.%n%nGratis y de código abierto · GPL-3.0-or-later%nSin cuentas · Sin anuncios · Sin rastreo%n%nSe recomienda cerrar todas las demás aplicaciones antes de continuar.
+italian.WelcomeLabel2=[name/ver] sarà installato sul computer.%n%nGratuito e open source · GPL-3.0-or-later%nNessun account · Nessuna pubblicità · Nessun tracciamento%n%nPrima di procedere chiudi tutte le applicazioni attive.
+brazilianportuguese.WelcomeLabel2=Isto instalará o [name/ver] no seu computador.%n%nGratuito e de código aberto · GPL-3.0-or-later%nSem contas · Sem anúncios · Sem rastreamento%n%nÉ recomendado que você feche todos os outros aplicativos antes de continuar.
+polish.WelcomeLabel2=Aplikacja [name/ver] zostanie teraz zainstalowana na komputerze.%n%nDarmowy i open source · GPL-3.0-or-later%nBez kont · Bez reklam · Bez śledzenia%n%nZalecane jest zamknięcie wszystkich innych uruchomionych programów przed rozpoczęciem procesu instalacji.
+dutch.WelcomeLabel2=Hiermee wordt [name/ver] geïnstalleerd op deze computer.%n%nGratis en open source · GPL-3.0-or-later%nGeen accounts · Geen advertenties · Geen tracking%n%nU wordt aanbevolen alle actieve programma's af te sluiten voordat u verder gaat.
+russian.WelcomeLabel2=Программа установит [name/ver] на ваш компьютер.%n%nБесплатно и с открытым исходным кодом · GPL-3.0-or-later%nБез учётных записей · Без рекламы · Без отслеживания%n%nРекомендуется закрыть все прочие приложения перед тем, как продолжить.
+arabic.WelcomeLabel2=هذا المعالج سيقوم بتثبيت  [name/ver] على جهازك. %n%nمجاني ومفتوح المصدر · GPL-3.0-or-later%nبدون حسابات · بدون إعلانات · بدون تتبّع%n%nمن المستحسن أن تقوم بإغلاق كافة التطبيقات الأخرى قبل المتابعة.
+japanese.WelcomeLabel2=このプログラムはご使用のコンピューターへ [name/ver] をインストールします。%n%n無料のオープンソース · GPL-3.0-or-later%nアカウント不要 · 広告なし · 追跡なし%n%n続行する前に他のアプリケーションをすべて終了してください。
+korean.WelcomeLabel2=다음 프로그램을 컴퓨터에 설치합니다: [name/ver]%n%n무료 오픈 소스 · GPL-3.0-or-later%n계정 없음 · 광고 없음 · 추적 없음%n%n계속하기 전에 다른 모든 응용 프로그램을 닫는 것이 좋습니다.
+chinesesimplified.WelcomeLabel2=这将在您的计算机上安装 [name/ver]。%n%n免费开源 · GPL-3.0-or-later%n无需账户 · 无广告 · 无跟踪%n%n建议您在继续之前关闭所有其他应用程序。
+indonesian.WelcomeLabel2=Ini akan memasang [name/ver] di komputer Anda.%n%nGratis dan sumber terbuka · GPL-3.0-or-later%nTanpa akun · Tanpa iklan · Tanpa pelacakan%n%nDisarankan agar Anda menutup semua aplikasi lain sebelum melanjutkan.
 
 ; A second uninstaller started while one is open cannot read unins000.dat (Inno holds it): the second one stops with this message
 ; instead of the raw file-lock text; the first uninstaller is not affected.

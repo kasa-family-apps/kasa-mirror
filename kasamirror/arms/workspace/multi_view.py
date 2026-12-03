@@ -23,9 +23,10 @@ from ...ports import looks, icons, tr
 from .tearoff import TearSession
 from .elide import ElidedLabel, shorten
 from .multi_drag import Veil, slide
+from .multi_empty import EmptyState
 from .multi_layout import GAP, PORTRAIT, arrange, merge_order
 from .phone_tab import PhoneTab
-from .scale import px
+from .scale import notifier as text_size, px
 
 HEADER_H = 30                 # the strip above a phone (logical px; grows with the text size)
 ICON_PX = 18                   # the icons of the strip (about 18 px, like the owner asked)
@@ -102,6 +103,15 @@ class Header(QWidget):
         self._press: QPoint | None = None
         self._dragging = False
         self.retranslate(False)
+        text_size.changed.connect(self.rescale)
+
+    def rescale(self):
+        """The text size changed: the strip and its two buttons are sized again (the name follows the font by itself)."""
+        self.setFixedHeight(px(HEADER_H))
+        for b in (self.focus_button, self.close_button):
+            b.setIconSize(QSize(px(ICON_PX), px(ICON_PX)))
+            b.setFixedSize(QSize(px(34), px(HEADER_H - 4)))
+        self.refresh_icons()
 
     def set_title(self, text: str):
         self._title = text
@@ -209,10 +219,7 @@ class MultiView(QWidget):
         self._drag: dict | None = None            # the move in progress: {serial, ghost, veil, offset, target}
         self._animating = 0                       # slides still running
         self.setMinimumSize(160, 160)
-        self._note = QLabel(tr("multi.empty"), self)             # shown while no phone is here: what to do (it goes away when the first phone joins)
-        self._note.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._note.setWordWrap(True)
-        looks.sheet(self._note, "color: palette(placeholder-text); padding: 24px;"); self._note.setObjectName("multinote")
+        self._note = EmptyState(self)                            # shown while no phone is here (it goes away when the first phone joins; multi_empty.py)
 
     # ---- who is here ----------------------------------------------------------------------------------------------------
 
@@ -289,8 +296,12 @@ class MultiView(QWidget):
         title = shorten(cell.tab.device.title, 40)
         cell.header.set_title(tr("tab.lost", name=title) if lost else title)
 
+    def set_windowed(self, count: int):
+        """How many phones are mirrored in windows of their own (the empty view says so and says they can be brought here)."""
+        self._note.set_windowed(count)
+
     def retranslate(self):
-        self._note.setText(tr("multi.empty"))
+        self._note.retranslate()
         for serial, cell in self._cells.items():
             cell.header.retranslate(self._focused == serial)
             self.set_lost(serial, serial in self._lost)
@@ -496,6 +507,7 @@ class MultiView(QWidget):
         looks.sheet(self, CELL_STYLE)
         for cell in self._cells.values():
             cell.header.refresh_icons()
+        self._note.refresh_icon()
         self.update()
 
     def paintEvent(self, event):

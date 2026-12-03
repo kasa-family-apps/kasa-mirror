@@ -19,6 +19,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMenu, QMenuBar, QWidgetAction
 
 from ...ports import texts, tr
+from .window_fit import lock_setting
 
 SEP = ("sep",)
 MAGNET_INFO = ("magnetinfo",)   # the permanent information row about separating magnetic windows (magnet_hint.py)
@@ -40,7 +41,7 @@ GROUPS = (("view", "menu.view"), ("capture", "menu.capture"), ("files", "menu.fi
 
 LAYOUT = {
     "view": (
-        "fit.fit", ZOOM, "fit.full",
+        "fit.fit", "fit.lock", ZOOM, "fit.full",
         SEP, sub("menu.rotate", section("section.rotate_phone"), "rotate.left", "rotate.right", "rotate.auto", section("section.rotate_view"), "view.left", "view.right"),
         sub("menu.quality", "quality.auto", "quality.full", "quality.high", "quality.medium", "quality.low"),
         SEP, "multi.toggle", "multi.focus", "multi.reset",
@@ -52,7 +53,7 @@ LAYOUT = {
     "settings": ("settings.open",),
 }
 # preferences that live in the Settings window: their actions keep the toolbar button and the shortcut, and are listed in no menu
-HIDDEN = {"fit.lock", "scrollhint.menu", "audio.toggle"}
+HIDDEN = {"scrollhint.menu", "audio.toggle"}
 # entries that exist only in the main window (a phone in its own window has nothing to separate from): not greyed out elsewhere, just absent
 MAIN_WINDOW_ONLY = {"window.detach", "multi.toggle", "multi.focus", "multi.reset", "transfer.open", "transfer.pick", "transfer.send"}
 
@@ -127,6 +128,9 @@ class ActionMenus:
             self._make_global("multi.toggle", "multi.menu", self._multi["toggle"], checkable=True)
             self._make_global("multi.focus", "multi.focus", self._multi["focus"], enabled=False)
             self._make_global("multi.reset", "multi.reset", self._multi["reset"], enabled=False)
+        lock = self._make_global("fit.lock", "fit.lock", lock_setting.set, checkable=True)       # a switch of the whole program, not of a phone: usable with no phone in front too (a phone in front offers its own entry, which shows the same setting)
+        lock.setChecked(lock_setting.enabled)
+        lock_setting.changed.connect(lambda on: (lock.blockSignals(True), lock.setChecked(bool(on)), lock.blockSignals(False)))
         if self._settings is not None:
             opener = self._make_global("settings.open", "settings.menu", lambda: self._settings("general", ""))
             opener.setShortcut(QKeySequence("Ctrl+,"))

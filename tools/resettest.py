@@ -35,7 +35,7 @@ rig = Rig("tr")
 app, brain = rig.app, rig.brain
 ws = brain.workspace
 ws.apply_look(app)
-A, B = "TSTB111111", "TSTB222222"                                     # two phones' serial numbers (made up)
+A, B = "R5CT111111", "R5CT222222"                                     # two phones' serial numbers (made up)
 
 
 def settings():

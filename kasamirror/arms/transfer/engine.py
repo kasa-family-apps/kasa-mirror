@@ -5,7 +5,9 @@ memory, nothing else is touched, the mirroring of the phones goes on beside it. 
   - the source is only ever read, never changed or deleted;
   - a file is written under a temporary name and takes its real name only after it was checked (SHA-256 of what was read against what the destination holds);
   - a name that already exists is never overwritten without the user's choice (replace / keep both / skip, for this file or for all);
-  - not enough room, a lost connection, a cancel or a failed check leave no half file behind."""
+  - not enough room, a lost connection, a cancel or a failed check leave no half file behind.
+The job also says which of the chosen items arrived COMPLETE (`Outcome.complete`: every file of it was written, checked against its SHA-256 and given its real name): only those may ever be
+removed from the source by a "Cut and Paste" (fileops.py); the job itself never removes anything."""
 from __future__ import annotations
 
 import hashlib
@@ -26,6 +28,8 @@ REPLACE, KEEP_BOTH, SKIP = "replace", "both", "skip"
 class Plan:
     files: list = field(default_factory=list)       # (source path, name relative to the destination folder, size)
     folders: list = field(default_factory=list)     # relative folders to make (also the empty ones)
+    owners: list = field(default_factory=list)      # the chosen item each file of `files` belongs to (the same position)
+    dirs: list = field(default_factory=list)        # (source folder, the chosen item it belongs to) for every folder found, in the order found
     total: int = 0
 
 
@@ -39,24 +43,29 @@ class Outcome:
     cancelled: bool = False
     lost: bool = False
     no_space: bool = False
+    complete: list = field(default_factory=list)    # the chosen items (source paths) of which EVERY file arrived and was checked: the only ones a move may take from the source
+    moved_files: list = field(default_factory=list)  # exactly the source files of those items that were planned, copied and checked (a move removes these and nothing else)
+    moved_dirs: list = field(default_factory=list)   # (source folder, item) of those items: removed only when empty (a file that appeared meanwhile keeps its folder)
 
 
 def make_plan(src, paths: list[str]) -> Plan:
     """What the chosen items hold: every file with its size, every folder (a chosen folder is copied with all that is inside it)."""
     plan = Plan()
 
-    def walk(path: str, rel: str):
+    def walk(path: str, rel: str, owner: str):
         if src.is_dir(path):
             plan.folders.append(rel)
+            plan.dirs.append((path, owner))
             for e in sorted(src.listdir(path), key=lambda e: e.name.lower()):
-                walk(src.join(path, e.name), f"{rel}/{e.name}")
+                walk(src.join(path, e.name), f"{rel}/{e.name}", owner)
         else:
             size = src.size(path)
             plan.files.append((path, rel, size))
+            plan.owners.append(owner)
             plan.total += size
 
     for p in paths:
-        walk(p, src.name_of(p))
+        walk(p, src.name_of(p), p)
     return plan
 
 
@@ -86,6 +95,7 @@ class TransferJob(QObject):
         self._sticky: str | None = None             # "for all the following"
         self._thread = threading.Thread(target=self._run, daemon=True, name="kasa-transfer")
         self._current = None                        # (reader, writer) in use: a cancel closes them to wake a stuck pipe
+        self._verified: set = set()                 # the source files that arrived, were checked and have their real name in the destination
 
     def start(self):
         self._thread.start()
@@ -114,6 +124,10 @@ class TransferJob(QObject):
         began = time.monotonic()
         try:
             plan = make_plan(self._src, self._paths)
+            if self._src.key == self._dst.key:                  # a folder is never copied into itself or below itself (the copy would grow inside what it copies, and a move would then remove it)
+                for p in self._paths:
+                    if self._src.is_dir(p) and self._dst.within(self._folder, p):
+                        raise TransferError("xfer.menu.paste_self")
             free = self._dst.free_space(self._folder)
             if 0 <= free < plan.total + CHUNK:
                 out.no_space = True
@@ -123,6 +137,7 @@ class TransferJob(QObject):
             for rel in plan.folders:
                 self._dst.makedirs(self._dst.join(self._folder, rel))
             self._copy_all(plan, out, began)
+            self._mark_complete(plan, out)
         except TransferError as exc:
             out.failed.append(("", exc.key, exc.values))
             out.lost = exc.key == "xfer.err.lost"
@@ -132,6 +147,16 @@ class TransferJob(QObject):
             out.seconds = time.monotonic() - began
             out.cancelled = self._cancel.is_set()
             self.finished.emit(out)
+
+    def _mark_complete(self, plan: Plan, out: Outcome) -> None:
+        """The chosen items of which every file arrived and was checked. Nothing is complete after a cancel, a lost connection, a full destination or any failed or skipped file of that item."""
+        if self._cancel.is_set() or out.lost or out.no_space:
+            return
+        bad = {plan.owners[i] for i, (path, _rel, _size) in enumerate(plan.files) if path not in self._verified}      # (a skipped, failed or not reached file keeps its whole item back)
+        out.complete = [p for p in self._paths if p not in bad]
+        done = set(out.complete)
+        out.moved_files = [path for i, (path, _rel, _size) in enumerate(plan.files) if plan.owners[i] in done and path in self._verified]
+        out.moved_dirs = [(d, owner) for d, owner in plan.dirs if owner in done]
 
     def _decide(self, rel: str) -> str:
         if self._sticky:
@@ -148,6 +173,10 @@ class TransferJob(QObject):
                 return
             final = self._dst.join(self._folder, rel)
             replace = False
+            if self._src.key == self._dst.key and self._dst.exists(final) and self._src.same(path, final):
+                out.skipped += 1                              # the destination IS this file: never copied onto itself (it would be replaced by its own copy and a move would then remove it)
+                meter.sent += size
+                continue
             if self._dst.exists(final):
                 choice = self._decide(rel)
                 if self._cancel.is_set():
@@ -166,6 +195,7 @@ class TransferJob(QObject):
             try:
                 self._copy_one(path, rel, size, tmp, meter, index)
                 self._dst.finish(tmp, final, replace)
+                self._verified.add(path)
                 out.done += 1
                 out.bytes += size
             except TransferError as exc:

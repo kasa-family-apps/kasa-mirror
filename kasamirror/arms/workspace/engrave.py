@@ -9,15 +9,4 @@ being computed at start-up, so the program needs no numpy for them and starts fa
 master logo; tools/engravetest.py checks that they are exactly what the original computation (tools/engrave_reference.py) produces."""
 from __future__ import annotations
 
-from functools import lru_cache
-
-from PySide6.QtGui import QImage
-
-from ...host.resources import asset
-
-
-@lru_cache(maxsize=2)
-def engraved(dark: bool) -> QImage:
-    """The logo as a transparent picture (its own proportions plus the padding), ready to draw over the page."""
-    image = QImage(str(asset("engraved-dark.png" if dark else "engraved-light.png")))
-    return image.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+from ...host.engraving import engraved  # noqa: F401  (the pictures and their loading live in the host: the Settings arm uses them too)

@@ -3,7 +3,8 @@
 """The file window: two equal sides (each is this computer or one phone) with the two direction buttons between them, so the place files come from and the place
 they go to are always in view. Pick files and folders (several at once), drag them to the other side or drop Windows files on a side, or press the arrow button that
 points to the other side (only the button that can be used is coloured). The progress shows only while a copy runs: what is copied from where to where, how much,
-how fast, how long it will take, and a Cancel button. Files are only copied. It is a window of its own: the tabs, the phone windows
+how fast, how long it will take, and a Cancel button. Copying never removes anything; the right-click menu (menu.py) adds Open, Cut, Copy, Paste, Rename, Delete, New folder and Properties
+with the rules that keep files safe (fileops.py). It is a window of its own: the tabs, the phone windows
 and the multi view go on as they are, and the phones keep mirroring."""
 from __future__ import annotations
 
@@ -13,7 +14,8 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, 
 from ...ports import looks, texts, tr
 from .engine import KEEP_BOTH, REPLACE, SKIP, Outcome, TransferJob
 from .format import human_size, human_time
-from . import look
+from . import fileops, look
+from .menu import FileMenu
 from .panel import FilePane
 
 
@@ -60,6 +62,7 @@ class TransferWindow(QWidget):
         self._dst_place = ("", "")
         self._queue: list = []                     # copies asked for while one runs: they follow one after the other
         self._carry = ""                            # what the finished copies of this run said
+        self._job_info: dict = {}                   # what the running copy is for: a move (the originals leave after the check), or a call to make when it is done
         self._titles: dict[str, str] = {}
         self._placed = False                       # the two sides were given their first places
         self.left = FilePane("left")                      # (each side keeps its own View choice under this name)
@@ -69,6 +72,12 @@ class TransferWindow(QWidget):
             pane.selection_changed.connect(self._buttons)
             pane.dropped.connect(self._dropped)
             pane.place_changed.connect(lambda _p: self._labels())
+        self.menu = FileMenu(self)                           # the right-click menu of both sides (menu.py)
+        for pane in (self.left, self.right):
+            pane.menu_requested.connect(self.menu.show)
+            pane.open_requested.connect(self.menu.open_item)      # a double-clicked file opens, a slow second click renames, F2, Delete, Ctrl+C, X and V do what the menu does
+            pane.rename_requested.connect(self.menu.rename)
+            pane.shortcut.connect(self.menu.shortcut)
         self.to_right = self._direction(self.left)             # the arrow that copies what is picked on the left side to the right one, and the other way round
         self.to_left = self._direction(self.right)
         middle = QVBoxLayout()
@@ -246,10 +255,20 @@ class TransferWindow(QWidget):
     def name_of_place(self, key: str) -> str:
         return tr("xfer.pc") if key == "pc" else self._titles.get(key) or self._phone_name(key)
 
-    def start(self, src, paths: list[str], dst, folder: str, dest_pane: FilePane | None = None):
-        """Copy `paths` of `src` into `folder` of `dst`. A request made while one runs waits its turn: nothing is refused and two never run at once."""
+    def say(self, text: str) -> None:
+        """A line in the status row (the result of the last thing done)."""
+        self.result.setText(text)
+        self._sync()
+
+    def say_more(self, text: str) -> None:
+        """A line under what the status row already says."""
+        self.say((self.result.text() + chr(10) if self.result.text() else "") + text)
+
+    def start(self, src, paths: list[str], dst, folder: str, dest_pane: FilePane | None = None, move: bool = False, after=None):
+        """Copy `paths` of `src` into `folder` of `dst`. A request made while one runs waits its turn: nothing is refused and two never run at once. `move`: the originals that arrived
+        complete and checked are removed afterwards (a cut and paste); `after(outcome)`: called when the copy is done (a phone's file copied to be opened)."""
         if self._job is not None:
-            self._queue.append((src, paths, dst, folder, dest_pane))
+            self._queue.append((src, paths, dst, folder, dest_pane, move, after))
             self.result.setText((self._carry + chr(10) if self._carry else "") + tr("xfer.queued", count=len(self._queue)))
             self._sync()
             return
@@ -263,6 +282,7 @@ class TransferWindow(QWidget):
             pane.set_busy(True)                              # no pictures are read while files are copied
         self._dest = dest_pane
         self._dst_place = (dst.key, folder)
+        self._job_info = {"move": move, "after": after, "src": src.key, "asked": len(paths)}
         job = self._job = TransferJob(src, dst, paths, folder)
         job.progress.connect(self._progress)
         job.conflict.connect(self._conflict)
@@ -298,6 +318,7 @@ class TransferWindow(QWidget):
             self._job.cancel()
 
     def _finished(self, out: Outcome):
+        info, self._job_info = self._job_info, {}
         self._job = None
         self.progress_box.hide()
         for pane in (self.left, self.right):
@@ -327,6 +348,10 @@ class TransferWindow(QWidget):
             if (pane.key, pane.folder) == self._dst_place:
                 pane.reload()
         self._dest = None
+        if info.get("move"):
+            self.menu.moved(info["src"], out, info["asked"])      # the originals that arrived complete and checked leave; nothing else
+        if info.get("after") is not None:
+            info["after"](out)
         if self._queue and not out.cancelled:
             self._carry = text
             self.start(*self._queue.pop(0))
@@ -345,6 +370,7 @@ class TransferWindow(QWidget):
                 return
             self._job.cancel()
         self._queue.clear()                                  # (kept when the answer was "no": the waiting copies go on too)
+        fileops.clean_open_folders()                         # the copies made to open a phone's files are removed
         for pane in (self.left, self.right):
             pane.release()                                   # the picture threads stop with the window
         e.accept()

@@ -13,7 +13,7 @@ from collections import OrderedDict
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QSize, QTimer, Qt, Signal
 from PySide6.QtGui import QAction, QActionGroup, QIcon, QPainter, QPalette, QPen, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QListWidgetItem, QMenu, QPushButton, QStackedWidget, QToolButton, QTreeWidget, QTreeWidgetItem,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QHBoxLayout, QLabel, QListWidgetItem, QMenu, QPushButton, QStackedWidget, QToolButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
 from ...ports import icons, tr
@@ -186,6 +186,10 @@ class FilePane(QWidget):
     selection_changed = Signal()              # what is picked here changed (in whichever view is in front)
 
     listed = Signal(object, object, object)   # (serial/key, folder, entries or error) from the worker
+    menu_requested = Signal(object, QPoint, str)   # this pane, the global position, the path under the pointer ("" = empty space): the window's right-click menu
+    open_requested = Signal(object, str)           # this pane, a FILE that was double-clicked (a folder is entered by the pane itself): the window opens it
+    rename_requested = Signal(object, str)         # this pane, an item whose name was clicked a second time, slowly (the way File Explorer starts a rename)
+    shortcut = Signal(object, str)                 # this pane, "rename" (F2), "delete" (Delete), "copy" (Ctrl+C), "cut" (Ctrl+X) or "paste" (Ctrl+V): the window does what the menu does
 
     def __init__(self, slot: str = "left"):
         super().__init__()
@@ -201,11 +205,19 @@ class FilePane(QWidget):
         self._entries: list = []                   # what the place answered for the folder shown
         self._rows: list[rowdata.RowData] = []     # the same, written for the views and put in the order chosen
         self._items: dict = {}                     # path -> the item of the view in front
+        self._thumb_icons: dict = {}               # path -> the picture (preview) an item shows now, at full strength: a cut item shows it faded, and gets it back unchanged
+        self._cut: set = set()                     # the paths that were cut and wait to be pasted (shown half transparent)
         self._row_by_path: dict = {}               # path -> its row data
         self._thumb_bytes: OrderedDict = OrderedDict()   # path -> bytes of the picture an item holds now (oldest first)
         self._thumb_failed: set = set()
         self._visible: set = set()
         self._filling = False
+        self._select_after: set = set()             # paths to pick when the folder is shown next (a folder just made, a name just changed)
+        self._press: tuple | None = None            # the left click in progress: (path, it was the only picked item already, name area hit, where)
+        self._slow = QTimer(self)                   # a second click on the name of the picked item, slowly: after the double-click time without a third click it starts the rename
+        self._slow.setSingleShot(True)
+        self._slow.timeout.connect(self._rename_by_click)
+        self._slow_path = ""
         self.setObjectName("pane")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)         # (the side is a rounded card)
         self.combo = PlaceCombo()
@@ -282,6 +294,11 @@ class FilePane(QWidget):
             view.itemSelectionChanged.connect(self._selection_changed)
             view.dropped.connect(lambda key, paths, folder: self.dropped.emit(self, key, paths, folder))
         self.tree.sorted_by.connect(self._resort)
+        for view in (self.tree, self.icons):
+            view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            view.customContextMenuRequested.connect(lambda pos, v=view: self._context(v, pos))
+            view.installEventFilter(self)                   # the keys of File Explorer (F2, Delete, Ctrl+C, X, V, A)
+            view.viewport().installEventFilter(self)        # the slow second click on a name
         self.tree.verticalScrollBar().valueChanged.connect(self._schedule_scan)
         self.icons.verticalScrollBar().valueChanged.connect(self._schedule_scan)
         self.listed.connect(self._show_listing)
@@ -326,6 +343,80 @@ class FilePane(QWidget):
 
     def has_selection(self) -> bool:
         return bool(self.list.selectedItems())
+
+    def is_dir(self, path: str) -> bool:
+        """Is this path, as listed in the folder shown, a folder (what the pane already knows: nothing is asked of the place)."""
+        r = self._row_by_path.get(path)
+        return bool(r and r.is_dir)
+
+    def select_after_reload(self, paths) -> None:
+        """Pick these items when the folder is listed again (a folder that was just made, an item that was just renamed)."""
+        self._select_after = set(paths)
+
+    def eventFilter(self, obj, event):                                # noqa: N802 (Qt name)
+        t = event.type()
+        view = next((v for v in (self.tree, self.icons) if obj is v or obj is v.viewport()), None)
+        if view is None:
+            return False
+        if t == QEvent.Type.KeyPress and obj is view:
+            return self._explorer_key(view, event)
+        if t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick):
+            self._slow.stop()                                         # another click, or a double click: no rename comes from the earlier one
+            self._press = None
+            if t == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton and not (event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)):
+                pos = event.position().toPoint()
+                item = view.itemAt(pos)
+                on_name = item is not None and (not isinstance(view, QTreeWidget) or view.columnAt(pos.x()) == 0)
+                picked = view.selectedItems()
+                self._press = (self._path_of(item) if item is not None else "", on_name and len(picked) == 1 and picked[0] is item, pos)
+        elif t == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton and self._press is not None:
+            path, was_only_picked, pos = self._press
+            self._press = None
+            moved = (event.position().toPoint() - pos).manhattanLength() >= QApplication.startDragDistance()
+            under = view.itemAt(event.position().toPoint())
+            if path and was_only_picked and not moved and under is not None and self._path_of(under) == path:
+                self._slow_path = path
+                self._slow.start(QApplication.doubleClickInterval() + 150)
+        return False
+
+    def _explorer_key(self, view, event) -> bool:
+        """The keys of File Explorer on the list (the items themselves are picked by Qt's own keys). Returns True when the key was used."""
+        ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+        plain = event.modifiers() in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.KeypadModifier)
+        key = event.key()
+        if ctrl and key == Qt.Key.Key_A and not (event.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+            view.selectAll()
+            return True
+        names = {Qt.Key.Key_C: "copy", Qt.Key.Key_X: "cut", Qt.Key.Key_V: "paste"}
+        if ctrl and key in names and not (event.modifiers() & (Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.AltModifier)):
+            self.shortcut.emit(self, names[key])
+            return True
+        if plain and key == Qt.Key.Key_Escape:
+            self.shortcut.emit(self, "escape")                  # a cut is cancelled (the key is not used up: it goes on as before)
+            return False
+        if plain and key == Qt.Key.Key_F2:
+            self.shortcut.emit(self, "rename")
+            return True
+        if plain and key == Qt.Key.Key_Delete:
+            self.shortcut.emit(self, "delete")
+            return True
+        return False
+
+    def _rename_by_click(self) -> None:
+        picked = self.selected_paths()
+        if len(picked) == 1 and picked[0] == self._slow_path:
+            self.rename_requested.emit(self, picked[0])
+
+    def _context(self, view, pos) -> None:
+        """Right click: an item that is not picked becomes the pick (one that is picked keeps the pick), empty space picks nothing; the window shows its menu."""
+        item = view.itemAt(pos)
+        hit = self._path_of(item) if item is not None else ""
+        if item is None:
+            view.clearSelection()
+        elif not item.isSelected():
+            view.clearSelection()
+            item.setSelected(True)
+        self.menu_requested.emit(self, view.viewport().mapToGlobal(pos), hit)
 
     def set_devices(self, devices):
         """The phones that are connected now: the place list follows; a pane whose phone went away goes back to this computer."""
@@ -425,7 +516,7 @@ class FilePane(QWidget):
 
     def _apply_mode(self, initial: bool = False) -> None:
         self.thumbs.reset()
-        self._thumb_bytes.clear()
+        self._thumb_bytes.clear(); self._thumb_icons.clear()
         self._thumb_failed.clear()
         self._visible = set()
         if self._mode.key == DETAILS:
@@ -463,7 +554,7 @@ class FilePane(QWidget):
             keep = set(self.selected_paths())
             anchor = anchor if anchor is not None else self._first_visible_path()
         self.thumbs.reset()
-        self._thumb_bytes.clear()
+        self._thumb_bytes.clear(); self._thumb_icons.clear()
         self._visible = set()
         self._rows = sorted(rowdata.build(self._entries, self._endpoint, self._folder), key=self.tree.sort_key)
         self._fill(keep, anchor)
@@ -483,7 +574,7 @@ class FilePane(QWidget):
             self._row_by_path = {r.path: r for r in self._rows}
             size = self._mode.icon
             for r in self._rows:
-                icon = look.row_icon(r.kind, size)
+                icon = self._icon_of(r, size)
                 if self._mode.key == DETAILS:
                     values = {"name": r.name, "date": r.date_text("mtime"), "type": r.type_text, "size": r.size_text(), "created": r.date_text("ctime"), "accessed": r.date_text("atime")}
                     item = Row([values[k] for k in view.cols])
@@ -519,6 +610,25 @@ class FilePane(QWidget):
         if keep:
             self.selection_changed.emit()
         self._schedule_scan()
+
+    def _icon_of(self, r, size: int):
+        """The picture of an item: its preview when it has one (else the drawn file icon); half transparent while it is cut."""
+        icon = self._thumb_icons.get(r.path)
+        if icon is None:
+            icon = look.row_icon(r.kind, size)
+        return look.faded(icon, size) if r.path in self._cut else icon
+
+    def set_cut(self, paths) -> None:
+        """The items that were cut (and wait to be pasted) are shown half transparent, as in File Explorer; an empty set shows everything as usual. Kept across a reload of the folder."""
+        paths = set(paths)
+        if paths == self._cut:
+            return
+        self._cut = paths
+        size = self._mode.icon
+        for path, item in self._items.items():
+            r = self._row_by_path.get(path)
+            if r is not None:
+                (item.setIcon(0, self._icon_of(r, size)) if self._mode.key == DETAILS else item.setIcon(self._icon_of(r, size)))
 
     def _tip(self, path: str) -> str:
         r = self._row_by_path.get(path)
@@ -586,7 +696,9 @@ class FilePane(QWidget):
             return
         pm = QPixmap.fromImage(image)
         pm.setDevicePixelRatio(self.devicePixelRatioF())
-        self._set_icon(item, look._icon(pm))
+        icon = look._icon(pm)
+        self._thumb_icons[path] = icon
+        self._set_icon(item, look.faded(icon, self._mode.icon) if path in self._cut else icon)
         self._thumb_bytes[path] = image.sizeInBytes()
         self._thumb_bytes.move_to_end(path)
         self._trim_pictures()
@@ -603,13 +715,14 @@ class FilePane(QWidget):
             if path in self._visible:
                 continue
             total -= self._thumb_bytes.pop(path)
+            self._thumb_icons.pop(path, None)
             item, r = self._items.get(path), by_path.get(path)
             if item is not None and r is not None:
-                self._set_icon(item, look.row_icon(r.kind, self._mode.icon))
+                self._set_icon(item, self._icon_of(r, self._mode.icon))
 
     def hideEvent(self, event):                                       # noqa: N802
         self.thumbs.reset()                                           # a window put away holds no pictures and reads none
-        self._thumb_bytes.clear()
+        self._thumb_bytes.clear(); self._thumb_icons.clear()
         self._visible = set()
         super().hideEvent(event)
 
@@ -655,6 +768,7 @@ class FilePane(QWidget):
         self.status.setVisible(bool(text))
 
     def reload(self):
+        self._cut = set()                                    # a refresh shows every item as usual (accepted by the owner); what was cut stays on the clipboard
         self.show_folder(self._folder if self._shown else self._endpoint.home())
 
     def show_folder(self, folder: str):
@@ -668,7 +782,7 @@ class FilePane(QWidget):
         self._gen += 1
         gen, key, endpoint = self._gen, self._key, self._endpoint
         self.thumbs.reset()                                           # the pictures of the old folder are not wanted any more
-        self._thumb_bytes.clear()
+        self._thumb_bytes.clear(); self._thumb_icons.clear()
         self._thumb_failed.clear()
         self._visible = set()
 
@@ -698,12 +812,15 @@ class FilePane(QWidget):
             return
         self._entries = list(result)
         self._rows = sorted(rowdata.build(self._entries, self._endpoint, folder), key=self.tree.sort_key)           # put in order here, in one pass; the rows are then simply added
-        self._fill()
+        keep, self._select_after = self._select_after, set()
+        self._fill(keep)
 
     def _open_item(self, item, _col=0):
         is_dir = item.data(0, ROLE_DIR) if isinstance(item, QTreeWidgetItem) else item.data(ROLE_DIR)
         if is_dir:
             self.show_folder(self._path_of(item))
+        else:
+            self.open_requested.emit(self, self._path_of(item))           # a file: the window opens it (the same as the menu's Open)
 
     def _selection_changed(self):
         if self._filling or self.sender() is not self.list:

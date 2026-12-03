@@ -26,6 +26,13 @@ from kasamirror.arms.icons import IconsArm
 IconsArm()
 from kasamirror.arms.workspace import WorkspaceArm
 from kasamirror.arms.workspace import magnet_geometry as geo
+from kasamirror.arms.workspace.window_fit import lock_setting
+from kasamirror.arms.workspace.window_memory import save_aspect_lock
+
+
+def set_lock(on):
+    """Only the saved value the manager reads (the tabs are not reshaped by the test: switching the lock on makes every phone window take its own shape, which is not what is measured here)."""
+    save_aspect_lock(on)
 from kasamirror.arms.workspace import magnet_win32 as w32
 from kasamirror.arms.workspace import magnet_lines as lines_mod
 from kasamirror.arms.workspace.magnet import WMSZ_BOTTOMRIGHT, WMSZ_LEFT, WMSZ_RIGHT, MagnetManager
@@ -73,10 +80,26 @@ dx, dy = geo.snap([(100, 100, 250, 400), (250, 100, 400, 400)], [("O", (0, 0, 90
 check("a group is pulled as ONE: the same shift for every member", (dx, dy) == (-10, 0), str((dx, dy)))
 dx, dy = geo.snap([(405, 120, 700, 640)], [("A", A)], [])
 check("side by side the tops line up too (a 20 px difference at 100 % is pulled, 100 is not)", dy == -20 or dy == 0, str((dx, dy)))
-sc = geo.scale_about({"a": (100, 100, 400, 700), "b": (400, 100, 700, 500)}, (100, 100), 1.5)
-check("proportional scaling about one point: flush edges stay flush, shapes keep their ratio", sc["a"][2] == sc["b"][0] and abs((sc["a"][2] - sc["a"][0]) / (sc["a"][3] - sc["a"][1]) - 300 / 600) < 0.01
-      and abs((sc["b"][2] - sc["b"][0]) / (sc["b"][3] - sc["b"][1]) - 300 / 400) < 0.01, str(sc))
-lo, hi = geo.scale_limits({"a": (0, 0, 300, 600), "b": (300, 0, 600, 600)}, (0, 0), {"a": (200, 400), "b": (200, 400)}, [(0, 0, 1920, 1040)])
+old_a = (100, 100, 400, 700)
+check("resize like Windows: the held right edge moves out, a window joined to that edge is carried by exactly as far; the held edge is never pushed the other way",
+      geo.carried([("a", "b", "right")], "a", old_a, (100, 100, 500, 700)) == {"b": (100, 0)})
+check("... the opposite (left) edge moved instead: a window joined to the edge that STAYED is not touched", geo.carried([("a", "b", "right")], "a", old_a, (50, 100, 400, 700)) == {})
+check("... a window on the left, joined to the held left edge, is carried left (it is not scaled, not left behind)", geo.carried([("m", "a", "right")], "a", old_a, (60, 100, 400, 700)) == {"m": (-40, 0)})
+check("... the bottom edge: a window under it follows down, one on its right (the right edge stayed) does not", geo.carried([("a", "c", "bottom"), ("a", "b", "right")], "a", old_a, (100, 100, 400, 740)) == {"c": (0, 40)})
+check("... a window joined to a carried window is carried with it, rigidly (a chain)", geo.carried([("a", "b", "right"), ("b", "c", "bottom")], "a", old_a, (100, 100, 460, 700)) == {"b": (60, 0), "c": (60, 0)})
+check("... a corner: both edges that moved carry their own neighbours", geo.carried([("a", "b", "right"), ("a", "c", "bottom")], "a", old_a, (100, 100, 450, 760)) == {"b": (50, 0), "c": (0, 60)})
+box_g = (100, 100, 700, 600)
+check("proportional resize: the fixed point is the side or corner of the group's bounding box OPPOSITE to the held edge",
+      geo.group_anchor(geo.RIGHT, box_g) == (100, 100) and geo.group_anchor(geo.LEFT, box_g) == (700, 100) and geo.group_anchor(geo.BOTTOM, box_g) == (100, 100) and geo.group_anchor(geo.TOP, box_g) == (100, 600)
+      and geo.group_anchor(geo.BOTTOMRIGHT, box_g) == (100, 100) and geo.group_anchor(geo.TOPLEFT, box_g) == (700, 600) and geo.group_anchor(geo.TOPRIGHT, box_g) == (100, 600) and geo.group_anchor(geo.BOTTOMLEFT, box_g) == (700, 100))
+check("the factor puts the held edge where the pointer is: the right edge of a window at x=400 dragged to x=550 about x=100 is 1.5", abs(geo.held_scale(geo.RIGHT, (100, 100), (100, 100, 400, 500), (100, 100, 550, 500)) - 1.5) < 1e-9
+      and abs(geo.held_scale(geo.LEFT, (700, 100), (300, 100, 500, 500), (100, 100, 500, 500)) - 1.5) < 1e-9)
+grp = {"a": (100, 100, 400, 700), "b": (400, 100, 700, 500), "c": (100, 700, 400, 900)}
+for s_ in (0.63, 1.17, 1.5):
+    sc = geo.scale_about(grp, (100, 100), s_)
+    check(f"scaled by {s_} about one point: every seam stays flush (no gap, no overlap) and every window keeps its shape", sc["a"][2] == sc["b"][0] and sc["a"][3] == sc["c"][1] and sc["a"][:2] == (100, 100)
+          and all(abs((sc[k][2] - sc[k][0]) / (sc[k][3] - sc[k][1]) - (grp[k][2] - grp[k][0]) / (grp[k][3] - grp[k][1])) < 0.02 for k in grp), str(sc))
+lo, hi = geo.scale_limits({"a": (0, 0, 300, 600), "b": (300, 0, 600, 600)}, {"a": (200, 400), "b": (200, 400)}, [(0, 0, 1920, 1040)])
 check("scale limits: no window below its smallest size, no group bigger than a monitor", abs(lo - 400 / 600) < 0.01 and abs(hi - 1040 / 600) < 0.05, f"{lo:.2f} {hi:.2f}")
 L = Links()
 L.link("a", "b", "right"); L.link("b", "c", "bottom"); L.link("c", "d", "right")
@@ -167,12 +190,13 @@ def drag(w, target_left, target_top, steps=6, shift=False):
     pause(0.05)
 
 
-def size_w(w, edge, new_w, new_h):
+def size_w(w, edge, new_w, new_h, left=False):
+    """The user resizes `w` to new_w x new_h: by its right/bottom edges (top-left stays), or with left=True by its left edge (the right edge stays, the top stays)."""
     h = int(w.winId())
     mgr.enter(w)
     b = w32.borders(h)
     v = vis(w)
-    nv = (v[0], v[1], v[0] + new_w, v[1] + new_h)
+    nv = (v[2] - new_w, v[1], v[2], v[1] + new_h) if left else (v[0], v[1], v[0] + new_w, v[1] + new_h)
     rect = wintypes.RECT(*w32.to_window(nv, b))
     mgr.sizing(w, edge, rect)
     w32.set_visible_rect(h, w32.to_visible((rect.left, rect.top, rect.right, rect.bottom), b), b)
@@ -219,16 +243,49 @@ after = {h: vis(w) for h, w in zip(H, wins)}
 moves = {h: (after[h][0] - before[h][0], after[h][1] - before[h][1]) for h in H}
 check("moving one window moves the whole linked group by the same shift (distances unchanged)", len(set(moves.values())) == 1 and list(moves.values())[0] != (0, 0), str(set(moves.values())))
 check("... the seams stay flush", vis(a)[2] == vis(b)[0] and vis(c)[1] == vis(a)[3] and vis(d)[0] == vis(b)[2])
-# resize the group
-ratios = {h: (after[h][2] - after[h][0]) / (after[h][3] - after[h][1]) for h in H}
+# resize the group - the window-ratio lock is ON (the default): the whole joined group grows and shrinks as ONE piece
+set_lock(True)
+pause(0.1)
+size_of = lambda r: (r[2] - r[0], r[3] - r[1])
+box_of = lambda ws_: geo.bounding([vis(w) for w in ws_])
+va0 = vis(a)
+box0 = box_of(wins)
+want_right, want_bottom = va0[0] + round((va0[2] - va0[0]) * 1.2), va0[1] + round((va0[3] - va0[1]) * 1.2)
+size_w(a, WMSZ_BOTTOMRIGHT, round((va0[2] - va0[0]) * 1.2), round((va0[3] - va0[1]) * 1.2))
+scaled = {h: vis(w) for h, w in zip(H, wins)}
+factors = [size_of(scaled[h])[0] / size_of(after[h])[0] for h in H]
+check("lock on, A's bottom-right corner dragged out: the group's OPPOSITE corner (its top-left) does not move at all", box_of(wins)[:2] == box0[:2], f"{box0} -> {box_of(wins)}")
+check("... every window of the group grew by the same factor (one piece, not only the dragged window)", max(factors) - min(factors) < 0.02 and factors[0] > 1.05, str([round(f, 3) for f in factors]))
+check("... every window kept its own shape (330x640 and 330x300 stay what they are)", all(abs(size_of(scaled[h])[0] / size_of(scaled[h])[1] - size_of(after[h])[0] / size_of(after[h])[1]) < 0.02 for h in H))
+check("... growth is toward the dragged corner: A's right edge is where the pointer put it", abs(vis(a)[2] - want_right) <= 1 and abs(vis(a)[3] - want_bottom) <= 2, f"{vis(a)} want {want_right},{want_bottom}")
+check("... no gap and no overlap: every seam is flush and all four windows are still one group", vis(a)[2] == vis(b)[0] and vis(c)[1] == vis(a)[3] and vis(d)[0] == vis(b)[2] and mgr.group_size(a) == 4, f"{vis(a)} {vis(b)} {vis(c)} {vis(d)}")
+vb1, vc1, va1b, vd1 = vis(b), vis(c), vis(a), vis(d)
+box1 = box_of(wins)
+want_left = vb1[2] - ((vb1[2] - vb1[0]) + 40)
+size_w(b, WMSZ_LEFT, (vb1[2] - vb1[0]) + 40, vb1[3] - vb1[1], left=True)
+check("lock on, B's LEFT edge dragged out to the left: the group's opposite side (its right edge) and its top stay, the group grows toward the left, B's left edge is where the pointer put it",
+      box_of(wins)[2] == box1[2] and box_of(wins)[1] == box1[1] and box_of(wins)[0] < box1[0] and abs(vis(b)[0] - want_left) <= 1, f"{box1} -> {box_of(wins)} B {vb1} -> {vis(b)}")
+check("... again one piece: every window grew by the same factor, no gap opened", vis(a)[2] == vis(b)[0] and vis(c)[1] == vis(a)[3] and vis(d)[0] == vis(b)[2]
+      and abs(size_of(vis(a))[0] / size_of(va1b)[0] - size_of(vis(d))[0] / size_of(vd1)[0]) < 0.02 and size_of(vis(d))[0] > size_of(vd1)[0], f"{vis(a)} {vis(b)} {vis(c)} {vis(d)}")
+box2 = box_of(wins)
+size_w(a, WMSZ_BOTTOMRIGHT, round((vis(a)[2] - vis(a)[0]) * 0.8), round((vis(a)[3] - vis(a)[1]) * 0.8))
+check("lock on, the corner dragged back in: the whole group shrinks about its top-left (it does not move) and stays one flush piece", box_of(wins)[:2] == box2[:2] and (box_of(wins)[2] - box_of(wins)[0]) < (box2[2] - box2[0])
+      and vis(a)[2] == vis(b)[0] and vis(c)[1] == vis(a)[3] and vis(d)[0] == vis(b)[2], f"{box2} -> {box_of(wins)}")
+# the window-ratio lock is OFF: the dragged window is resized the way Windows does it and the windows joined to an edge that moves are carried
+set_lock(False)
+pause(0.1)
+after = {h: vis(w) for h, w in zip(H, wins)}
 va0 = vis(a)
 size_w(a, WMSZ_BOTTOMRIGHT, round((va0[2] - va0[0]) * 1.2), round((va0[3] - va0[1]) * 1.2))
 scaled = {h: vis(w) for h, w in zip(H, wins)}
-rat2 = {h: (scaled[h][2] - scaled[h][0]) / (scaled[h][3] - scaled[h][1]) for h in H}
-check("resizing one window scales every linked window by the same factor (1.2)", all(abs((scaled[h][2] - scaled[h][0]) / (after[h][2] - after[h][0]) - 1.2) < 0.03 for h in H),
-      str([round((scaled[h][2] - scaled[h][0]) / (after[h][2] - after[h][0]), 3) for h in H]))
-check("every window keeps its own aspect ratio (different shapes: 330x640 and 330x300)", all(abs(rat2[h] - ratios[h]) < 0.02 for h in H), str([(round(ratios[h], 3), round(rat2[h], 3)) for h in H]))
-check("seams stay flush after the group resize", vis(a)[2] == vis(b)[0] and vis(c)[1] == vis(a)[3] and vis(d)[0] == vis(b)[2], f"{vis(a)} {vis(b)} {vis(c)} {vis(d)}")
+dxa, dya = vis(a)[2] - va0[2], vis(a)[3] - va0[3]
+check("lock off, A's bottom-right corner: the corner moves out, A's top-left stays (Windows' own rule)", dxa > 0 and dya > 0 and vis(a)[:2] == va0[:2])
+check("... B (joined to A's right edge) and D (joined to B) are carried right by exactly as far as A's edge moved; C (under A) is carried down by as far as A's bottom edge moved; nobody else changes size",
+      (scaled[H[1]][0] - after[H[1]][0], scaled[H[1]][1] - after[H[1]][1]) == (dxa, 0) and (scaled[H[3]][0] - after[H[3]][0], scaled[H[3]][1] - after[H[3]][1]) == (dxa, 0)
+      and (scaled[H[2]][0] - after[H[2]][0], scaled[H[2]][1] - after[H[2]][1]) == (0, dya) and all(size_of(scaled[h]) == size_of(after[h]) for h in H[1:]), f"{dxa} {dya} {scaled}")
+check("... seams stay flush", vis(a)[2] == vis(b)[0] and vis(c)[1] == vis(a)[3] and vis(d)[0] == vis(b)[2] and mgr.group_size(a) == 4)
+set_lock(True)
+pause(0.1)
 check("the phone's picture was not touched: no session call on any stand-in phone", all(w.tab.link.touched == 0 for w in wins))
 pos_before = {h: vis(w) for h, w in zip(H, wins)}
 # unlink one pair
@@ -428,7 +485,7 @@ for mode in ("light", "dark"):
 
 # the chain is gone: code, KEIS
 root = Path(__file__).resolve().parent.parent
-check("the four chain symbols are gone from the KEIS table (35 symbols left) and the chain modules from the program", not any(k.startswith("chain_") for k in _symbols.SYMBOLS) and len(_symbols.SYMBOLS) == 35
+check("the four chain symbols are gone from the KEIS table (39 symbols left: the 35 plus mail, shield_check, document and release_notes of the About page) and the chain modules from the program", not any(k.startswith("chain_") for k in _symbols.SYMBOLS) and len(_symbols.SYMBOLS) == 39
       and not (root / "kasamirror/arms/workspace/magnet_chain.py").exists() and not (root / "kasamirror/arms/workspace/magnet_zones.py").exists())
 src = "".join(f.read_text(encoding="utf-8", errors="ignore") for f in (root / "kasamirror").rglob("*.py"))
 check("no code refers to a chain piece or the old unlink text", "chain_right" not in src and "chain_left" not in src and "ChainOverlay" not in src and "magnet.unlink" not in src)
@@ -479,6 +536,387 @@ import json
 loc = Path(__file__).resolve().parent.parent / "kasamirror" / "arms" / "language" / "locales"
 langs = ["ar", "de", "en", "es", "fr", "id", "it", "ja", "ko", "nl", "pl", "pt-BR", "ru", "tr", "zh-Hans"]
 check("the one new text (magnet.hint) exists in all 15 languages and the old magnet.unlink is gone", all(json.loads((loc / f"{l}.json").read_text(encoding="utf-8")).get("magnet.hint", "").strip() and "magnet.unlink" not in json.loads((loc / f"{l}.json").read_text(encoding="utf-8")) for l in langs))
+
+# =====================================================================================================================================================
+# Part 6: the main window is one of the magnetic windows (MANYETIK-ANA-PENCERE-01)
+# =====================================================================================================================================================
+hm = int(main.winId())
+check("the main window is registered with the manager like a window of its own (same manager, same hook)", hm in mgr._wins and main.magnet is mgr and mgr.window(hm) is main)
+clear_links()
+live_ph = [w for w in allw if w.isVisible()]
+pa, pb, pc = live_ph[0], live_ph[1], live_ph[2]
+ha, hb, hc = int(pa.winId()), int(pb.winId()), int(pc.winId())
+for w in live_ph:
+    place(w, wl2 + 1900, wt2 + 650 + 10 * live_ph.index(w), wl2 + 1900 + 220, wt2 + 650 + 10 * live_ph.index(w) + 280)
+MW, MH = 620, 460
+place(main, wl2 + 60, wt2 + 80, wl2 + 60 + MW, wt2 + 80 + MH)
+check("the main window shows its device list (no phone tab) and has no resize rule of its own: it follows the same one as the phone windows", main.tabs.currentWidget() is main.picker and not hasattr(main, "magnet_resize_scales"))
+drag(pa, vis(main)[2] + 9, vis(main)[1] + 20)
+check("a phone window dragged 9 px from the main window's right edge is pulled flush and linked to it", vis(pa)[0] == vis(main)[2] and mgr.links.linked(hm, ha), f"{vis(main)} {vis(pa)}")
+drag(pb, vis(main)[0] + 30, vis(main)[3] + 8)
+check("a second phone window 8 px below the main window: flush under it and linked", vis(pb)[1] == vis(main)[3] and mgr.links.linked(hm, hb) and mgr.group_size(main) == 3, f"{vis(main)} {vis(pb)}")
+drag(pc, vis(pa)[2] + 7, vis(pa)[1] + 12)
+check("phone to phone still works next to the main window: C joins A's right edge (one group of four)", mgr.links.linked(ha, hc) and vis(pc)[0] == vis(pa)[2] and mgr.group_size(main) == 4)
+QApplication.applicationState = staticmethod(lambda: Qt.ApplicationState.ApplicationActive)
+main._lines.refresh()
+check("the turquoise lines are drawn for the main window's joins too (three links, three lines)", len(mgr.links.pairs()) == 3 and len(main._lines.lines()) == 3, f"{len(main._lines.lines())}")
+before = {h: vis(w) for h, w in ((hm, main), (ha, pa), (hb, pb), (hc, pc))}
+drag(main, vis(main)[0] + 90, vis(main)[1] + 50)
+after = {h: vis(w) for h, w in ((hm, main), (ha, pa), (hb, pb), (hc, pc))}
+moved = {h: (after[h][0] - before[h][0], after[h][1] - before[h][1]) for h in before}
+check("dragging the main window moves the whole joined group by the same shift", len(set(moved.values())) == 1 and list(moved.values())[0] != (0, 0), str(set(moved.values())))
+before = after
+drag(pa, vis(pa)[0] - 60, vis(pa)[1] + 40)
+after = {h: vis(w) for h, w in ((hm, main), (ha, pa), (hb, pb), (hc, pc))}
+moved = {h: (after[h][0] - before[h][0], after[h][1] - before[h][1]) for h in before}
+check("dragging a phone window moves the main window with it (and the others)", len(set(moved.values())) == 1 and list(moved.values())[0] != (0, 0), str(set(moved.values())))
+check("... every seam stays flush", vis(pa)[0] == vis(main)[2] and vis(pb)[1] == vis(main)[3] and vis(pc)[0] == vis(pa)[2])
+# Shift
+n_before = mgr.group_size(main)
+shift_drag(pb, 70, 0)
+check("Shift + drag on a phone window that is joined to the main window: it goes alone and leaves its links; the main window keeps its other joins", mgr.group_size(pb) == 1 and mgr.links.linked(hm, ha) and mgr.links.linked(ha, hc) and mgr.group_size(main) == n_before - 1, str(groups_of([main, pa, pb, pc])))
+check("... the pair that was separated is not joined again by itself (still touching: held)", mgr.links.held(hm, hb) and not mgr.links.linked(hm, hb))
+drag(pb, vis(pb)[0] + 300, vis(pb)[1] + 200)
+drag(pb, vis(main)[0] + 30, vis(main)[3] + 6)
+check("... once it was pulled away and brought back it joins again", mgr.links.linked(hm, hb) and vis(pb)[1] == vis(main)[3])
+before = {h: vis(w) for h, w in ((ha, pa), (hb, pb), (hc, pc))}
+shift_drag(main, -420, 0)
+check("Shift + drag on the main window: it goes alone and leaves ALL its links; the phone windows do not move and A - C stay joined", mgr.group_size(main) == 1 and all(vis(w) == before[h] for h, w in ((ha, pa), (hb, pb), (hc, pc))) and mgr.links.linked(ha, hc))
+drag(main, vis(pa)[0] - (vis(main)[2] - vis(main)[0]) - 6, vis(pa)[1])
+check("brought back to A's left edge, the main window joins it again (with A and C)", mgr.links.linked(hm, ha) and vis(main)[2] == vis(pa)[0] and mgr.links.group(hm) >= {hm, ha, hc}, f"{vis(main)} {vis(pa)}")
+# resize: the group is one piece while the window-ratio lock is on; the main window and the phone windows are treated alike
+mgr.links.remove(hb)
+place(pb, vis(main)[0] + 30, vis(main)[3], vis(main)[0] + 30 + 250, vis(main)[3] + 320)
+mgr.enter(pb); mgr.exit(pb)
+check("(set up again: a phone window joined under the main window)", mgr.links.linked(hm, hb))
+gw = lambda: geo.bounding([vis(w) for w in (main, pa, pb, pc)])
+sz = lambda r: (r[2] - r[0], r[3] - r[1])
+vm0, va0, vb0 = vis(main), vis(pa), vis(pb)
+g0 = gw()
+want_r = vm0[0] + round((vm0[2] - vm0[0]) * 1.15)
+size_w(main, WMSZ_RIGHT, round((vm0[2] - vm0[0]) * 1.15), vm0[3] - vm0[1])
+check("lock on, the MAIN window's right edge dragged out: the group's left side and top stay, the main window's right edge is where the pointer put it, and the joined phone windows grow with it",
+      gw()[0] == g0[0] and gw()[1] == g0[1] and abs(vis(main)[2] - want_r) <= 1 and sz(vis(pa))[0] > sz(va0)[0] and sz(vis(pb))[0] > sz(vb0)[0], f"{g0} -> {gw()} main {vm0} -> {vis(main)}")
+check("... one factor for every window, every window keeps its shape, no gap: A is flush against the main window's right edge, B under it, C against A", abs(sz(vis(main))[0] / sz(vm0)[0] - sz(vis(pa))[0] / sz(va0)[0]) < 0.03
+      and abs(sz(vis(pa))[0] / sz(vis(pa))[1] - sz(va0)[0] / sz(va0)[1]) < 0.03 and vis(pa)[0] == vis(main)[2] and vis(pb)[1] == vis(main)[3] and vis(pc)[0] == vis(pa)[2]
+      and mgr.links.linked(hm, ha) and mgr.links.linked(hm, hb) and mgr.links.linked(ha, hc), f"{vis(main)} {vis(pa)} {vis(pb)} {vis(pc)}")
+vm1, va1, vb1 = vis(main), vis(pa), vis(pb)
+g1 = gw()
+size_w(pa, WMSZ_BOTTOMRIGHT, round((va1[2] - va1[0]) * 1.2), round((va1[3] - va1[1]) * 1.2))
+check("lock on, a PHONE window's bottom-right corner dragged out: the same rule as for the main window: the group's top-left stays and the main window grows with the phones",
+      gw()[0] == g1[0] and gw()[1] == g1[1] and sz(vis(main))[0] > sz(vm1)[0] and sz(vis(pa))[0] > sz(va1)[0] and vis(pa)[0] == vis(main)[2] and vis(pb)[1] == vis(main)[3] and vis(pc)[0] == vis(pa)[2],
+      f"{g1} -> {gw()}")
+vm2, va2 = vis(main), vis(pa)
+g2 = gw()
+size_w(pa, WMSZ_RIGHT, round((va2[2] - va2[0]) * 0.8), va2[3] - va2[1])
+check("lock on, shrinking by a right edge: the group shrinks about its left side and top, nothing separates", gw()[0] == g2[0] and gw()[1] == g2[1] and sz(vis(main))[0] < sz(vm2)[0] and vis(pa)[0] == vis(main)[2]
+      and mgr.links.linked(hm, ha) and mgr.links.linked(ha, hc), f"{g2} -> {gw()}")
+# lock off: the way Windows resizes, joined windows at a moving edge are carried
+set_lock(False)
+pause(0.1)
+vm3, va3, vb3 = vis(main), vis(pa), vis(pb)
+size_w(main, WMSZ_RIGHT, round((vm3[2] - vm3[0]) * 1.15), vm3[3] - vm3[1])
+dxm = vis(main)[2] - vm3[2]
+check("lock off, the main window's right edge: its left edge stays, the phone window joined to the right edge (A, and C joined to A) is carried right by exactly as far, flush, and keeps its size",
+      dxm > 0 and vis(main)[0] == vm3[0] and vis(pa) == geo.shifted(va3, dxm, 0) and vis(pa)[0] == vis(main)[2] and vis(pb) == vb3, f"{vm3}->{vis(main)} {va3}->{vis(pa)}")
+set_lock(True)
+pause(0.1)
+# maximise
+if mgr.links.neighbours(hm):
+    main.showMaximized()
+    pause(0.3)
+    check("a maximised main window leaves its links (Windows' own behaviour is not fought)", not mgr.links.neighbours(hm))
+    main.showNormal()
+    pause(0.3)
+check("the phone's picture was not touched by any of this: no session call on the stand-in phones", all(w.tab.link.touched == 0 for w in wins if w.isVisible()))
+# a window carried along by the main window must never read the move as "dropped on the main window" (found with the real mouse: it went back into the tabs)
+from kasamirror.arms.workspace.tearoff import RejoinWatcher
+watch = RejoinWatcher(pa, lambda: main)
+mgr._drag = {"h": hm}
+carried = watch._carried_by_main()
+mgr._drag = {"h": ha}
+own = watch._carried_by_main()
+mgr._drag = {"h": hb}
+by_phone = watch._carried_by_main()
+mgr._drag = None
+check("a window carried along while the main window is dragged is not a rejoin; its own drag, and a drag led by another phone window, are judged as before", carried is True and own is False and by_phone is False and watch._carried_by_main() is False)
+
+# =====================================================================================================================================================
+# Part 7: the window-ratio lock is one switch in two places (MANYETIK-ORAN-KILIDI-MENU-01): the Görünüm entry of every phone and the Settings switch
+# =====================================================================================================================================================
+from kasamirror.arms.workspace import menus
+from kasamirror.arms.workspace.window_fit import lock_setting
+from kasamirror.arms.workspace.window_memory import load_aspect_lock
+ta, tb = pa.tab, pb.tab
+la, lb = ta.action_map()["fit.lock"], tb.action_map()["fit.lock"]
+check("two phones: the aspect lock is on in both (the same saved value) and both entries say so", la.isChecked() and lb.isChecked() and ta.fit.locked and tb.fit.locked and load_aspect_lock())
+la.trigger()                                                    # the user unticks it in the Görünüm menu of phone A
+pause(0.1)
+check("unticked in A's menu: B's entry, B's window rule and the saved value (what the Settings switch reads) all follow at once", not lb.isChecked() and not ta.fit.locked and not tb.fit.locked and not load_aspect_lock() and not lock_setting.enabled)
+ws.set_aspect_lock(True)                                        # the Settings switch
+pause(0.1)
+check("ticked in Settings: both menu entries and both windows follow at once", la.isChecked() and lb.isChecked() and ta.fit.locked and tb.fit.locked and load_aspect_lock())
+# --- switching the lock while windows are joined (MANYETIK-KILIT-01): every phone takes its own shape, the joins stay flush, nothing overlaps
+ws.set_aspect_lock(False)
+pause(0.1)
+clear_links()
+m7 = vis(main)
+place(pa, m7[2], m7[1], m7[2] + 250, m7[1] + 520)                               # a joined group made again: A on the main window's right edge, B under it, C on A's right edge
+place(pb, m7[0] + 30, m7[3], m7[0] + 30 + 250, m7[3] + 320)
+place(pc, m7[2] + 250, m7[1], m7[2] + 250 + 250, m7[1] + 520)
+for w_ in (pa, pb, pc):
+    mgr.enter(w_); mgr.exit(w_)
+va7 = vis(pa)
+size_w(pa, WMSZ_RIGHT, (va7[2] - va7[0]) + 140, va7[3] - va7[1])               # a hand-made shape (lock off: Windows' own rule, the window joined at its right edge is carried)
+pause(0.1)
+groupw = (main, pa, pb, pc)
+
+
+def sane(tag):
+    rs = {h: vis(w) for h, w in zip((hm, ha, hb, hc), groupw)}
+    overl = [(x, y) for i, x in enumerate(rs) for y in list(rs)[i + 1:] if geo.overlap(rs[x][0], rs[x][2], rs[y][0], rs[y][2]) > 1 and geo.overlap(rs[x][1], rs[x][3], rs[y][1], rs[y][3]) > 1]
+    flush = rs[ha][0] == rs[hm][2] and rs[hb][1] == rs[hm][3] and rs[hc][0] == rs[ha][2]
+    check(f"{tag}: the three links are alive, every seam flush (no gap), nothing overlaps", mgr.links.linked(hm, ha) and mgr.links.linked(hm, hb) and mgr.links.linked(ha, hc) and flush and not overl, f"{rs} overlaps {overl}")
+    return rs
+
+
+sane("lock off after a hand-made shape")
+main_size = sz(vis(main))
+shapes_before = {h: sz(vis(w)) for h, w in ((ha, pa), (hb, pb), (hc, pc))}
+ws.set_aspect_lock(True)                                                        # the Settings switch: every phone window takes its own shape
+pause(0.4)
+rs7 = sane("lock switched ON while joined (every phone reshaped around its own centre by the fit)")
+check("... the phone windows did take the phone's shape (the lock did its work) and the main window kept its size", sz(rs7[ha])[0] / sz(rs7[ha])[1] < 0.6 < shapes_before[ha][0] / shapes_before[ha][1] and sz(vis(main)) == main_size and sz(rs7[ha]) != shapes_before[ha])
+check("... the lines are still drawn for the three joins, on the joined edges", len(mgr.pairs()) == 3 and all(geo.contact(ra, rb_, 1.0) is not None for _a, _b, _s, ra, rb_, _sc in mgr.pairs()))
+before7 = {h: vis(w) for h, w in zip((hm, ha, hb, hc), groupw)}
+la.trigger()                                                                    # the Görünüm entry: lock OFF
+pause(0.4)
+sane("lock switched OFF while joined")
+check("... switching it off changed nothing about where or how big the windows are", {h: vis(w) for h, w in zip((hm, ha, hb, hc), groupw)} == before7)
+ws.set_aspect_lock(True)
+pause(0.4)
+sane("lock switched ON again (the shapes are already right)")
+check("pure arithmetic: a group whose members changed size around their own centres is put flush again along its links; the one that kept its size stays where it is",
+      geo.reflow({"m": (0, 0, 600, 400), "a": (600, 0, 900, 640)}, {"m": (0, 0, 600, 400), "a": (570, -20, 930, 700)}, [("m", "a", "right")], [(0, -100, 3000, 1040)]) == {"m": (0, 0, 600, 400), "a": (600, 0, 960, 720)})
+check("the entry is in the View menu of the phone windows and of the main window (one action, nothing new built)", "fit.lock" in menus.LAYOUT["view"] and "fit.lock" not in menus.HIDDEN and "fit.lock" in [a for a in menus.LAYOUT["view"] if isinstance(a, str)])
+loc7 = Path(__file__).resolve().parent.parent / "kasamirror" / "arms" / "language" / "locales"
+check("the entry's text and its tip exist in all 15 languages", all(json.loads((loc7 / f"{l}.json").read_text(encoding="utf-8")).get("fit.lock", "").strip() and json.loads((loc7 / f"{l}.json").read_text(encoding="utf-8")).get("fit.lock_tip", "").strip() for l in langs))
+
+# =====================================================================================================================================================
+# Part 8: the turquoise line follows Windows' stacking order (MANYETIK-CIZGI-SIRA-01)
+# =====================================================================================================================================================
+from PySide6.QtWidgets import QWidget as _QW
+SWP = 0x0001 | 0x0002 | 0x0010                                  # NOSIZE | NOMOVE | NOACTIVATE
+
+
+def to_top(h):
+    ctypes.windll.user32.SetWindowPos(h, 0, 0, 0, 0, 0, SWP)
+
+
+clear_links()
+for w in allw:
+    place(w, wl2 + 1900, wt2 + 650, wl2 + 1900 + 200, wt2 + 650 + 250)
+place(main, wl2 + 1000, wt2 + 700, wl2 + 1000 + 620, wt2 + 700 + 300)        # (the main window away from the seam: only the stand-in window below may cover it)
+place(pa, wl2 + 60, wt2 + 80, wl2 + 60 + 260, wt2 + 80 + 330)
+place(pb, wl2 + 60 + 260, wt2 + 80, wl2 + 60 + 520, wt2 + 80 + 330)
+mgr.enter(pb); mgr.exit(pb)
+check("(set up: two joined phone windows)", mgr.links.linked(ha, hb))
+cover = _QW()                                                   # stands for the file window / any other window
+cover.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+cover.show()
+main._lines.refresh()
+ln = main._lines.lines()[0]
+g = ln.geometry()
+cover.setGeometry(g.x() - 60, g.y() - 10, 120, 70)               # over the upper part of the seam only
+pause(0.1)
+hcov, hln = int(cover.winId()), int(ln.winId())
+to_top(hcov)
+main._lines.refresh()
+pause(0.1)
+check("the line is not always-on-top (it follows Windows' stacking order)", not (ctypes.windll.user32.GetWindowLongW(hln, -20) & 0x8), "")
+check("a window above both joined windows is above the line too (it covers the seam like it covers the windows)", w32.stacking(hln, hcov)[0] == hcov)
+hi, lo = w32.stacking(ha, hb)
+check("... and the line itself sits above both joined windows", w32.stacking(hln, hi)[0] == hln and w32.stacking(hln, lo)[0] == hln)
+to_top(hb)                                                      # now B is above the cover, the cover is above A: the cover is stacked BETWEEN the two windows
+main._lines.refresh()
+pause(0.1)
+ln = main._lines.lines()[0]
+g = ln.geometry()
+mask = ln.mask()
+check("a window stacked between the two windows cuts the line where it covers the seam (the upper part is gone) and leaves the rest",
+      not mask.isEmpty() and not mask.contains(QPoint(g.width() // 2, 20)) and mask.contains(QPoint(g.width() // 2, g.height() - 20)), f"{mask.boundingRect()} line {g}")
+cover.hide()
+main._lines.refresh()
+pause(0.1)
+check("with nothing covering it the whole line shows again", main._lines.lines()[0].mask().isEmpty() or main._lines.lines()[0].mask().boundingRect() == main._lines.lines()[0].rect())
+cover.close()
+
+# =====================================================================================================================================================
+# Part 9: closed loops and every other shape (MANYETIK-DONGU-SINIR-01): real windows, the real manager, real size and move steps
+# =====================================================================================================================================================
+from kasamirror.arms.workspace.magnet import WMSZ_BOTTOMRIGHT as _BR
+wl2, wt2 = wl2 + 80, wt2 + 80                                  # (away from the screen edge: a window nearer than its margin is moved inwards by the picture's own rule when it takes a new shape, which is not what is measured here)
+WM_TOP, WM_TOPLEFT, WM_TOPRIGHT, WM_BOTTOM, WM_BOTTOMLEFT = 3, 4, 5, 6, 7
+
+
+def hw(w):
+    return int(w.winId())
+
+
+def sane(ws_, tag, links=None):
+    """Nothing overlaps, every link of the group really touches (no fake join), and (when asked) the group has exactly that many links."""
+    rs = {hw(w): vis(w) for w in ws_}
+    ov = [(x, y) for i, x in enumerate(rs) for y in list(rs)[i + 1:] if geo.overlap(rs[x][0], rs[x][2], rs[y][0], rs[y][2]) > 1 and geo.overlap(rs[x][1], rs[x][3], rs[y][1], rs[y][3]) > 1]
+    mine = [(a_, b_) for a_, b_, _s in mgr.links.pairs() if a_ in rs and b_ in rs]
+    fake = [(a_, b_) for a_, b_ in mine if geo.contact(rs[a_], rs[b_]) is None]
+    ok = not ov and not fake and (links is None or len(mine) == links)
+    check(f"{tag}: nothing overlaps, no fake join" + (f", {links} links" if links is not None else ""), ok, f"overlaps {ov} fake {fake} links {len(mine)} rects {[tuple(rs[k]) for k in rs]}")
+    return ok
+
+
+def ring(cells, tag, extra=()):
+    clear_links()
+    for w in allw:
+        place(w, wl2 + 1700, wt2 + 700, wl2 + 1700 + 200, wt2 + 700 + 250)
+    lay(cells)
+    for w in extra:
+        mgr.enter(w)
+        mgr.exit(w)
+    link_all()
+    ws_ = [w for w, _x, _y in cells]
+    check(f"{tag}: one group of {len(cells)}", mgr.group_size(ws_[0]) == len(cells))
+    return ws_
+
+
+def edge_resize(w, edge, dx, dy):
+    """The user holds `edge` of `w` and drags it by (dx, dy) (the held edge or corner moves by that much)."""
+    h = hw(w)
+    mgr.enter(w)
+    b = w32.borders(h)
+    v = vis(w)
+    l, t, r, bt = v
+    if edge in (1, 4, 7):
+        l += dx
+    if edge in (2, 5, 8):
+        r += dx
+    if edge in (3, 4, 5):
+        t += dy
+    if edge in (6, 7, 8):
+        bt += dy
+    rect = wintypes.RECT(*w32.to_window((l, t, r, bt), b))
+    mgr.sizing(w, edge, rect)
+    w32.set_visible_rect(h, w32.to_visible((rect.left, rect.top, rect.right, rect.bottom), b), b)
+    mgr.exit(w)
+    pause(0.04)
+
+
+loop = ring([(a1, 0, 0), (b1, 1, 0), (c1, 0, 1), (e1, 1, 1)], "closed 2x2 (A B / C D)")
+sane(loop, "the closed loop as laid out", 4)
+# 1. the lock switched while the loop is joined: every phone window takes its own shape around its centre, the loop is put flush again
+ws.set_aspect_lock(False)
+pause(0.15)
+before9 = {hw(w): vis(w) for w in loop}
+ws.set_aspect_lock(True)
+pause(0.5)
+after9 = {hw(w): vis(w) for w in loop}
+check("lock switched ON while the closed loop is joined: the windows did change shape", any((after9[k][2] - after9[k][0], after9[k][3] - after9[k][1]) != (before9[k][2] - before9[k][0], before9[k][3] - before9[k][1]) for k in after9))
+sane(loop, "... and all four links of the loop are still there, flush", 4)
+ra, rb, rc, rd = (vis(w) for w in (a1, b1, c1, e1))
+check("... A | B and C | D side by side, A over C and B over D, each seam exactly flush", ra[2] == rb[0] and rc[2] == rd[0] and ra[3] == rc[1] and rb[3] == rd[1], f"{ra} {rb} {rc} {rd}")
+ws.set_aspect_lock(False)
+pause(0.3)
+sane(loop, "lock switched OFF again: same four links, nothing moved", 4)
+check("... and nothing changed size or place", {hw(w): vis(w) for w in loop} == after9)
+ws.set_aspect_lock(True)
+pause(0.3)
+now9 = {hw(w): vis(w) for w in loop}
+shape = lambda d: {k: (r[2] - r[0], r[3] - r[1], r[0] - min(q[0] for q in d.values()), r[1] - min(q[1] for q in d.values())) for k, r in d.items()}
+check("lock ON a second time (the shapes are right already): no window changes size and the loop keeps its shape exactly (the test's stand-in picture always asks for a new size, so the whole loop may be re-centred as one piece)", shape(now9) == shape(after9), str({k: (after9[k], now9[k]) for k in now9 if now9[k] != after9[k]}))
+# 2. every edge and corner, bigger and smaller, with the lock on: the group is one flush piece about the opposite side
+set_lock(True)
+for name, edge, dx, dy in (("right edge", 2, 90, 0), ("left edge", 1, -90, 0), ("top edge", 3, 0, -90), ("bottom edge", 6, 0, 90), ("top-left corner", 4, -80, -80), ("top-right corner", 5, 80, -80),
+                           ("bottom-left corner", 7, -80, 80), ("bottom-right corner", 8, 80, 80)):
+    for sign, word in ((1, "bigger"), (-1, "smaller")):
+        for holder in (a1, e1):
+            snap0 = {hw(w): vis(w) for w in loop}
+            box0 = geo.bounding(snap0.values())
+            edge_resize(holder, edge, dx * sign // 2 if sign < 0 else dx, dy * sign // 2 if sign < 0 else dy)
+            sane(loop, f"loop, {name} of {'A' if holder is a1 else 'D'} {word}", 4)
+            box1 = geo.bounding(vis(w) for w in loop)
+            anchor = geo.group_anchor(edge, box0)
+            fixed = (box1[0] == box0[0] if anchor[0] == box0[0] else box1[2] == box0[2]) and (box1[1] == box0[1] if anchor[1] == box0[1] else box1[3] == box0[3])
+            check(f"... the opposite side of the loop did not move", fixed, f"{box0} -> {box1}")
+            edge_resize(holder, edge, -dx * sign // 2 if sign < 0 else -dx, -dy * sign // 2 if sign < 0 else -dy)             # back (the user drags it back)
+check("every one of those steps and its way back: the loop is flush and whole", sane(loop, "after all of them", 4))
+# 3. the same step again and again: no drift of place or size
+start9 = {hw(w): vis(w) for w in loop}
+for _ in range(10):
+    edge_resize(a1, _BR, 60, 60)
+    edge_resize(a1, _BR, -60, -60)
+end9 = {hw(w): vis(w) for w in loop}
+drift = max(abs(end9[k][i] - start9[k][i]) for k in end9 for i in range(4))
+check("ten times bigger and back again: no window drifted more than 3 px (the user's own rounding), the loop is whole", drift <= 3 and sane(loop, "after the ten", 4), f"drift {drift}")
+# 4. the lock OFF: Windows' own way, the windows joined to a moving edge are carried; a join that cannot hold is not faked
+set_lock(False)
+edge_resize(a1, 2, 70, 0)
+sane(loop, "lock off, A's right edge out (B and D carried, C stays)", None)
+check("... the joins that still touch are kept (A-B, A-C, B-D), the one that cannot hold (C-D: D was carried, C was not) is undone, not faked", mgr.links.linked(hw(a1), hw(b1)) and mgr.links.linked(hw(a1), hw(c1)) and mgr.links.linked(hw(b1), hw(e1)) and not mgr.links.linked(hw(c1), hw(e1)))
+set_lock(True)
+# 5. Shift on one window of the loop and joining it again
+ring([(a1, 0, 0), (b1, 1, 0), (c1, 0, 1), (e1, 1, 1)], "fresh loop")
+shift_drag(e1, 600, 0)
+check("Shift on D: D leaves its two links and goes alone, A - B - C stay one group (a ring of four minus one)", set(groups_of(loop)) == {K(a1, b1, c1), K(e1)}, str(groups_of(loop)))
+drag(e1, vis(b1)[0], vis(b1)[3] + 5)                         # D is brought back under B, about 5 px away
+check("... brought back under B and against C it joins both again: the closed loop is whole (four links, no fake join)", mgr.group_size(a1) == 4 and len([1 for a_, b_, _s in mgr.links.pairs() if a_ in K(*loop) and b_ in K(*loop)]) == 4, str(len(mgr.links.pairs())))
+sane(loop, "after the Shift and the join", 4)
+# 6. L, T, rows and columns: the lock switched, nothing overlaps, nothing is faked, the joins that can hold are kept
+for name, cells, n_links in (("L", [(a1, 0, 0), (b1, 1, 0), (c1, 0, 1)], 2), ("T", [(a1, 0, 0), (b1, 1, 0), (c1, 2, 0), (e1, 1, 1)], 3), ("row of four", [(a1, 0, 0), (b1, 1, 0), (c1, 2, 0), (e1, 3, 0)], 3),
+                             ("column of four (taller than the monitor: the window that the screen rule moves is not kept joined)", [(a1, 0, 0), (b1, 0, 1), (c1, 0, 2), (e1, 0, 3)], None)):
+    set_lock(False)
+    ws_ = ring(cells, name)
+    ws.set_aspect_lock(True)
+    pause(0.9)
+    sane(ws_, f"{name}: lock switched ON", n_links)
+    ws.set_aspect_lock(False)
+    pause(0.6)
+    sane(ws_, f"{name}: lock switched OFF", n_links)
+    for edge, dx, dy in ((2, 40, 0), (6, 0, 40), (4, -40, -40)):
+        set_lock(True)
+        edge_resize(ws_[0], edge, dx, dy)
+        pause(0.6)
+        sane(ws_, f"{name}: lock on, a size step from edge {edge}", n_links)
+set_lock(True)
+# 7. monitor and smallest size: a huge step is held at what a monitor can show; a tiny one at the smallest size of every window
+ring([(a1, 0, 0), (b1, 1, 0), (c1, 0, 1), (e1, 1, 1)], "loop for the limits")
+edge_resize(e1, 8, 6000, 6000)
+bx = geo.bounding(vis(w) for w in loop)
+wa = max(w32.work_areas(), key=lambda r: (r[2] - r[0]) * (r[3] - r[1]))
+check("a huge step: the whole loop stays no bigger than the biggest monitor shows (and stays whole)", (bx[2] - bx[0]) <= (wa[2] - wa[0]) + 4 and (bx[3] - bx[1]) <= (wa[3] - wa[1]) + 4 and sane(loop, "after the huge step", 4), str(bx))
+edge_resize(e1, 8, -9000, -9000)
+check("a tiny step: no window of the loop goes below its smallest size, the loop stays whole", all(vis(w)[2] - vis(w)[0] >= w.magnet_min_size()[0] - 2 and vis(w)[3] - vis(w)[1] >= w.magnet_min_size()[1] - 2 for w in loop) and sane(loop, "after the tiny step", 4))
+# 8. the main window in a loop (A = the main window, three phone windows)
+mv = vis(main)
+mw_, mh_ = mv[2] - mv[0], mv[3] - mv[1]
+clear_links()
+for w in allw:
+    place(w, wl2 + 1700, wt2 + 700, wl2 + 1700 + 200, wt2 + 700 + 250)
+place(main, wl2, wt2, wl2 + mw_, wt2 + mh_)
+place(b1, wl2 + mw_, wt2, wl2 + mw_ + SW, wt2 + mh_)
+place(c1, wl2, wt2 + mh_, wl2 + mw_, wt2 + mh_ + SH)
+place(e1, wl2 + mw_, wt2 + mh_, wl2 + mw_ + SW, wt2 + mh_ + SH)
+for w in (main, b1, c1, e1):
+    mgr.enter(w)
+    mgr.exit(w)
+mloop = [main, b1, c1, e1]
+check("the main window in a closed loop with three phone windows: one group, four links", mgr.group_size(main) == 4 and len([1 for a_, b_, _s in mgr.links.pairs() if a_ in K(*mloop) and b_ in K(*mloop)]) == 4)
+set_lock(True)
+edge_resize(main, 8, 60, 50)
+sane(mloop, "main window's bottom-right corner out (lock on): the whole loop grows", 4)
+edge_resize(b1, 3, 0, -40)
+sane(mloop, "a phone window's top edge up (lock on): the whole loop, main window included", 4)
+shift_drag(main, -300, 0)
+check("Shift on the main window: it goes alone, the three phone windows stay one group", set(groups_of(mloop)) == {K(main), K(b1, c1, e1)}, str(groups_of(mloop)))
+clear_links()
 
 print()
 print("ALL OK" if not fails else f"{len(fails)} FAILED: {fails}")

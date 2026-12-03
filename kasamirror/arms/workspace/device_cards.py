@@ -7,12 +7,12 @@ hover. The list follows the device list (one phone is one card; the devices arm 
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFontMetrics, QLinearGradient, QPainter, QPalette, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPalette, QPen
 from PySide6.QtWidgets import QApplication, QBoxLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from ...ports import looks, Device, icons, texts, tr
 from .picker import KIND_ICON, status_of
-from .scale import px
+from .scale import notifier as text_size, px, sized
 
 THREE_FROM, TWO_FROM = 660, 430                  # widths (logical pixels) from which three and two cards fit a row
 FADE = 28                                        # the width of the soft fade at the cut end of a long name
@@ -85,9 +85,7 @@ class CompactCard(QFrame):
         self.icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.icon.setPixmap(icons.glyph_pixmap(KIND_ICON.get(device.kind, "smartphone"), px(26), "text" if device.usable else "muted", self.devicePixelRatioF()))
         self.name = FadeLabel(device.title)
-        font = self.name.font()
-        font.setWeight(font.Weight.DemiBold)
-        self.name.setFont(font)
+        sized(self.name, 1.0, 0, QFont.Weight.DemiBold)
         parts = [tr(f"kind.{device.kind}") if device.kind else tr("picker.generic")]
         if device.also_other_transport:
             parts.append(tr("picker.transport_both"))
@@ -131,6 +129,13 @@ class CompactCard(QFrame):
         foot.addWidget(self.button)
         lay.addLayout(foot)
         self.setToolTip(device.title)
+        text_size.changed.connect(self.rescale)
+
+    def rescale(self):
+        """The text size changed: the icon is sized again at the new size (the fonts follow by themselves)."""
+        self.icon.setFixedSize(px(28), px(28))
+        self.icon.setPixmap(icons.glyph_pixmap(KIND_ICON.get(self.device.kind, "smartphone"), px(26), "text" if self.device.usable else "muted", self.devicePixelRatioF()))
+        self.updateGeometry()
 
     def needed_width(self) -> int:
         """The width at which the state and the action fit side by side."""
@@ -166,12 +171,10 @@ class DeviceCards(QWidget):
         self.open_all.clicked.connect(self.open_all_requested)
         self.open_multi = QPushButton()
         self.open_multi.clicked.connect(self.open_multi_requested)
+        text_size.changed.connect(self.retranslate)             # a new text size: the cards and the icons are made again at the new size
         self.heading = QLabel()                                    # "Bağlı cihazlar (2)": the count is the number of cards
         self.heading.setObjectName("grouptitle")
-        font = self.heading.font()
-        font.setPointSizeF(font.pointSizeF() + 2)
-        font.setBold(True)
-        self.heading.setFont(font)
+        sized(self.heading, 1.0, 2, QFont.Weight.Bold)
         self.heading.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.refresh = icons.key_button("refresh", key=REMOVE_KEY, focusable=True)        # KEIS Yenile, right of the heading
         self.refresh.clicked.connect(self._refresh_clicked)

@@ -94,6 +94,7 @@ class Brain:
         ws = self.workspace
         self.language.use_system()
         ws.reset_theme()
+        ws.reset_text_size()
         ws.set_aspect_lock(True)
         ws.set_scroll_hint(True)
         ws.reset_sizes()
@@ -123,6 +124,7 @@ class Brain:
         return SettingsHooks(
             language=self.language, legal=self.legal,
             theme_choices=ws.theme_choices(), theme_get=ws.theme_mode, theme_set=ws.set_theme,
+            text_size_choices=ws.text_size_choices(), text_size_get=ws.text_size, text_size_set=ws.set_text_size,
             aspect_lock_get=ws.aspect_lock, aspect_lock_set=ws.set_aspect_lock,
             scroll_hint_get=ws.scroll_hint, scroll_hint_set=ws.set_scroll_hint,
             screen_sizes=ws.screen_sizes, monitor_diag_set=ws.set_monitor_diag, phone_diag_set=ws.set_phone_diag,

@@ -13,10 +13,13 @@ Everything else that carries a version is derived from it:
   py packaging/version_tool.py --msix     print the four-part MSIX version
   py packaging/version_tool.py --write    rewrite the derived files from the version
   py packaging/version_tool.py --check    exit 1 when a derived file disagrees (nothing is changed)
+  py packaging/version_tool.py --stamp D  write D/SOURCE.txt: the version and the git commit this package is built from (+dirty when the tree has changes)
+  py packaging/version_tool.py --same A B exit 1 unless the stamps of two package folders (e.g. build/installer and build/msix) name the same version and the same clean commit
 """
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -80,8 +83,38 @@ def targets(v: str):
         yield p, lambda t: _first_line(t, v)
 
 
+def source_stamp(v: str | None = None) -> str:
+    """"<version> <commit>[+dirty]": what a package is built from. A tree with uncommitted changes is marked, so two packages can only match when both come from one committed source."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=True).stdout.strip()
+    return f"{v or version()} {git('rev-parse', 'HEAD')}{'+dirty' if git('status', '--porcelain', '--untracked-files=no') else ''}"
+
+
+def same_source(a: Path, b: Path) -> str | None:
+    """None when both folders carry the same stamp and it is clean; otherwise the reason."""
+    stamps = []
+    for d in (a, b):
+        f = Path(d) / "SOURCE.txt"
+        if not f.is_file():
+            return f"no SOURCE.txt in {d}"
+        stamps.append(f.read_text(encoding="utf-8").strip())
+    if stamps[0] != stamps[1]:
+        return f"different sources: {stamps[0]} / {stamps[1]}"
+    return "built from uncommitted changes" if stamps[0].endswith("+dirty") else None
+
+
 def main(argv: list[str]) -> int:
     v = version()
+    if "--stamp" in argv:
+        d = Path(argv[argv.index("--stamp") + 1])
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "SOURCE.txt").write_text(source_stamp(v) + "\n", encoding="utf-8")
+        return 0
+    if "--same" in argv:
+        i = argv.index("--same")
+        why = same_source(Path(argv[i + 1]), Path(argv[i + 2]))
+        print(why or "same version and same committed source")
+        return 1 if why else 0
     if "--msix" in argv:
         print(msix_version(v))
         return 0

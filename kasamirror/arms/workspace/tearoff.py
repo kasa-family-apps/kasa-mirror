@@ -193,9 +193,15 @@ class RejoinWatcher(QObject):
         self._timer.timeout.connect(self._tick)
         window.installEventFilter(self)
 
+    def _carried_by_main(self) -> bool:
+        """The main window is being dragged and carries this window along (they are joined): the move is not the user's own drag of this window, so it can never be a rejoin."""
+        mgr = getattr(self._win, "magnet", None)
+        lead = mgr.leader() if mgr is not None else None
+        return lead is not None and lead is not self._win and not getattr(lead, "magnet_can_rejoin", True)
+
     @_quiet
     def eventFilter(self, _watched, event):                       # noqa: N802 (Qt name)
-        if event.type() == QEvent.Type.Move and not self._moving and button_down():
+        if event.type() == QEvent.Type.Move and not self._moving and button_down() and not self._carried_by_main():
             self._moving = True
             self._start_pos = event.oldPos()
             self._start_size = self._win.size()

@@ -47,6 +47,22 @@ class Entry:
     atime: float = 0.0
 
 
+_WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
+def name_problem(is_phone: bool, name: str) -> str:
+    """"" when `name` can be the name of one file or folder in that place, else the translation key that says why not (it is never repaired silently)."""
+    if not name or not name.strip():
+        return "xfer.menu.err.name_empty"
+    if is_phone:
+        if "/" in name or "\0" in name or name in (".", "..") or len(name.encode("utf-8")) > 255:
+            return "xfer.menu.err.name_bad"
+        return ""
+    if any(c in name for c in '<>:"/\\|?*') or any(ord(c) < 32 for c in name) or name != name.rstrip(" .") or name.split(".")[0].upper() in _WIN_RESERVED or len(name) > 255:
+        return "xfer.menu.err.name_bad"
+    return ""
+
+
 def storage_kinds(dump: str) -> dict[str, str]:
     """What each public storage of a phone is, from Android's own `dumpsys mount` text: id -> "xfer.vol.card" (SD card) or "xfer.vol.usb" (USB drive). A storage Android does not
     describe either way is left out (it is shown as plain "external storage": the kind is never guessed). Volume blocks say which disk (diskId) and which path they are, disk blocks
@@ -225,6 +241,96 @@ class PcEndpoint:
                 return hash_stream(f.read)
         except OSError as exc:
             raise TransferError("xfer.err.verify", reason=exc.strerror or str(exc))
+
+    # ---- what the right-click menu does here (fileops.py) -------------------------------------------------------------
+
+    def rename(self, path: str, new_name: str) -> str:
+        """The new name of one file or folder; a name that is already taken is refused (nothing is replaced). Returns the new path."""
+        old = _guard_pc(path)
+        target = os.path.join(os.path.dirname(old), new_name)
+        if os.path.lexists(target) and os.path.normcase(os.path.abspath(target)) != os.path.normcase(old):
+            raise TransferError("xfer.menu.err.exists")
+        try:
+            os.rename(old, target)
+        except FileExistsError:
+            raise TransferError("xfer.menu.err.exists")
+        except OSError as exc:
+            raise TransferError("xfer.menu.err.failed", reason=exc.strerror or str(exc))
+        return target
+
+    def mkdir(self, path: str) -> None:
+        """One new folder (not the whole way down: an existing name is an error, never silently accepted)."""
+        try:
+            os.mkdir(path)
+        except FileExistsError:
+            raise TransferError("xfer.menu.err.exists")
+        except OSError as exc:
+            raise TransferError("xfer.menu.err.failed", reason=exc.strerror or str(exc))
+
+    def delete(self, paths: list[str]) -> None:
+        recycle(paths)
+
+    def same(self, a: str, b: str) -> bool:
+        """Are these two paths the same file or folder (other capital letters, a trailing slash, a short 8.3 name, a link: all the same one)."""
+        try:
+            return os.path.samefile(a, b)
+        except OSError:
+            return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+    def within(self, folder: str, path: str) -> bool:
+        """Is `folder` the item `path` itself or somewhere below it (a link or another spelling of the same place counts)."""
+        a, b = os.path.normcase(os.path.realpath(folder)), os.path.normcase(os.path.realpath(path))
+        return a == b or a.startswith(b.rstrip("\\") + "\\")
+
+    def remove_empty_dir(self, path: str) -> bool:
+        """Remove a folder only if it is empty now (True); a folder that holds something is left alone (False)."""
+        try:
+            os.rmdir(_guard_pc(path))
+            return True
+        except OSError:
+            return False
+
+    def info(self, path: str) -> Entry:
+        try:
+            st = os.stat(path)
+        except OSError as exc:
+            raise TransferError("xfer.menu.err.failed", reason=exc.strerror or str(exc))
+        folder = os.path.isdir(path)
+        return Entry(os.path.basename(path.rstrip("\\/")) or path, folder, 0 if folder else st.st_size, st.st_mtime, ctime=st.st_ctime, atime=st.st_atime)
+
+
+def _guard_pc(path: str) -> str:
+    """The absolute path of something that may be renamed or deleted: never a drive, a drive's top or an empty path."""
+    full = os.path.abspath(path) if path else ""
+    drive, rest = ntpath.splitdrive(full)
+    if not full or not rest.strip("\\/") or full == os.path.dirname(full):
+        raise TransferError("xfer.menu.err.protected")
+    return full
+
+
+def recycle(paths: list[str]) -> None:
+    """Move files and folders of this computer to the Recycle Bin (Windows' own way: they can be restored). Nothing is deleted for good; when Windows cannot do it the error is told."""
+    if os.name != "nt":
+        raise TransferError("xfer.menu.err.failed", reason="no Recycle Bin")
+    import ctypes
+    from ctypes import wintypes
+
+    class ShFileOp(ctypes.Structure):
+        _fields_ = [("hwnd", wintypes.HWND), ("func", wintypes.UINT), ("src", wintypes.LPCWSTR), ("dst", wintypes.LPCWSTR), ("flags", ctypes.c_ushort), ("aborted", wintypes.BOOL),
+                    ("mappings", ctypes.c_void_p), ("title", wintypes.LPCWSTR)]
+
+    full = [_guard_pc(p) for p in paths]
+    buffer = ctypes.create_unicode_buffer("\0".join(full) + "\0")             # (the list ends with two nulls: the buffer adds the second)
+    op = ShFileOp()
+    op.func = 3                                                                  # FO_DELETE
+    op.src = ctypes.cast(buffer, wintypes.LPCWSTR)
+    op.flags = 0x0040 | 0x0010 | 0x0004 | 0x0400                                 # ALLOWUNDO | NOCONFIRMATION | SILENT | NOERRORUI
+    code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+    if code != 0 or op.aborted:
+        raise TransferError("xfer.menu.err.failed", reason=f"Windows {code:#x}")
+    for p in full:
+        if os.path.lexists(p):
+            raise TransferError("xfer.menu.err.failed", reason=os.path.basename(p))
 
 
 class _PcReader:
@@ -409,6 +515,61 @@ class PhoneEndpoint:
         if len(digest) != 64:
             raise TransferError("xfer.err.verify")
         return digest
+
+    # ---- what the right-click menu does here (fileops.py) -------------------------------------------------------------
+
+    def _inside(self, path: str) -> str:
+        """The phone path of something that may be renamed or deleted: below a storage (never a storage itself, never anything outside them, no "..")."""
+        bare = path.rstrip("/")
+        if not (bare.startswith("/sdcard/") or bare.startswith("/storage/")) or self.is_volume(bare) or ".." in bare.split("/") or "\0" in bare:
+            raise TransferError("xfer.menu.err.protected")
+        return bare
+
+    def rename(self, path: str, new_name: str) -> str:
+        old = self._inside(path)
+        target = posixpath.join(posixpath.dirname(old), new_name)
+        if self.exists(target):
+            raise TransferError("xfer.menu.err.exists")
+        done = self._sh(f"mv -n -- {shlex.quote(old)} {shlex.quote(target)}")
+        if done.returncode != 0 or not self.exists(target) or self.exists(old):
+            raise TransferError("xfer.menu.err.failed", reason=(done.stdout or "").strip()[:80])
+        return target
+
+    def mkdir(self, path: str) -> None:
+        bare = self._inside(path)
+        if self.exists(bare):
+            raise TransferError("xfer.menu.err.exists")
+        if self._sh(f"mkdir -- {shlex.quote(bare)}").returncode != 0 or not self.is_dir(bare):
+            raise TransferError("xfer.menu.err.failed", reason=bare)
+
+    def delete(self, paths: list[str]) -> None:
+        """For good: the phone has no Recycle Bin the shell may use. The caller has asked the user first."""
+        for p in paths:
+            bare = self._inside(p)
+            self._sh(f"rm -rf -- {shlex.quote(bare)}", timeout=120)
+            if self.exists(bare):
+                raise TransferError("xfer.menu.err.failed", reason=posixpath.basename(bare))
+
+    def same(self, a: str, b: str) -> bool:
+        return posixpath.normpath(a) == posixpath.normpath(b)
+
+    def within(self, folder: str, path: str) -> bool:
+        a, b = posixpath.normpath(folder), posixpath.normpath(path)
+        return a == b or a.startswith(b.rstrip("/") + "/")
+
+    def remove_empty_dir(self, path: str) -> bool:
+        """Remove a folder only if it is empty now (True): `rmdir` refuses a folder that holds something (False)."""
+        bare = self._inside(path)
+        return self._sh(f"rmdir -- {shlex.quote(bare)}").returncode == 0 and not self.exists(bare)
+
+    def info(self, path: str) -> Entry:
+        done = self._sh(f"stat -L -c '%F|%s|%Y|%n' {shlex.quote(path)}")
+        kind, _, rest = done.stdout.strip().partition("|")
+        size, _, rest = rest.partition("|")
+        mtime, _, _name = rest.partition("|")
+        if done.returncode != 0 or not size.isdigit():
+            raise TransferError("xfer.menu.err.failed", reason=path)
+        return Entry(posixpath.basename(path.rstrip("/")) or path, kind == "directory", 0 if kind == "directory" else int(size), float(mtime or 0))
 
 
 class _SyncRead:

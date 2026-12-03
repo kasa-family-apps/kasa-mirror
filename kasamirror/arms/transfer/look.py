@@ -7,11 +7,11 @@ from __future__ import annotations
 
 import posixpath
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QBrush, QColor, QIcon, QLinearGradient, QPainter, QPainterPath, QPalette, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import QApplication
 
-from ...ports import icons, looks
+from ...ports import icons, looks, textsize
 
 ICON = 20                                    # logical pixels of a row's icon
 
@@ -66,6 +66,20 @@ def file_icon(kind: str, size: int = ICON) -> QIcon:
 def row_icon(kind: str, size: int = ICON) -> QIcon:
     """The picture of a kind at `size` logical pixels (from the icon arm; the big views draw the same pictures larger: sharp at any size)."""
     return folder_icon(size) if kind == "dir" else file_icon(kind, size)
+
+
+def faded(icon: QIcon, size: int) -> QIcon:
+    """The same picture, half transparent: what File Explorer does to an item that was cut and waits to be pasted."""
+    dpr = _dpr()
+    source = icon.pixmap(QSize(size, size), dpr)
+    out = QPixmap(source.size())
+    out.setDevicePixelRatio(source.devicePixelRatio())
+    out.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(out)
+    painter.setOpacity(0.45)
+    painter.drawPixmap(0, 0, source)
+    painter.end()
+    return QIcon(out)
 
 
 def tool_icon(kind: str) -> QIcon:
@@ -124,7 +138,7 @@ QWidget#pane {{ background: {css(base)}; border: 1px solid {css(line)}; border-r
 #pane QFrame#address QToolButton:hover {{ background: {css(hover)}; }}
 #pane QToolButton#nav {{ border: none; border-radius: 5px; padding: 4px; background: transparent; }}
 #pane QToolButton#nav:hover {{ background: {css(hover)}; }}
-#pane QComboBox {{ background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 8px; font-weight: 600; font-size: 15px; min-height: 22px; }}
+#pane QComboBox {{ background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 8px; font-weight: 600; font-size: {textsize.px(15)}px; min-height: 22px; }}
 #pane QComboBox:hover {{ border-color: {css(line)}; background: {css(hover)}; }}
 #pane QComboBox::drop-down {{ border: none; width: 0px; }}
 #pane QComboBox[pick="true"] {{ padding-right: 24px; }}
@@ -133,9 +147,9 @@ QWidget#pane {{ background: {css(base)}; border: 1px solid {css(line)}; border-r
 #pane QPushButton#flat:disabled {{ color: {css(muted)}; }}
 #pane QLabel#status {{ color: {css(muted)}; padding: 0 2px; }}
 #pane QLabel#count {{ color: {css(muted)}; padding: 0 2px; }}
-#xferwin QToolButton#dir {{ background: {css(accent)}; color: {css(on_accent)}; border: none; border-radius: 8px; font-size: 12px; font-weight: 600; }}
+#xferwin QToolButton#dir {{ background: {css(accent)}; color: {css(on_accent)}; border: none; border-radius: 8px; font-size: {textsize.px(12)}px; font-weight: 600; }}
 #xferwin QToolButton#dir:hover:!disabled {{ background: {css(_mix(accent, on_accent, 0.14))}; }}
-#xferwin QToolButton#dir:disabled {{ background: {css(_mix(window, text, 0.07))}; border: 1px solid {css(line)}; color: {css(muted)}; font-weight: 400; font-size: 11px; }}
+#xferwin QToolButton#dir:disabled {{ background: {css(_mix(window, text, 0.07))}; border: 1px solid {css(line)}; color: {css(muted)}; font-weight: 400; font-size: {textsize.px(11)}px; }}
 #xferwin QLabel#hint {{ color: {css(muted)}; }}
 #xferwin QLabel#note {{ color: {css(muted)}; }}
 #xferwin QFrame#rule {{ background: {css(line)}; max-height: 1px; min-height: 1px; border: none; }}

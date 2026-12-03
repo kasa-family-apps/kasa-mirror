@@ -210,7 +210,7 @@ adb.popen = real_popen
 # ================= classification of adb's words
 c = flows.classify_pair
 check("pair result: success (with the phone's serial from the guid), wrong code, unreachable, anything else",
-      c("Successfully paired to 192.168.0.5:41234 [guid=adb-TSTAXXXXXXX-aBcDeF]") == flows.Outcome("paired", "TSTAXXXXXXX")
+      c("Successfully paired to 192.168.0.5:41234 [guid=adb-R3CTXXXXXXX-aBcDeF]") == flows.Outcome("paired", "R3CTXXXXXXX")
       and c("Failed: Wrong password or connection was dropped.").kind == "wrong_code"
       and c("Enter pairing code: error: protocol fault (couldn't read status message): No error").kind == "unreachable"      # the real answer of adb when nobody listens
       and c("Failed: Unable to start pairing client.").kind == "unreachable" and c("something odd").kind == "failed" and c("").kind == "failed")
@@ -326,16 +326,16 @@ check("after pairing: no connect service yet is not an error (adb may connect by
 # ================= remembering phones paired here, and the gentle reconnect
 known.forget_all()
 check("nothing paired here yet: nothing is remembered", known.known() == set())
-known.remember("TSTASECRET001")
+known.remember("R3CTSECRET001")
 ini = Path(userdata.settings_file()).read_text(encoding="utf-8", errors="replace")
-check("a paired phone is remembered by a short fingerprint, never by its serial number", known.fingerprint("TSTASECRET001") in known.known() and "TSTASECRET001" not in ini and "TSTASECRET001".lower() not in ini.lower())
+check("a paired phone is remembered by a short fingerprint, never by its serial number", known.fingerprint("R3CTSECRET001") in known.known() and "R3CTSECRET001" not in ini and "R3CTSECRET001".lower() not in ini.lower())
 check("no pairing code, password or address is ever written to the settings", "password" not in ini.lower() and "pairing" not in ini.lower() and "192." not in ini)
 retry = known.Retry()
 tried = []
-listed = mdns.parse_services("""adb-TSTASECRET001-AaAaAa _adb-tls-connect._tcp 192.168.1.20:40000
+listed = mdns.parse_services("""adb-R3CTSECRET001-AaAaAa _adb-tls-connect._tcp 192.168.1.20:40000
 adb-STRANGER99999-BbBbBb _adb-tls-connect._tcp 192.168.1.30:40001
 adb-STRANGER99999 _adb._tcp 192.168.1.30:5555
-adb-TSTASECRET001-ZzZzZz _adb-tls-pairing._tcp 192.168.1.20:40002
+adb-R3CTSECRET001-ZzZzZz _adb-tls-pairing._tcp 192.168.1.20:40002
 """)
 ok_connect = lambda a, s="", n="": tried.append(a) or False
 step = known.reconnect_step(listed, set(), known.known(), retry, 0.0, ok_connect)
@@ -343,7 +343,7 @@ check("reconnect: only the phone paired here is tried; a stranger's phone on the
 check("reconnect: not tried again at once; then after 20 seconds, 60, 300, 900 (gentle)", known.reconnect_step(listed, set(), known.known(), retry, 5.0, ok_connect) == [] and known.reconnect_step(listed, set(), known.known(), retry, 21.0, ok_connect) == ["192.168.1.20:40000"]
       and known.reconnect_step(listed, set(), known.known(), retry, 60.0, ok_connect) == [] and known.reconnect_step(listed, set(), known.known(), retry, 82.0, ok_connect) == ["192.168.1.20:40000"]
       and known.reconnect_step(listed, set(), known.known(), retry, 380.0, ok_connect) == [] and known.reconnect_step(listed, set(), known.known(), retry, 383.0, ok_connect) == ["192.168.1.20:40000"], str(tried))
-check("reconnect: a phone that adb already has (cable or Wi-Fi) is not connected again behind the user's back", known.reconnect_step(listed, {"TSTASECRET001"}, known.known(), known.Retry(), 0.0, ok_connect) == [])
+check("reconnect: a phone that adb already has (cable or Wi-Fi) is not connected again behind the user's back", known.reconnect_step(listed, {"R3CTSECRET001"}, known.known(), known.Retry(), 0.0, ok_connect) == [])
 retry2 = known.Retry()
 known.reconnect_step(listed, set(), known.known(), retry2, 0.0, lambda a, s="", n="": False)
 known.reconnect_step([], set(), known.known(), retry2, 1.0, lambda a, s="", n="": False)             # the phone left the network
@@ -366,7 +366,7 @@ check("only Wi-Fi: unchanged", identity.merge([wifi], {W: KEY}) == [wifi])
 check("different serials or Android IDs are different phones", len(identity.merge([usb, Device("adb-OTHER99999-ZzZzZz._adb-tls-connect._tcp", "device", "SM-S908B")], {A: KEY, "adb-OTHER99999-ZzZzZz._adb-tls-connect._tcp": identity.trusted_key("OTHER99999", "ffffffffffffffff")})) == 2
       and len(identity.merge([usb, wifi], {A: KEY, W: identity.trusted_key("TESTPHONE001", "0000deadbeef0000")})) == 2)
 check("same serial but different model: never merged", len(identity.merge([usb, Device(W, "device", "Pixel-9")], {A: KEY, W: KEY})) == 2)
-check("two cables with one identity are not merged (something is wrong; shown as they are)", len(identity.merge([usb, Device("TSTA00FAKE1", "device", "SM-S908B"), wifi], {A: KEY, "TSTA00FAKE1": KEY, W: KEY})) == 3)
+check("two cables with one identity are not merged (something is wrong; shown as they are)", len(identity.merge([usb, Device("R3CT60NTAGW", "device", "SM-S908B"), wifi], {A: KEY, "R3CT60NTAGW": KEY, W: KEY})) == 3)
 check("an unknown identity (not asked, or not answered) never merges", len(identity.merge([usb, wifi], {})) == 2 and len(identity.merge([usb, wifi], {A: KEY})) == 2 and len(identity.merge([usb, wifi], {A: "", W: ""})) == 2)
 check("generic or short serials and a missing Android ID are no identity", all(identity.trusted_key(a, b) == "" for a, b in (("0123456789ABCDEF", "a1b2c3d4e5f60718"), ("unknown", "a1b2c3d4e5f60718"), ("AAAAAAAAAA", "a1b2c3d4e5f60718"), ("ABC12", "a1b2c3d4e5f60718"), ("TESTPHONE001", ""), ("TESTPHONE001", "null"), ("", ""))))
 check("a phone that is not ready (offline, unauthorized) is never merged", len(identity.merge([usb, Device(W, "offline", "SM-S908B")], {A: KEY, W: KEY})) == 2)
@@ -401,7 +401,7 @@ other_ip = Device("192.168.1.77:41000", "offline")
 check("one phone, its old address left behind as 'offline': only the ready one is shown", identity.stale_offline([old_ip, new_ip], {}) == {old_ip.serial})
 check("an offline entry at ANOTHER address is a different phone: kept", identity.stale_offline([other_ip, new_ip], {}) == set())
 check("an offline entry of another model is never hidden", identity.stale_offline([Device(old_ip.serial, "offline", "Pixel-9"), new_ip], {}) == set())
-check("a cable entry is never hidden (a cable that is not ready is a real thing to show)", identity.stale_offline([Device("TSTA00FAKE1", "offline"), new_ip], {}) == set())
+check("a cable entry is never hidden (a cable that is not ready is a real thing to show)", identity.stale_offline([Device("R3CT60NTAGW", "offline"), new_ip], {}) == set())
 check("a ready entry is never hidden", identity.stale_offline([new_ip, Device("192.168.1.20:43000", "device", "SM-S908B")], {}) == set())
 old_name = Device("adb-TESTPHONE001-ZzZzZz._adb-tls-connect._tcp", "offline")
 check("the old service name of the ready phone (same serial number inside) is hidden without asking anything", identity.stale_offline([old_name, wifi], {}) == {old_name.serial})

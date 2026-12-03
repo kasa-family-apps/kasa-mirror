@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from PySide6.QtGui import QBrush, QColor, QPalette
 
+from .scale import px
+
 _R = QPalette.ColorRole
 
 
@@ -95,12 +97,12 @@ QWidget#pane {{ background: palette(base); {sunken} }}
 #pane QFrame#address QToolButton {{ padding: 3px 6px; }}
 #pane QFrame#address QToolButton::menu-indicator {{ image: none; }}
 #pane QToolButton#nav {{ padding: 4px; }}
-#pane QComboBox#place {{ padding: 4px 8px; font-weight: 600; font-size: 15px; min-height: 22px; }}
+#pane QComboBox#place {{ padding: 4px 8px; font-weight: 600; font-size: {px(15)}px; min-height: 22px; }}
 #pane QComboBox#place[pick="true"] {{ padding-right: 24px; }}
 #pane QPushButton#flat {{ padding: 4px 10px; }}
 #pane QLabel#status, #pane QLabel#count {{ color: palette(placeholder-text); padding: 0 2px; }}
-#xferwin QToolButton#dir {{ font-size: 12px; font-weight: 600; }}
-#xferwin QToolButton#dir:disabled {{ font-size: 11px; font-weight: 400; }}
+#xferwin QToolButton#dir {{ font-size: {px(12)}px; font-weight: 600; }}
+#xferwin QToolButton#dir:disabled {{ font-size: {px(11)}px; font-weight: 400; }}
 #xferwin QLabel#route {{ font-weight: 600; }}
 #xferwin QLabel#hint, #xferwin QLabel#note, #xferwin QLabel#result {{ color: palette(placeholder-text); }}
 #xferwin QFrame#rule {{ max-height: 2px; min-height: 2px; }}

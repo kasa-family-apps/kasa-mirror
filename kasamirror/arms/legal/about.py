@@ -5,7 +5,8 @@
   name and version   from the program itself (kasamirror.__version__, the same number the installer carries)
   publisher          KASA Family Apps (the publisher the installer registers)
   support            the public contact address of the privacy policy (assets/privacy)
-  licences           where the licences of the third-party components are; the program's own licence is NOT stated here (not final yet)
+  open source        free and open source, its licence (GPL-3.0-or-later, the owner's decision) and the three promises (no accounts, no ads, no tracking), in the same words as the Settings page
+  licences           where the licences of the third-party components are
 
 The notices file ships next to the program (installed) or at the top of the source folder (development). Everything is local."""
 from __future__ import annotations
@@ -14,10 +15,11 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QVBoxLayout
 
-from ... import APP_NAME, __version__
-from ...ports import texts, tr
+from ... import APP_NAME, LICENSE_ID, __version__
+from ...ports import texts, textsize, tr
 
 PUBLISHER = "KASA Family Apps"
 SUPPORT_EMAIL = "kasafamilyapps@gmail.com"           # the contact address written in the privacy policy (11. İletişim / Contact)
@@ -64,14 +66,16 @@ class AboutDialog(QDialog):
         super().__init__(parent)
         self.setModal(False)
         self.name = QLabel(APP_NAME)
-        font = self.name.font()
-        font.setPointSizeF(font.pointSizeF() * 1.6)
-        font.setBold(True)
-        self.name.setFont(font)
+        textsize.sized(self.name, 1.6, 0, QFont.Weight.Bold)
         self.version = QLabel()
         self.publisher = QLabel()
         self.support = QLabel()
         self.support.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.oss = QLabel()                                   # free and open source (bold), the licence and the three promises under it
+        self.oss.setObjectName("heading")
+        textsize.sized(self.oss, 1.0, 1, QFont.Weight.DemiBold)
+        self.oss_sub = QLabel()
+        self.oss_sub.setWordWrap(True)
         self.licences = QLabel()
         self.licences.setWordWrap(True)
         self.open_button = QPushButton()
@@ -86,6 +90,9 @@ class AboutDialog(QDialog):
         for w in (self.name, self.version, self.publisher, self.support):
             layout.addWidget(w)
         layout.addSpacing(8)
+        layout.addWidget(self.oss)
+        layout.addWidget(self.oss_sub)
+        layout.addSpacing(8)
         layout.addWidget(self.licences)
         layout.addSpacing(8)
         layout.addLayout(buttons)
@@ -99,6 +106,8 @@ class AboutDialog(QDialog):
         self.version.setText(tr("about.version", version=__version__))
         self.publisher.setText(tr("about.publisher"))
         self.support.setText(tr("about.support", email=SUPPORT_EMAIL))
+        self.oss.setText(tr("settings.about_oss"))
+        self.oss_sub.setText(f"{tr('settings.about_lic')}: {LICENSE_ID}" + chr(10) + tr("settings.about_oss_sub"))
         found = notices_file() is not None
         self.licences.setText(tr("about.licences_text") if found else tr("about.no_licences"))
         self.open_button.setText(tr("about.open_licences"))

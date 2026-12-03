@@ -118,7 +118,7 @@ Four themes (Retro Walnut 98 is the default) or follow Windows, and 15 languages
 
 ## Development preview
 
-These changes are being tested. **They are not in Microsoft Store version 1.0.0 and not yet in the published source.** Details may change before they are released.
+These changes are being tested. **They are not in Microsoft Store version 1.0.0.** They are part of version 1.1.0, whose source is published as the tag `v1.1.0`; the Microsoft Store edition and the standalone installer of 1.1.0 follow and are not available yet.
 
 - **Text size:** Settings > General offers 100, 105, 110, 115 or 120 % on top of Windows' own text size setting, applied at once; the phone picture is not affected. The program also follows a change of Windows' text size while it runs.
 - **File window right-click menu:** Open, Open with, Cut, Copy, Paste, Rename, Delete, New folder and Properties. Cut removes an original only after every file of it has been copied and verified in the destination; Delete asks first (to the Recycle Bin on the PC, permanent on a phone).
@@ -183,7 +183,7 @@ No analytics or telemetry and no developer server. Screen, sound, input and file
 
 ## Source code
 
-- The complete corresponding source of the released version 1.0.0 is the tag [`v1.0.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.0.0). The `main` branch contains the same source plus later repository files (this README, the documentation pages and the build workflow).
+- The complete corresponding source of the released version 1.0.0 is the tag [`v1.0.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.0.0); the source of version 1.1.0 is the tag [`v1.1.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.1.0). The `main` branch contains the same source plus later repository files (this README, the documentation pages and the build workflow).
 - Licence: [LICENSE](LICENSE) (GNU General Public License, version 3 or later).
 - Third-party components and their licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the folder [licenses](licenses).
 - Building the program from source with free tools, the manual build workflow, and replacing the Qt and FFmpeg libraries: [BUILDING.md](BUILDING.md).

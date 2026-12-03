@@ -51,7 +51,7 @@ def pump(seconds=0.5):
         time.sleep(0.01)
 
 
-one = Device("TSTB123456", "device", "SM-S908B", name="Galaxy S22 Ultra", kind="phone")
+one = Device("R5CT123456", "device", "SM-S908B", name="Galaxy S22 Ultra", kind="phone")
 two = Device("192.168.0.30:40000", "device", "SM-S938B", name="Emre Dogan'in cok uzun adli Galaxy S25 Ultra telefonu", kind="phone")
 
 

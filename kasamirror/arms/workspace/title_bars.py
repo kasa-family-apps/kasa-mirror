@@ -9,6 +9,7 @@ from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtWidgets import QApplication, QWidget
 
 from ...host import windows
+from ...ports import resizing
 from .window_place import TITLED
 
 
@@ -17,6 +18,13 @@ class TitleBars(QObject):
         super().__init__(app)
         self._colors: tuple[str, str] | None = None
         self._listening = False
+        resizing.changed.connect(self._edge)
+
+    def _edge(self, held: bool) -> None:
+        """While an edge is held no window is being shown: the watcher (called for every event of the program) rests, and is back when the edge is let go."""
+        if self._listening:
+            app = QApplication.instance()
+            app.removeEventFilter(self) if held else app.installEventFilter(self)
 
     def wear(self, colors: "tuple[str, str] | None") -> None:
         """The title bar colours of the theme in force (None: Windows' own)."""

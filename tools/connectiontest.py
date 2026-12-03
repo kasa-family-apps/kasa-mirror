@@ -54,8 +54,8 @@ def at(widget, root):
 
 
 long_name = "Aile telefonu - salondaki çok uzun isimli Galaxy S25 Ultra yedek cihazı"
-devices = [Device("TSTB000001", "device", "SM-A", name=long_name, kind="phone"), Device("TSTB000002", "device", "SM-B", name="S22", kind="phone"),
-           Device("192.168.1.9:40000", "offline"), Device("TSTB000004", "device", "SM-D", name="Tablet", kind="tablet")]
+devices = [Device("R5CT000001", "device", "SM-A", name=long_name, kind="phone"), Device("R5CT000002", "device", "SM-B", name="S22", kind="phone"),
+           Device("192.168.1.9:40000", "offline"), Device("R5CT000004", "device", "SM-D", name="Tablet", kind="tablet")]
 brain.settings.open("connection")
 win = brain.settings._window
 win.resize(1080, 900)                                   # (the compact cards of the approved design need 660 px for three to a row)

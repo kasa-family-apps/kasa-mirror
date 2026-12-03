@@ -160,7 +160,7 @@ check("each has its own drawn 24 px icon", len({bytes(win.nav.item(i).icon().pix
 check("one window only; the joined categories still open at the right page", (arm.open("video"), arm._window is win and win.current_key() == "files")[1] and (arm.open("capture"), win.current_key() == "files")[1])
 rows = {k: set(p.rows) for k, (_i, p) in win.pages.items()}
 check("the pages hold their settings", rows == {"general": {"language", "theme", "lock", "scroll", "monitor", "which_phone", "phone", "quality"}, "files": {"shots", "videos", "pc_folder"},
-      "connection": {"awake"}, "updates": {"auto", "frequency", "weekday", "time", "last", "check"}, "about": {"privacy", "licences"}}, str(rows))
+      "connection": {"awake"}, "updates": {"auto", "frequency", "weekday", "time", "last", "check"}, "about": set()}, str(rows))
 win.select("general")
 pump()
 
@@ -319,7 +319,7 @@ check("leaving the page ends the waiting pairing and forgets the secret", panel.
 win.select("connection")
 cards = cards_made[-1]
 ws = rig.brain.workspace
-one = Device("TSTB123456", "device", "SM-S908B", name="S22", kind="phone")
+one = Device("R5CT123456", "device", "SM-S908B", name="S22", kind="phone")
 ws.set_devices([one])
 pump()
 check("a connected phone is a compact card with its real state and the first screen's own action (Yansıt)", list(cards.cards) == [one.serial] and cards.cards[one.serial].status.text() == "Hazır" and cards.cards[one.serial].button.text() == "Yansıt" and cards.cards[one.serial].button.isEnabled() and cards.empty.isHidden())
@@ -332,7 +332,7 @@ cards.open_all_requested.connect(lambda: asked.__setitem__("all", asked["all"] +
 cards.open_multi_requested.connect(lambda: asked.__setitem__("multi", asked["multi"] + 1))
 cards.cards[one.serial].button.click()
 check("the card's Yansıt asks for exactly that phone", asked["one"] == [one.serial] and len(doors) == 1 and callable(doors[0]))
-two = Device("TSTB777777", "device", "SM-S938B", name="S25", kind="phone")
+two = Device("R5CT777777", "device", "SM-S938B", name="S25", kind="phone")
 ws.set_devices([one, two])
 pump()
 check("with two ready phones the two shared actions appear, in the first screen's words", not cards.bar.isHidden() and cards.open_all.text() == "Hepsini yansıt" and cards.open_multi.text() == "Çoklu görünüm", f"{cards.open_all.text()} / {cards.open_multi.text()}")
@@ -355,7 +355,7 @@ pump()
 ws.set_devices([one, off])
 pump()
 check("an offline wireless phone says so (never shown as connected); the list follows live", len(cards.cards) == 2 and "Çevrimdışı" in cards.cards[off.serial].status.text(), cards.cards[off.serial].status.text())
-both = Device("TSTB123456", "device", "SM-S908B", name="S22", kind="phone", via=("192.168.1.9:40000",))
+both = Device("R5CT123456", "device", "SM-S908B", name="S22", kind="phone", via=("192.168.1.9:40000",))
 ws.set_devices([both])
 pump()
 check("a phone on cable and Wi-Fi is one card that says both", len(cards.cards) == 1 and "USB ve Wi-Fi" in cards.cards[both.serial].detail.text())
@@ -391,12 +391,10 @@ button.click()
 check("'Şimdi kontrol et' asks for a check", "check" in calls and button.text() == "Şimdi kontrol et")
 check("no 'about once a day' wording and no monthly choice", "yaklaşık" not in r["auto"].desc.text() and r["frequency"].control.count() == 2)
 
-# ---- about (accepted by the owner: unchanged)
-lines = [x.text() for x in page("about").findChildren(QLabel) if x.text()]
-check("Hakkında is as accepted", lines[lines.index("KASA Mirror"):][:6] == ["KASA Mirror", "Sürüm 1.0.0", "Geliştirici: Emre Doğan", "© 2026 KASA Family Apps", "Lisans: GPL-3.0-or-later", "İletişim: kasafamilyapps@gmail.com"], str(lines))
+# ---- about (the approved design, HAKKINDA-01: tools/aboutpagetest.py checks it in full; here the existing functions are reached)
 for key in ("privacy", "licences"):
-    page("about").rows[key].control.findChildren(QPushButton)[0].click()
-check("privacy and licences open", calls[-2:] == ["privacy", "licences"])
+    page("about").link_cards[key].activated.emit()
+check("privacy and licences open from their cards", calls[-2:] == ["privacy", "licences"])
 
 # ---- elsewhere changes, languages and width, theme
 state["lock"], state["quality"] = True, "medium"
@@ -482,10 +480,10 @@ device_prefs.put("OWN-PHONE", quality.PREF, "low")
 check("a phone without its own choice gets the default, one with its own keeps its own", quality.saved_level("NEW-PHONE") == "medium" and quality.saved_level("OWN-PHONE") == "low")
 now = h.screen_sizes()
 check("the real size hook reports the monitor, and no phone when none is connected", now["monitor"]["name"] and now["phones"] == [])
-brain.workspace.set_devices([Device("TSTB123456", "device", "SM-S908B", name="S22", kind="phone", panels=((1440, 3088, 500.0, 500.0),))])
+brain.workspace.set_devices([Device("R5CT123456", "device", "SM-S908B", name="S22", kind="phone", panels=((1440, 3088, 500.0, 500.0),))])
 found = h.screen_sizes()["phones"]
 check("a connected (not mirrored) phone: its size is detected from what it reports", len(found) == 1 and found[0]["detected"] and 6.4 < found[0]["detected"] < 7.2, str(found))
-h.phone_diag_set("TSTB123456", 6.5)
+h.phone_diag_set("R5CT123456", 6.5)
 h.monitor_diag_set(now["monitor"]["name"], 24.0)
 now = h.screen_sizes()
 check("typed sizes are kept per phone and per monitor by the workspace arm", now["phones"][0]["value"] == 6.5 and now["monitor"]["value"] == 24.0)
@@ -514,7 +512,7 @@ big = _QApp.font()
 _normal = QFont(big)
 big.setPointSizeF(big.pointSizeF() * 1.6)
 _QApp.setFont(big)
-long_a = Device("TSTB555551", "device", "SM-S908B", name="Galaxy S22 Ultra", kind="phone")
+long_a = Device("R5CT555551", "device", "SM-S908B", name="Galaxy S22 Ultra", kind="phone")
 long_b = Device("192.168.0.31:40000", "device", "SM-S938B", name="Emre Dogan'in cok uzun adli Galaxy S25 Ultra telefonu", kind="phone")
 rig.brain.language.choose("ru")                                                      # (the longest words of the 15)
 pump(8)

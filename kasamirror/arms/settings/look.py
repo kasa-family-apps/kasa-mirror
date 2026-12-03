@@ -54,6 +54,7 @@ def sheet() -> str:
 #settingswin QLabel#pagetitle {{ padding-bottom: 4px; }}
 #settingswin QLabel#grouptitle {{ color: {css(text)}; padding: 14px 2px 2px 2px; }}
 #settingswin QFrame#card {{ background: {css(base)}; border: 1px solid {css(line)}; border-radius: 10px; }}
+#settingswin QFrame#card[notes="true"] {{ background: {css(_mix(base, text, 0.07))}; }}
 #settingswin QFrame#sep {{ background: {css(line)}; max-height: 1px; min-height: 1px; border: none; }}
 #settingswin QLabel#rowtitle {{ font-weight: 600; }}
 #settingswin QLabel#rowdesc {{ color: {css(muted)}; }}

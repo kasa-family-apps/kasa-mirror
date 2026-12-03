@@ -6,21 +6,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QDateTime, QLocale, QPoint, Qt, QTimer
+from PySide6.QtCore import QDateTime, QLocale, QPoint, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QFont
 from PySide6.QtWidgets import QFrame, QLabel, QMessageBox, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
-from ... import APP_NAME, CONTACT_EMAIL, DEVELOPER, LICENSE_ID, PUBLISHER, __version__
+from ... import APP_NAME, CONTACT_EMAIL, DEVELOPER, LICENSE_ID, PUBLISHER, SOURCE_URL, __version__
 from ...host import save_places
-from ...ports import SettingsHooks, tr
+from ...ports import SettingsHooks, textsize, tr
+from .about_cards import AboutHeader, LinkCard
 from .widgets import ButtonRow, Card, Combo, DiagInput, FolderControl, PathField, Row, Switch
-
-
-def _bigger(font, points: float, bold: bool = False):
-    """The window's own font made bigger by `points` (so it still follows Windows' text size setting)."""
-    font.setPointSizeF(font.pointSizeF() + points)
-    if bold:
-        font.setWeight(font.Weight.DemiBold)
-    return font
 
 
 class Page(QScrollArea):
@@ -39,7 +33,7 @@ class Page(QScrollArea):
         self._lay.setSpacing(10)
         self.heading = QLabel()
         self.heading.setObjectName("pagetitle")
-        self.heading.setFont(_bigger(self.heading.font(), 9, True))
+        textsize.sized(self.heading, 1.0, 9, QFont.Weight.DemiBold)          # the window's own size plus 9 points: it follows the text size, also when it changes
         self.heading.setWordWrap(True)
         self._lay.addWidget(self.heading)
         self._lay.addStretch(1)
@@ -71,7 +65,7 @@ class Page(QScrollArea):
         if heading_key:
             label = QLabel()
             label.setObjectName("grouptitle")
-            label.setFont(_bigger(label.font(), 2, True))
+            textsize.sized(label, 1.0, 2, QFont.Weight.DemiBold)
             box.addWidget(label)
             self._heads.append((label, heading_key))
         card = Card()
@@ -191,6 +185,8 @@ def _general(h: SettingsHooks) -> Page:
             p.combo(card, "language", "menu.language", "", lambda: [(c, n) for c, n in h.language.languages()], h.language.current, h.language.choose)
         if h.theme_get is not None:
             p.combo(card, "theme", "menu.theme", "", lambda: [(m, tr(k)) for m, k in h.theme_choices], h.theme_get, h.theme_set)
+        if h.text_size_get is not None:
+            p.combo(card, "textsize", "settings.text_size", "settings.text_size_desc", lambda: [(v, f"{v} %") for v in h.text_size_choices], h.text_size_get, h.text_size_set)
     if h.aspect_lock_get is not None or h.scroll_hint_get is not None:
         card = p.group("settings.grp.window")
         if h.aspect_lock_get is not None:
@@ -484,31 +480,31 @@ class SizeCard:
 
 
 def _about(h: SettingsHooks) -> Page:
-    """The header card (name, version, developer, publisher, licence, contact) and the two windows that stay (privacy policy, licences). The About window of the menu is not repeated here."""
+    """HAKKINDA-01 (the approved design): the header card (name, version, developer, licence, copyright, the engraved logo, the Support row with its address), the card that opens the
+    source repository (free and open source), and the cards of the privacy policy and the licence notices: each a whole-card button, no Open buttons. The About window of the menu is not repeated here."""
     p = Page("settings.cat.about")
-    card = p.group()
-    name = QLabel(APP_NAME)
-    name.setFont(_bigger(name.font(), 6, True))
-    lines = [(QLabel(), lambda: tr("settings.about_version", version=__version__)),
-             (QLabel(), lambda: tr("settings.about_developer", name=DEVELOPER)),
-             (QLabel(), lambda: f"© 2026 {PUBLISHER}"),
-             (QLabel(), lambda: tr("settings.about_license", license=LICENSE_ID)),
-             (QLabel(), lambda: tr("settings.about_contact", email=CONTACT_EMAIL))]
-    holder = QWidget()
-    lay = QVBoxLayout(holder)
-    lay.setContentsMargins(18, 16, 18, 16)
-    lay.setSpacing(4)
-    lay.addWidget(name)
-    for label, _text in lines:
-        label.setObjectName("rowdesc")
-        label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        label.setWordWrap(True)
-        lay.addWidget(label)
-    card.add_widget(holder)
-    p._fillers.append(lambda: [label.setText(text()) for label, text in lines])
+    head = AboutHeader(APP_NAME)
+    head.link_clicked.connect(lambda: QDesktopServices.openUrl(QUrl(f"mailto:{CONTACT_EMAIL}")))
+    p.add_widget(head)
+    p._fillers.append(lambda: head.set_texts(tr("settings.about_version", version=__version__),
+                                             [(tr("settings.about_dev"), DEVELOPER), (tr("settings.about_lic"), LICENSE_ID), (tr("settings.about_copy"), f"© 2026 {PUBLISHER}")],
+                                             tr("settings.about_support"), CONTACT_EMAIL))
+    source = LinkCard("github", lambda: QDesktopServices.openUrl(QUrl(SOURCE_URL)))
+    p.add_widget(source)
+    p._fillers.append(lambda: source.set_texts(tr("settings.about_oss"), tr("settings.about_oss_sub")))
     if h.legal is not None:
-        card2 = p.group()
-        p.buttons(card2, "privacy", "menu.privacy", "", [("places.open", lambda: h.legal.show_privacy(p.window()))])
-        (licences,) = p.buttons(card2, "licences", "menu.licences", "", [("places.open", lambda: h.legal.open_licences())])
+        privacy = LinkCard("shield_check", lambda: h.legal.show_privacy(p.window()))
+        licences = LinkCard("document", lambda: h.legal.open_licences())
+        for card, key in ((privacy, "menu.privacy"), (licences, "menu.licences")):
+            p.add_widget(card)
+            p._fillers.append(lambda c=card, k=key: c.set_texts(tr(k)))
         p._readers.append(lambda: licences.setEnabled(bool(h.legal.has_licences())))
+        p.link_cards = {"source": source, "privacy": privacy, "licences": licences}
+    else:
+        p.link_cards = {"source": source}
+    notes = LinkCard("release_notes", lambda: p.window().show_notes() if hasattr(p.window(), "show_notes") else None)          # the fifth card: what changed in each version
+    p.add_widget(notes)
+    p._fillers.append(lambda: notes.set_texts(tr("settings.about_notes"), tr("settings.about_notes_sub")))
+    p.link_cards["notes"] = notes
+    p.header = head
     return p

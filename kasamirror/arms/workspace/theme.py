@@ -9,9 +9,10 @@ from PySide6.QtCore import QObject, QSettings, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QPalette
 from PySide6.QtWidgets import QApplication
 
-from ...host import userdata, windows
+from ...host import userdata
 from ...host.resources import asset
 from ...ports import icons, looks
+from .scale import notifier as text_size, reapply_class_fonts
 from .themes import THEMES
 from .title_bars import TitleBars
 
@@ -74,6 +75,7 @@ class Look(QObject):
         self._wear_style("Fusion")
         app.setWindowIcon(QIcon(str(asset("icon.ico"))))
         app.styleHints().colorSchemeChanged.connect(lambda _scheme: self._apply())
+        text_size.changed.connect(self._apply)          # a new text size: the style sheets (sizes in pixels) are written again
         self._apply()
 
     @property
@@ -139,39 +141,3 @@ class Look(QObject):
         looks.dress_all(self._app.allWidgets())
         self._title_bars.wear(extra.title_bar if extra is not None else None)
         self.applied.emit()
-
-
-_CLASS_FONTS = ("QMenu", "QMenuBar", "QTipLabel", "QStatusBar", "QMessageBox", "QHeaderView", "QAbstractItemView", "QPushButton",
-                "QToolButton", "QCheckBox", "QRadioButton", "QComboBox", "QTabBar", "QLabel")
-_ORIGINAL_CLASS_FONTS: dict[str, QFont] = {}
-
-
-def _scale_class_fonts(app: QApplication, percent: int) -> None:
-    """Windows keeps a font of its own for menus, buttons, tool tips ... A global setFont does not reach them, and
-    app.setStyle() resets them, so they are set from the fonts Windows gave at the start, scaled (safe to call again)."""
-    for cls, original in _ORIGINAL_CLASS_FONTS.items():
-        font = QFont(original)
-        font.setPointSizeF(original.pointSizeF() * percent / 100)
-        app.setFont(font, cls)
-
-
-def apply_system_text_scale(app: QApplication) -> int:
-    """Follow Windows' Text size setting: the application font (Segoe UI 9 pt, or whatever Windows uses) is enlarged by that
-    percentage before any window exists. The font family is untouched, so Windows' own font linking keeps choosing the
-    right face for Arabic, Cyrillic and Japanese/Korean/Chinese text. Returns the percentage applied."""
-    percent = windows.text_scale_percent()
-    if not _ORIGINAL_CLASS_FONTS:
-        _ORIGINAL_CLASS_FONTS.update({cls: QFont(QApplication.font(cls)) for cls in _CLASS_FONTS})
-    if percent != 100:
-        scaled = QFont(app.font())
-        scaled.setPointSizeF(scaled.pointSizeF() * percent / 100)
-        app.setFont(scaled)
-        _scale_class_fonts(app, percent)
-    return percent
-
-
-def reapply_class_fonts(app: QApplication) -> None:
-    """After the style was set (Qt resets the class fonts then): scale them again."""
-    percent = windows.text_scale_percent()
-    if percent != 100 and _ORIGINAL_CLASS_FONTS:
-        _scale_class_fonts(app, percent)

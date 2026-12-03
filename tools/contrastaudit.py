@@ -169,8 +169,8 @@ app = rig.app
 brain = rig.brain
 ws = brain.workspace
 ws.apply_look(app)
-devices = [Device("TSTB100001", "device", "SM-S908B", name="Galaxy S22 Ultra", kind="phone"), Device("192.168.0.30:40000", "device", "SM-S938B", name="Galaxy S25 Ultra", kind="phone"),
-           Device("TSTB100002", "unauthorized", "", name="", kind=""), Device("192.168.1.9:40000", "offline", "", name="", kind=""), Device("TSTB100003", "device", "SM-T500", name="Galaxy Tab", kind="tablet")]
+devices = [Device("R5CT100001", "device", "SM-S908B", name="Galaxy S22 Ultra", kind="phone"), Device("192.168.0.30:40000", "device", "SM-S938B", name="Galaxy S25 Ultra", kind="phone"),
+           Device("R5CT100002", "unauthorized", "", name="", kind=""), Device("192.168.1.9:40000", "offline", "", name="", kind=""), Device("R5CT100003", "device", "SM-T500", name="Galaxy Tab", kind="tablet")]
 
 
 def pump(s=0.4):

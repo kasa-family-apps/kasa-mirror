@@ -33,6 +33,10 @@ class Links:
         self._held.add(k)
         return True
 
+    def drop(self, a, b) -> bool:
+        """A pair stopped touching because one of the two was resized on its own (the main window): the link goes without a hold (nobody pulled them apart on purpose)."""
+        return self._pairs.pop(self._key(a, b), None) is not None
+
     def remove(self, w) -> list:
         """A window is gone (closed, back in the main window, maximised ...): its links and holds disappear. Returns the windows that were linked to it."""
         mates = [next(iter(k - {w})) for k in self._pairs if w in k]

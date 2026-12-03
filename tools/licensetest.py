@@ -61,6 +61,15 @@ r = subprocess.run([sys.executable, str(ROOT / "packaging" / "version_tool.py"),
 check("today every derived file agrees with __version__", r.returncode == 0, r.stdout.strip()[:100])
 b = (ROOT / "packaging" / "build_installer.ps1").read_text(encoding="utf-8-sig")
 check("the Setup build passes the one version to Inno Setup", "/DAppVersion=$version" in b and "version_tool.py --write" in b)
+check("both package builds write the source stamp (version and commit) next to the package", "version_tool.py --stamp" in b and "version_tool.py --stamp" in ps)
+import tempfile  # noqa: E402
+_a, _b = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+(_a / "SOURCE.txt").write_text("1.1.0 abc\n", encoding="utf-8")
+(_b / "SOURCE.txt").write_text("1.1.0 abc\n", encoding="utf-8")
+check("two packages of one version and one committed source match", vt.same_source(_a, _b) is None)
+(_b / "SOURCE.txt").write_text("1.1.0 abd\n", encoding="utf-8")
+check("another commit, a missing stamp or uncommitted changes never match", vt.same_source(_a, _b) is not None and vt.same_source(_a, Path(tempfile.mkdtemp())) is not None
+      and (_a / "SOURCE.txt").write_text("1.1.0 abc+dirty\n", encoding="utf-8") is not None and (_b / "SOURCE.txt").write_text("1.1.0 abc+dirty\n", encoding="utf-8") is not None and vt.same_source(_a, _b) is not None)
 
 # ---- the public export check really catches what it must (made-up bad files in a temp folder), and passes a clean one
 import tempfile  # noqa: E402

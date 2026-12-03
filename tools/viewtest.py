@@ -113,7 +113,7 @@ check("window is wholly on the screen after the first size", free.contains(fr.to
 
 # ---- 1. Görünüm
 vm = view_menu()
-for key in ("fit.fit", "fit.full", "tab.detach"):         # (the aspect lock lives in Settings since 26.11: no menu entry, its toolbar button and shortcut stay)
+for key in ("fit.fit", "fit.lock", "fit.full", "tab.detach"):         # (the aspect lock: in Settings since 26.11, and again in the menu since 02.12 - one action, one saved value)
     a = entry(vm, key)
     check(f"Görünüm has '{key}' and it is usable", a is not None and a.isEnabled(), "" if a else "missing")
 for key in ("fit.real", "fit.p75", "fit.p50", "fit.p25"):
@@ -335,14 +335,23 @@ tab.fit.zoom_to(75)
 pause(1.0)
 check("a size chosen while maximized takes effect (window is normal again)", not win.isMaximized() and pic()[1] <= free.height(), f"max={win.isMaximized()} {pic()}")
 # aspect lock: on by default, can be switched off and on
-a = tab.action_map()["fit.lock"]                             # (no menu entry since 26.11: its button, its shortcut and the Settings switch are this one action)
+a = tab.action_map()["fit.lock"]                             # (its menu entry, its button, its shortcut and the Settings switch are this one action / this one saved value)
 check("aspect lock is on by default", a.isChecked() and tab.fit.locked)
+check("the Görünüm entry IS this action (same check mark), checkable", entry(view_menu(), "fit.lock") is a and a.isCheckable())
 a.trigger()
 pause(0.5)
 check("aspect lock off", not a.isChecked() and not tab.fit.locked)
 a.trigger()
 pause(0.3)
 check("aspect lock on again", a.isChecked() and tab.fit.locked)
+from kasamirror.arms.workspace.window_fit import lock_setting  # noqa: E402
+from kasamirror.arms.workspace.window_memory import load_aspect_lock  # noqa: E402
+a.trigger()
+pause(0.2)
+check("a change made in the menu is the saved value the Settings window reads (one switch, two places)", not load_aspect_lock() and not lock_setting.enabled)
+lock_setting.set(True)                                      # what the Settings switch does: the menu entry and the phone follow at once
+pause(0.2)
+check("... a change made in Settings reaches the menu entry and the phone at once", a.isChecked() and tab.fit.locked and load_aspect_lock())
 a.trigger()                                                  # off for the hand-made size test below
 pause(0.3)
 

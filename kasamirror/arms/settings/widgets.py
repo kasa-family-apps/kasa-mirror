@@ -7,10 +7,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QRect, QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QPainter, QPalette, QPen
+from PySide6.QtGui import QFont, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (QAbstractButton, QBoxLayout, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
-from ...ports import looks, icons, tr
+from ...ports import looks, icons, textsize, tr
 
 NARROW = 460                     # a row narrower than this puts its control under the words
 
@@ -241,10 +241,7 @@ class Row(QWidget):
         self.title = QLabel()
         self.title.setObjectName("rowtitle")
         self.title.setWordWrap(True)
-        f = self.title.font()
-        f.setPointSizeF(f.pointSizeF() + 1)
-        f.setWeight(f.Weight.DemiBold)
-        self.title.setFont(f)
+        textsize.sized(self.title, 1.0, 1, QFont.Weight.DemiBold)
         self.desc = QLabel()
         self.desc.setObjectName("rowdesc")
         self.desc.setWordWrap(True)

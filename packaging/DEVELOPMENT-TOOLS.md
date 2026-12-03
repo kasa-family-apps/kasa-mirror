@@ -7,7 +7,7 @@ These tools build, measure and test KASA Mirror. They are not distributed with t
 |---|---|---|---|
 | NumPy | 2.5.4 | BSD-3-Clause (with 0BSD, MIT, Zlib, CC0-1.0 parts) | measurement scripts in `tools/` only |
 | Pillow | 13.0.0 | MIT-CMU | scripts in `tools/` (screenshots, sharpness), logo generation |
-| markdown | 3.11.3 | BSD-3-Clause | `tools/build_privacy_page.py` |
+| markdown | 3.11.3 | BSD-3-Clause | `docs/build_report.py` |
 | segno | 1.6.6 | BSD-3-Clause | `tools/wirelesstest.py` (reference QR encoder used only to check the program's own) |
 | opencv-python-headless | 5.1.0.95 | Apache-2.0 (the wheel also contains FFmpeg and other libraries under their own licences) | `tools/wirelesstest.py` (QR decoder used only to read the drawn code back) |
 | PyAV | 19.0.2 | BSD-3-Clause | `tools/decodecompare.py`, `tools/colorcheck.py` (reference decoder). **The program does not use PyAV.** Its ready-made Windows wheel is linked with GPL libraries (libx264, libx265), which is why it is never shipped |

@@ -10,7 +10,7 @@ param(
     [string]$IdentityName = 'KASAFamilyApps.KASAMirror',
     [string]$Publisher = 'CN=EA6303B0-32F6-4FC0-932E-3AA5526E0B9C',
     [string]$PublisherDisplayName = 'KASA Family Apps',
-    [string]$Version = '1.0.0.0'
+    [string]$Version = '1.1.0.0'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot)
@@ -25,6 +25,7 @@ if (-not $kit) { throw 'Windows SDK (makeappx.exe, makepri.exe) not found' }
 # 1. the program folder, from this source (the same PyInstaller recipe as the Setup)
 Set-Location (Join-Path $root 'packaging')
 Invoke-Checked 'version check' { py version_tool.py --check } | Out-Null
+Invoke-Checked 'source stamp' { py version_tool.py --stamp $OutDir } | Out-Null          # the same stamp the Setup build writes: the two packages can be proven to come from one source
 $dist = Join-Path $root 'build\dist'
 foreach ($old in $dist, (Join-Path $root 'build\work')) { if (Test-Path $old) { Remove-Item $old -Recurse -Force } }      # (a kept work folder kept the earlier icon in the program file)
 $ErrorActionPreference = 'Continue'          # PyInstaller writes its progress to the error stream

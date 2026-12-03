@@ -15,10 +15,10 @@ from ...ports import looks, Action, CanvasPort, Device, PhoneLinkPort, icons, te
 from .elide import ElidedLabel
 from .file_drop import DropVeil, dropped_files
 from .fullscreen import FullscreenExit
-from .scale import px
+from .scale import notifier as text_size, px
 from .scroll_hint import ScrollHint, setting as scroll_hint_setting
 from .toolbar_layout import TOOLBAR, KeyToolBar, sized
-from .window_fit import WindowFit
+from .window_fit import WindowFit, lock_setting
 
 MENU_ICON = 17           # the flat icons of the menu entries
 ICON_SIZE = 20           # the symbol on a tool bar key (KEIS-01)
@@ -78,6 +78,9 @@ class PhoneTab(QWidget):
         hint_act = self.action_map().get("scrollhint.menu")
         if hint_act is not None:
             scroll_hint_setting.changed.connect(hint_act.setChecked)     # the switch is one for all phones: every menu shows the same tick
+        lock_act = self.action_map().get("fit.lock")
+        if lock_act is not None:
+            lock_setting.changed.connect(lock_act.setChecked)            # the aspect lock too: this menu, the other phones' menus and the Settings window say the same
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -99,6 +102,24 @@ class PhoneTab(QWidget):
         link.size_changed.connect(lambda w, h, _rot: self._set_status(lambda: f"{w}×{h}"))
         link.stopped.connect(self._on_stopped)
         texts.changed.connect(self.retranslate)
+        text_size.changed.connect(self._rescale)
+
+    def _rescale(self):
+        """The text size changed: the keys of the tool bar, their icons and the menu icons are sized again (the picture is not touched); then the window takes the phone's shape again when the
+        aspect lock is on, because the bar changed the room the picture has."""
+        self._apply_icons()
+        bar = self._bar
+        bar.setIconSize(QSize(px(ICON_SIZE), px(ICON_SIZE)))
+        for b in bar.findChildren(QToolButton):
+            if b.objectName() == "qt_toolbar_ext_button":
+                continue
+            b.setIconSize(QSize(px(ICON_SIZE), px(ICON_SIZE)))
+            if b.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly:
+                b.setFixedSize(QSize(px(icons.KEY), px(icons.KEY)))
+            else:
+                b.setMinimumHeight(px(icons.KEY))
+        bar.updateGeometry()
+        QTimer.singleShot(0, self.fit.fit_to_aspect)
 
     def set_embedded(self, embedded: bool, front_rule=None):
         """In the multi view (embedded) the grid decides the size: the window never follows this phone's shape and the picture fills its cell.

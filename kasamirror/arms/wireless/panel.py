@@ -10,11 +10,11 @@ import threading
 import time
 
 from PySide6.QtCore import QObject, QRegularExpression, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPixmap, QRegularExpressionValidator
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPixmap, QRegularExpressionValidator
 from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget)
 
 from ...host import adb
-from ...ports import texts, tr
+from ...ports import texts, textsize, tr
 from . import flows, known, mdns, qrcode
 from .rows import Flex, NetRow
 from .payload import Pairing
@@ -105,10 +105,7 @@ class WirelessPanel(QWidget):
         box.setObjectName(f"section_{name}")
         heading = QLabel()
         heading.setObjectName("grouptitle")
-        font = heading.font()
-        font.setPointSizeF(font.pointSizeF() + 2)
-        font.setWeight(font.Weight.DemiBold)
-        heading.setFont(font)
+        textsize.sized(heading, 1.0, 2, QFont.Weight.DemiBold)
         card = QFrame()
         card.setObjectName("card")
         inner = QVBoxLayout(card)

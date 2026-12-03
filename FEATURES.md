@@ -296,7 +296,7 @@ More animations: [Drag files: phone to PC](ANIMATIONS.md#drag-files-phone-to-pc)
 
 ## Development preview
 
-These changes are being tested. **They are not in Microsoft Store version 1.0.0 and not yet in the published source**; details may change before release. Everything else on this page describes version 1.0.0.
+These changes are being tested. **They are not in Microsoft Store version 1.0.0.** They are part of version 1.1.0, whose source is published as the tag `v1.1.0`; the Microsoft Store edition and the standalone installer of 1.1.0 follow and are not available yet. Details may change before release. Everything else on this page describes version 1.0.0.
 
 - **Text size:** Settings > General offers 100, 105, 110, 115 or 120 % on top of Windows' own text size setting. It is applied at once, saved, and does not touch the phone picture. The program also follows a change of Windows' text size (and of screen resolution and scaling) while it runs.
 - **File transfer right-click menu:** Open, Open with, Cut, Copy, Paste, Rename, Delete, New folder and Properties, for the PC and for phones. A phone's file is opened from a read-only temporary copy on the PC. **Cut** removes an original only after every file of it was written and verified in the destination (a cancelled, failed or partly skipped copy keeps the original). **Delete** always asks first: on the PC it goes to the Recycle Bin, on a phone it cannot be undone. Nothing is replaced silently. Copying itself still never deletes anything.

@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication
 
 from . import filetypes, frames, glyph, surface
 from .keys import KeyButton, PairKey
-from .symbols import SYMBOLS, symbol_of
+from .symbols import FILLED, SYMBOLS, symbol_of
 
 
 def _dpr(dpr: float | None) -> float:
@@ -27,7 +27,7 @@ class IconService:
 
     def symbol_of(self, name: str) -> str | None:
         """The symbol for a name older code used for an icon (an alias), or for a symbol name itself; None when there is none."""
-        return name if name in SYMBOLS else symbol_of(name)
+        return name if (name in SYMBOLS or name in FILLED) else symbol_of(name)
 
     def glyph_pixmap(self, symbol: str, size: int, tone: str = "text", dpr: float | None = None, disabled: bool = False) -> QPixmap:
         return glyph.glyph_pixmap(self.symbol_of(symbol) or symbol, size, tone, _dpr(dpr), disabled)

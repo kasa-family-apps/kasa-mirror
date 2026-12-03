@@ -38,6 +38,9 @@ class SettingsWindow(QWidget):
             self.stack.addWidget(page)
             self.pages[key] = (icon, page)
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
+        self.nav.itemClicked.connect(lambda item: self.stack.setCurrentIndex(self.nav.row(item)))      # (a click on About while its Release Notes are open brings About back)
+        self.notes = None                                         # the Release Notes page of About: built the first time it is asked for
+        self._language = hooks.language
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
@@ -56,6 +59,14 @@ class SettingsWindow(QWidget):
             if self.nav.item(i).data(Qt.ItemDataRole.UserRole) == key:
                 self.nav.setCurrentRow(i)
                 return
+
+    def show_notes(self):
+        """The Release Notes of About replace the page in the right half (a way back is on the page); the category list stays."""
+        if self.notes is None:
+            from .notes_page import NotesPage
+            self.notes = NotesPage(lambda: self._language.current() if self._language is not None else "en", lambda: self.select("about") or self.stack.setCurrentIndex(self.nav.currentRow()))
+            self.stack.addWidget(self.notes)
+        self.stack.setCurrentWidget(self.notes)
 
     def current_key(self) -> str:
         item = self.nav.currentItem()
@@ -88,6 +99,8 @@ class SettingsWindow(QWidget):
             item.setSizeHint(QSize(0, 44))
         for _icon, page in self.pages.values():
             page.retranslate()
+        if self.notes is not None:
+            self.notes.retranslate()
         self._fit_nav()
 
     def _icons(self):

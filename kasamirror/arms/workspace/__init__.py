@@ -18,6 +18,7 @@ from __future__ import annotations
 import weakref
 
 from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QApplication
 
 from ...ports import Action, CanvasPort, Device, LanguagePort, LegalPort, PhoneLinkPort
 from . import window_layout as wl
@@ -27,8 +28,11 @@ from .device_list_edit import DismissedDevices, SeenConnections
 from .main_window import MainWindow
 from .phone_tab import PhoneTab
 from .scroll_hint import setting as scroll_hint_setting
-from .theme import CHOICES, DEFAULT, Look, apply_system_text_scale
-from .window_memory import WindowMemory, load_aspect_lock, save_aspect_lock
+from . import scale as text_scale
+from .scale import apply_system_text_scale
+from .theme import CHOICES, DEFAULT, Look
+from .window_fit import lock_setting
+from .window_memory import WindowMemory, load_aspect_lock
 from .window_place import stop_watching, watch_windows
 
 
@@ -66,12 +70,15 @@ class WorkspaceArm(QObject):
     def prepare_app(app):
         """Before any window is built: the application font follows Windows' Text size setting."""
         app.setWindowIcon(app_icon())               # every window (also the floating ones and the dialogs) shows the program icon
-        return apply_system_text_scale(app)
+        percent = apply_system_text_scale(app)
+        text_scale.watch_windows(app)              # Windows' Text size changed while the program runs: it follows, nothing is restarted
+        return percent
 
     def release_watchers(self):
         """The very last step of the program: nothing watches the whole application any more. A watcher left on it was called while Qt and Python were being taken apart at the
         end of the process, which crashed it (an access violation after everything had been done)."""
         stop_watching()
+        text_scale.stop_watching(QApplication.instance())
         look = getattr(self, "look", None)
         if look is not None:
             look.stop_watching()
@@ -87,7 +94,7 @@ class WorkspaceArm(QObject):
         return load_aspect_lock()
 
     def set_aspect_lock(self, on: bool):
-        self.window.set_phone_option("fit.lock", on, save_aspect_lock)
+        self.window.set_phone_option("fit.lock", on, lock_setting.set)
 
     @staticmethod
     def scroll_hint() -> bool:
@@ -189,6 +196,23 @@ class WorkspaceArm(QObject):
     @staticmethod
     def theme_choices() -> tuple:
         return CHOICES
+
+    @staticmethod
+    def text_size_choices() -> tuple:
+        return text_scale.CHOICES
+
+    @staticmethod
+    def text_size() -> int:
+        return text_scale.user_percent()
+
+    @staticmethod
+    def set_text_size(percent: int):
+        """Ayarlar > Genel > Yazı boyutu: applied to the whole program at once (scale.py), saved."""
+        text_scale.choose(int(percent))
+
+    @staticmethod
+    def reset_text_size():
+        text_scale.choose(text_scale.DEFAULT)
 
     def show(self):
         self.window.show()

@@ -18,6 +18,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QWidget
 
 from ...host import windows
+from ...ports import resizing
 from .window_layout import centred, clamp_into
 
 TITLED = (Qt.WindowType.Window, Qt.WindowType.Dialog, Qt.WindowType.Tool, Qt.WindowType.Sheet)      # the kinds of window that have a title bar
@@ -141,10 +142,17 @@ class ScreenKeeper(QObject):
         self._timer.setInterval(SETTLE_MS)
         self._timer.timeout.connect(self._settled)
         self._stopped = False
+        resizing.changed.connect(self._edge)
         self._links = [app.screenAdded.connect(self._added), app.screenRemoved.connect(self._screens), app.primaryScreenChanged.connect(self._screens)]
         for screen in app.screens():
             self._watch(screen)
         app.installEventFilter(self)
+
+    def _edge(self, held: bool) -> None:
+        """While an edge is held no window is being shown: the watcher (called for every event of the program) rests, and is back when the edge is let go."""
+        if not self._stopped:
+            app = QApplication.instance()
+            app.removeEventFilter(self) if held else app.installEventFilter(self)
 
     def _watch(self, screen):
         self._links += [screen.geometryChanged.connect(self._screens), screen.availableGeometryChanged.connect(self._screens), screen.logicalDotsPerInchChanged.connect(self._screens)]

@@ -93,7 +93,7 @@ bad_over = []
 for l in overrides:
     k, v = l.split("=", 1)
     lang, _, name = k.partition(".")
-    if lang not in lang_names or ("[Messages]", name) not in eng or tok(v) != tok(eng[("[Messages]", name)]):
+    if lang not in lang_names or ("[Messages]", name) not in eng or tok(v) != sorted(tok(eng[("[Messages]", name)]) + (["%n"] * 3 if name == "WelcomeLabel2" else [])):       # (the welcome page adds the free / open source line and the three promises: three more line breaks)
         bad_over.append(k)
 check(f"project-level corrections of Inno's files ({len(overrides)} messages): language and message names valid, placeholders equal English", overrides and not bad_over, str(bad_over))
 ko_part = [l for l in overrides if l.startswith("korean.") and re.search("이[(]가[)]|을[(]를[)]|은[(]는[)]", l)]

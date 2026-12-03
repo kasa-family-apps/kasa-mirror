@@ -17,9 +17,11 @@ ONE RULE FOR EVERY SIZE (shown in the Görünüm menu):
 The picture is always the phone's exact shape in whole pixels (see window_layout.exact_size)."""
 from __future__ import annotations
 
+import time
+
 from PySide6.QtCore import QObject, QRect, QSize, QTimer, Signal
 
-from ...ports import Action, CanvasPort
+from ...ports import Action, CanvasPort, resizing
 from . import window_layout as wl
 from .window_layout import clamp_into
 from .window_memory import WindowMemory, load_aspect_lock, save_aspect_lock
@@ -32,11 +34,36 @@ class _Changed(QObject):
     changed = Signal()
 
 
+class _LockSetting(QObject):
+    """The one switch "Pencere oranını kilitle" (the window keeps the phone's shape), shared by every phone: the Görünüm menu of each phone and the Settings window show and set the
+    same saved value, so a change made in one place appears in the others."""
+    changed = Signal(bool)
+    changing = Signal(bool)          # just BEFORE the value changes and the phone windows take their shapes: the magnetic windows note where everything is (to keep the joins afterwards)
+
+    @property
+    def enabled(self) -> bool:
+        return load_aspect_lock()
+
+    def set(self, on: bool):
+        on = bool(on)
+        if on == self.enabled:
+            return
+        self.changing.emit(on)
+        save_aspect_lock(on)
+        self.changed.emit(on)
+
+
+lock_setting = _LockSetting()
+
+
 class WindowFit:
     def __init__(self, tab, canvas: CanvasPort):
         self._tab = tab                  # the widget whose top-level window is resized
         self._canvas = canvas
         self.signals = _Changed()        # `changed`: the zoom, the window or the full-screen state changed (the menu row follows it)
+        self._told = 0.0                 # when `changed` was last said while an edge was held (see note_resized)
+        self._told_pending = False
+        resizing.changed.connect(self._edge_let_go)
         self.locked = load_aspect_lock()  # on (default): the window keeps the device's shape when resized; the user may switch it off
         self.ready = False               # true once the first picture got its size: only then is a size the user chooses remembered
         self.basis = ""                  # how the first size was chosen: "saved", "real", "user" or "comfortable"
@@ -133,12 +160,19 @@ class WindowFit:
             new_w = top.width() - self._canvas.width() + size.width()
             new_h = top.height() - self._canvas.height() + size.height()
             frame = QRect(old.topLeft(), QSize(old.width() + new_w - top.width(), old.height() + new_h - top.height()))
-            frame.moveCenter(free.center() if centre else old.center())
+            same = (new_w, new_h) == (top.width(), top.height()) and not centre             # the window already has this size: it is not moved around its centre again (every such call moved it a pixel or more)
+            if not same:
+                frame.moveCenter(free.center() if centre else old.center())
             room = free.adjusted(wl.MARGIN, wl.MARGIN, -wl.MARGIN, -wl.MARGIN)
             inside = room if frame.width() <= room.width() and frame.height() <= room.height() else free
             pos = clamp_into(QRect(frame.topLeft(), frame.size()), inside)              # where the window's top-left corner goes
+            if same and pos == old.topLeft():
+                return_early = True
+            else:
+                return_early = False
             offset = top.geometry().topLeft() - top.frameGeometry().topLeft()      # title bar and border: the frame position -> the client position
-            top.setGeometry(QRect(pos + offset, QSize(new_w, new_h)))   # size and place in ONE step (a resize and then a move showed as two jumps)
+            if not return_early:
+                top.setGeometry(QRect(pos + offset, QSize(new_w, new_h)))   # size and place in ONE step (a resize and then a move showed as two jumps)
         finally:
             self._busy = False
         repaint = getattr(self._canvas, "repaint", None)
@@ -334,6 +368,11 @@ class WindowFit:
             self.set_picture(real)
         self.signals.changed.emit()
 
+    def _edge_let_go(self, on: bool):
+        if not on and self._told_pending:
+            self._told_pending = False
+            self.signals.changed.emit()                 # the last size is told for sure
+
     def note_resized(self):
         if self.embedded:
             return
@@ -348,7 +387,11 @@ class WindowFit:
                 self._asked = None
         if self.ready:
             self._apply_display()
-            self.signals.changed.emit()
+            if resizing.active and time.monotonic() - self._told < 0.12:
+                self._told_pending = True                       # while an edge is held the words and buttons around the picture are told about the new size at most about 8 times a second
+            else:
+                self._told, self._told_pending = time.monotonic(), False
+                self.signals.changed.emit()
         if not self.ready or filling:
             self._save_timer.stop()
             return
@@ -376,7 +419,7 @@ class WindowFit:
 
     def set_locked(self, locked: bool):
         self.locked = locked
-        save_aspect_lock(locked)
+        lock_setting.set(locked)                  # saved once for every phone; the other phones, their menus and the Settings window follow (one switch, shown in two places)
         if locked:
             self.fit_to_aspect()
 

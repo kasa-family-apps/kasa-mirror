@@ -59,7 +59,7 @@ if CHILD:
             app.processEvents()
             time.sleep(0.01)
 
-    tab = rig.open(Device("TSTB123456", "device", "SM-S908B", name="Galaxy S22 Ultra", kind="phone"))
+    tab = rig.open(Device("R5CT123456", "device", "SM-S908B", name="Galaxy S22 Ultra", kind="phone"))
     rig.window.resize(int(os.environ.get("KEIS_WIDTH", "1000")), 700)
     pump(1.2)
     bar = tab.findChild(QToolBar)
@@ -157,7 +157,7 @@ def pump(s=0.3):
         time.sleep(0.01)
 
 
-tab = rig.open(Device("TSTB123456", "device", "SM-S908B", name="Galaxy S22 Ultra", kind="phone"))
+tab = rig.open(Device("R5CT123456", "device", "SM-S908B", name="Galaxy S22 Ultra", kind="phone"))
 rig.window.resize(1000, 700)
 pump(1.0)
 keys = tab.findChildren(KeyButton)

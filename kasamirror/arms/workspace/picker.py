@@ -12,7 +12,7 @@ from ...host.resources import asset
 from ...ports import looks, Device, icons, texts, tr
 from .card_list import CardList
 from .elide import ElidedLabel, WrapLabel
-from .scale import px, sized
+from .scale import notifier as text_size, px, sized
 
 STATE_KEY = {                                   # adb state -> translation key of what the badge says
     "device": "state.ready",
@@ -115,6 +115,16 @@ class DeviceCard(QFrame):
         right.addStretch(1)
         row.addLayout(right)
         self.set_state(device, is_open)
+        text_size.changed.connect(self.rescale)
+
+    def rescale(self):
+        """The text size changed: what was fixed in pixels at the old size is set again (the fonts follow by themselves)."""
+        self.icon.setFixedSize(px(40), px(40))
+        self.button.setMinimumHeight(max(px(34), QFontMetrics(self.button.font()).height() + 18))
+        self.button.setMinimumWidth(px(96))
+        self._refresh_icon()
+        self._place_note(self.width())
+        self.updateGeometry()
 
     def _detail_text(self) -> str:
         d = self.device
@@ -225,7 +235,8 @@ QPushButton#secondary::menu-indicator { image: none; width: 0px; }    /* the arr
 """
 
 
-LOGO_SIZE = 57       # the header shield, logical px (was 48; about 19 % larger)
+LOGO_SIZE = 68       # the header shield, logical px (was 48, then 57; now about 20 % larger than 57: MANYETIK-ANA-PENCERE-01)
+TITLE_ROW = 57       # the height the words beside the shield always had: they keep it (and stay centred on the shield) while the shield grows
 REMOVE_KEY = 24      # the × key of a card and the Yenile key of the header (logical px at 100 %)
 REFRESH_MS = 900     # the Yenile key rests this long after a click
 ARROW = 16           # the arrow of a button that opens a list (logical px)
@@ -389,7 +400,12 @@ class DevicePicker(QWidget):
         header = QHBoxLayout()
         header.setSpacing(12)
         header.addWidget(logo)
-        header.addLayout(titles, 1)
+        self._words = words = QWidget()                      # title and count: as high as they were beside the 57 px shield, centred on the (larger) shield
+        words.setLayout(titles)
+        titles.setContentsMargins(0, 0, 0, 0)
+        words.setMinimumHeight(px(TITLE_ROW))
+        words.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        header.addWidget(words, 1, Qt.AlignmentFlag.AlignVCenter)
         header.addWidget(self.right, 0, Qt.AlignmentFlag.AlignVCenter)
         self._header = header
         self.hint = QLabel("")
@@ -418,6 +434,20 @@ class DevicePicker(QWidget):
             key.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self._update_buttons()
         texts.changed.connect(self.retranslate)
+        text_size.changed.connect(self.rescale)
+
+    def rescale(self):
+        """The text size changed: the buttons, their icons and the title row are sized again, then the header and the cards are placed again."""
+        height = max(px(34), QFontMetrics(self.open_all.font()).height() + 18)
+        for b in (self.open_all, self.wireless, self.open_multi):
+            b.setMinimumHeight(height)
+        for b in (self.wireless, self.open_multi):
+            b.setIconSize(QSize(px(16), px(16)))
+        self._words.setMinimumHeight(px(TITLE_ROW))
+        self.restyle()                                        # the icons at the new size (and the cards' sheets, the engraved logo)
+        self._place_buttons()
+        self._fit_cards()
+        self.updateGeometry()
 
     def retranslate(self):
         """The language changed: titles, buttons, cards, counts and hints are written again."""
@@ -468,14 +498,17 @@ class DevicePicker(QWidget):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self._place_buttons()
-        self._fit_cards()
+        old = event.oldSize()
+        if not old.isValid() or old.width() != event.size().width():        # the cards and the buttons depend on the width alone: a change of the height only asks nothing of them
+            self._place_buttons(words_changed=False)             # (only the room changed: the words and their sizes are as they were)
+            self._fit_cards()
 
-    def _place_buttons(self):
+    def _place_buttons(self, words_changed: bool = True):
         """The two buttons sit on the title line when it has the room (the title and the count keep what they need), else on a line of their own under it
         (and, if even that is too narrow for two, one above the other): nothing is cut off in any language."""
-        self.usb_info.updateGeometry()                          # (its words may have changed with the language or the font: the row asks for the width again)
-        self._tools_layout.invalidate()
+        if words_changed:
+            self.usb_info.updateGeometry()                      # (its words may have changed with the language or the font: the row asks for the width again)
+            self._tools_layout.invalidate()
         need_buttons = self.open_all.sizeHint().width() + self.open_multi.sizeHint().width() + self._buttons_layout.spacing()
         need_tools = (self.usb_info.wanted_width() + self.wireless.sizeHint().width() + self.refresh.sizeHint().width() + 2 * self._tools_layout.spacing())
         need = max(need_tools + px(24), need_buttons if self.buttons.isVisibleTo(self) else 0)          # (a little room over: the words stay whole)
@@ -494,6 +527,9 @@ class DevicePicker(QWidget):
         self._tools_layout.setDirection(QBoxLayout.Direction.TopToBottom if room < need_tools else QBoxLayout.Direction.LeftToRight)
         align = Qt.AlignmentFlag.AlignLeft if below else Qt.AlignmentFlag.AlignRight
         stacked = self._tools_layout.direction() == QBoxLayout.Direction.TopToBottom
+        if getattr(self, "_aligned", None) == (stacked, align):         # setAlignment asks the layout to measure everything again each time it is called: only when something changed
+            return
+        self._aligned = (stacked, align)
         self._right_layout.setAlignment(self.tools, Qt.AlignmentFlag(0) if stacked else align)          # one above the other: the row has the whole width (the words are not squeezed to the widest button)
         self._right_layout.setAlignment(self.buttons, align)
 

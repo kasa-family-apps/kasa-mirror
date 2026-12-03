@@ -226,12 +226,12 @@ def texts_of(menu):
 view_menu = bar["Görünüm"]
 subs = {a.text().replace("&", ""): a.menu() for a in view_menu.actions() if a.menu()}
 check("Görünüm has the Döndürme and Görüntü kalitesi submenus and the multi view entries", set(subs) == {"Döndürme", "Görüntü kalitesi"} and menus.LAYOUT["view"].count("multi.toggle") == 1 and "window.detach" in menus.LAYOUT["view"], str(list(subs)))
-rot = menus.LAYOUT["view"][4]
+rot = next(x for x in menus.LAYOUT["view"] if isinstance(x, tuple) and len(x) > 2 and x[1] == "menu.rotate")
 check("rotation keeps all five actions and its two headings", [x for x in rot[2] if isinstance(x, str)] == ["rotate.left", "rotate.right", "rotate.auto", "view.left", "view.right"] and sum(1 for x in rot[2] if isinstance(x, tuple)) == 2)
 check("quality keeps its five choices", len([a for a in subs["Görüntü kalitesi"].actions() if not a.isSeparator()]) == 5)
 check("Yakalama, Dosyalar and Ayarlar hold exactly their entries", menus.LAYOUT["capture"] == ("capture.shot", "capture.snip", ("sep",), "rec.start", "rec.stop") and menus.LAYOUT["files"] == ("transfer.open", ("sep",), "transfer.pick", "transfer.send") and menus.LAYOUT["settings"] == ("settings.open",))
 every = [a.text().replace("&", "") for m in bar.values() for a in m.actions()]
-gone = ["Dil", "Tema", "Pencere oranını kilitle", "Kaydırma yardımını göster", "Gizlilik politikası", "Lisanslar ve bildirimler", "Güncellemeleri kontrol et…", "Güncellemeleri otomatik kontrol et"]
+gone = ["Dil", "Tema", "Kaydırma yardımını göster", "Gizlilik politikası", "Lisanslar ve bildirimler", "Güncellemeleri kontrol et…", "Güncellemeleri otomatik kontrol et"]
 check("nothing that lives in Settings is repeated in a menu", not [g for g in gone if g in every], str([g for g in gone if g in every]))
 
 
@@ -251,7 +251,7 @@ class Tab:
 win._menus._zoom_action = lambda menu: QAction("zoom", menu)        # (the zoom row itself belongs to a real phone tab)
 win._menus.set_tab(Tab())
 listed = [a.text() for m in win._menus.menus.values() for a in m.actions()]
-check("a phone's own preference actions are in no menu (their button and shortcut stay)", not set(listed) & {"fit.lock", "scrollhint.menu", "audio.toggle"}, str(listed))
+check("the aspect lock is in the Görünüm menu again (the same action as its button and shortcut); the other preferences of a phone (scrolling help, sound) are in no menu", "fit.lock" in listed and not set(listed) & {"scrollhint.menu", "audio.toggle"}, str(listed))
 win._menus.set_tab(None)
 opener = win._menus._globals["settings.open"]
 check("Ctrl+, still opens Settings", opener.shortcut().toString() == "Ctrl+," and opener in win.actions())

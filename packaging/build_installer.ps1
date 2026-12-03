@@ -7,6 +7,8 @@ Set-Location $PSScriptRoot
 # one version number: kasamirror\__init__.py; the file properties, the information pages and the MSIX default follow it
 py version_tool.py --write
 $version = (py version_tool.py).Trim()
+# which source this Setup is built from (the Store package writes the same stamp; `py version_tool.py --same ..\build\installer ..\build\msix` compares them before release)
+py version_tool.py --stamp "$root\build\installer"
 # the work folder goes too: PyInstaller kept an earlier program file (with the earlier icon inside) when only the icon file had changed
 foreach ($old in "$root\build\dist", "$root\build\work") { if (Test-Path $old) { Remove-Item $old -Recurse -Force } }
 py -m PyInstaller kasamirror.spec --noconfirm --distpath "$root\build\dist" --workpath "$root\build\work"

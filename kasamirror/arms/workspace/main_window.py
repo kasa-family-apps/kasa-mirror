@@ -17,6 +17,7 @@ from .floating import FloatingWindow
 from .magnet import MagnetManager
 from .magnet_hint import MagnetHint
 from .magnet_lines import MagnetLines
+from .magnet_window import MagnetWindowMixin
 from .tearoff import RejoinWatcher, TabTearOff
 from .menus import ActionMenus
 from .multi_layout import wanted_size
@@ -30,7 +31,7 @@ from .window_place import preferred_size, watch_windows
 LOST_GRACE_MS = 3000         # a phone missing from the list this long (not just for a flicker of the cable) has its tab closed
 
 
-class MainWindow(AspectWindowMixin, QMainWindow):
+class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
     open_requested = Signal(object)      # Device the user wants to mirror
     open_changed = Signal(object)        # the set of serials that are mirrored now (the Settings window's phone cards follow it)
     phone_closed = Signal(str)           # serial of a phone whose tab or window was closed
@@ -124,10 +125,20 @@ class MainWindow(AspectWindowMixin, QMainWindow):
 
     def showEvent(self, event):
         super().showEvent(event)
+        if self.magnet is None:                                # the main window is one of the magnetic windows (phone windows join it, it moves with its group)
+            self.magnet = self._magnet
+            self._magnet.register(self)
         if not self._shown_once:
             self._shown_once = True
             if self._maximize_on_show:
                 QTimer.singleShot(0, self.showMaximized)
+
+    magnet_can_rejoin = False                                   # the pointer is over THIS window while it is dragged: its joined windows that follow must not read that as "dropped on the main window"
+
+    def changeEvent(self, event):                                # noqa: N802 (Qt name)
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange and self.magnet is not None:
+            self.magnet.refresh_states()                          # maximised, minimised or full screen: the window leaves its links
 
     def moveEvent(self, event):
         super().moveEvent(event)
@@ -262,7 +273,7 @@ class MainWindow(AspectWindowMixin, QMainWindow):
 
     def _magnet_hint(self, win) -> None:
         """The first magnetic join ever: one short note over the window that was moved (mouse-transparent, a few seconds)."""
-        if win is not None and win in self._floating:
+        if win is not None and (win is self or win in self._floating):
             self._magnet_note.show_in(win)
 
     def show_message(self, text: str, ms: int = 5000):
@@ -413,6 +424,7 @@ class MainWindow(AspectWindowMixin, QMainWindow):
         watcher = RejoinWatcher(win, lambda: self, lambda t=tab: self._preview_of(t))        # dragged back over this window, it joins again
         watcher.rejoin_requested.connect(lambda w=win: self._rejoin(w))
         self._floating.append(win)
+        self._windowed_changed()
         win.show()
         win.magnet = self._magnet
         self._magnet.register(win)
@@ -442,6 +454,7 @@ class MainWindow(AspectWindowMixin, QMainWindow):
         if win not in self._floating:
             return
         self._floating.remove(win)
+        self._windowed_changed()
         tab = win.release_tab()
         if tab is None:
             return
@@ -461,6 +474,12 @@ class MainWindow(AspectWindowMixin, QMainWindow):
         self._release(win.tab)
         if win in self._floating:
             self._floating.remove(win)
+            self._windowed_changed()
+
+    def _windowed_changed(self):
+        """A phone got a window of its own or lost it: the empty multi view tells how many (and offers to bring them here)."""
+        if self.multi is not None:
+            self.multi.set_windowed(len(self._floating))
 
     # --- the multi view: the third way to show phones (next to the tabs and the windows of their own) --------------------------------
 
@@ -470,6 +489,7 @@ class MainWindow(AspectWindowMixin, QMainWindow):
         multi.close_requested.connect(self._close_in_multi)
         multi.tear_requested.connect(self._tear_cell)
         multi.layout_changed.connect(self._multi_menu_state)
+        multi.set_windowed(len(self._floating))
         return multi
 
     def set_multi(self, on: bool):
@@ -625,6 +645,7 @@ class MainWindow(AspectWindowMixin, QMainWindow):
             event.ignore()
             return
         self._save_place()
+        self._magnet.unregister(self)                           # (its links go with it; the windows of their own close below)
         for win in list(self._floating):
             win.close()
         for tab in list(self._tabs_by_serial.values()):
