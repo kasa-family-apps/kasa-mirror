@@ -3,12 +3,12 @@
 
 **Free & Open Source · No Accounts · No Ads · No Tracking**
 
-Answers for KASA Mirror 1.0.0. For detailed capabilities and compatibility, see [FEATURES.md](FEATURES.md).
+Answers for KASA Mirror 1.1.0. For detailed capabilities and compatibility, see [FEATURES.md](FEATURES.md).
 
 ## Getting started
 
 ### Where can I download it?
-KASA Mirror 1.0.0 is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3), which is the main download and update channel. A standalone installer (`KASA-Mirror-Setup.exe`) will also be offered on GitHub Releases with the same version and features; it will be unsigned, so Windows may require confirmation, and it will list its SHA-256 checksum. It is not available yet. See the [Download section](README.md#download).
+KASA Mirror 1.1.0 is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3), which is the main download and update channel. A standalone installer (`KASA-Mirror-Setup.exe`) is also available on GitHub Releases with the same version and features; it is unsigned, so Windows may require confirmation, and the release notes list its SHA-256 checksum. See the [Download section](README.md#download).
 
 ### How do I see my Android phone screen on my PC?
 Switch on **USB debugging** in the phone's Developer options, connect the USB cable, start KASA Mirror, accept the prompt on the phone and press **Mirror**.
@@ -29,7 +29,7 @@ No. KASA Mirror is designed for Android devices.
 Setup is designed to install for your own Windows account without administrator elevation. Standard-account compatibility is not established.
 
 ### Is the Setup signed?
-No standalone Setup is published yet. Only signed standalone installers will be offered for public download; check the signature and the checksum in the release notes when one becomes available. The Microsoft Store package is signed by the Store.
+The standalone Setup on GitHub Releases is not digitally signed, and the release page says so. Download it only from the official Releases page and compare its SHA-256 checksum with the one in the release notes. The Microsoft Store package is signed by the Store.
 
 ### What is adb, and why does KASA Mirror ask to download it?
 adb is Google's tool that lets a computer talk to an Android device. KASA Mirror uses a compatible copy that is already on your PC; otherwise it offers to download Google's Platform-Tools after you accept Google's licence.
@@ -87,10 +87,10 @@ By default in `Pictures\Screenshots` and `Videos`. You can change both in Settin
 Open **Files > File transfer…** and choose the PC or a phone in each panel, or drag files onto a phone's picture. Copying from one phone to another passes through the PC.
 
 ### Does file transfer delete or overwrite anything?
-Copying never deletes anything, and a name that already exists is never replaced silently: you are asked, and the default keeps both. (The development preview adds a right-click menu with Cut and Delete; both are careful: see [Development preview](FEATURES.md#development-preview).)
+Copying never deletes anything, and a name that already exists is never replaced silently: you are asked, and the default keeps both. (Version 1.1.0 adds a right-click menu with Cut and Delete; both are careful: see [New in 1.1.0](FEATURES.md#new-in-110).)
 
 ### Can I join several phone windows together?
-Yes. Open phones in separate windows and drag them next to each other: they snap together, move and resize as a group, and a coloured line shows the linked edge. Hold **Shift** while dragging to detach one. In version 1.0.0 the main window is not part of the group (the development preview adds it).
+Yes. Open phones in separate windows and drag them next to each other: they snap together, move and resize as a group, and a coloured line shows the linked edge. Hold **Shift** while dragging to detach one. In version 1.0.0 the main window was not part of the group; since version 1.1.0 it can join.
 
 *KASA Phone A–D in the demonstrations are simulated demo devices.*
 

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Building KASA Mirror from source
 
-Users do not need any of this: they use the released app from the Microsoft Store (a standalone unsigned Setup is also planned on GitHub Releases). The build uses free tools and official sources. The public source contains no prebuilt binaries: the FFmpeg libraries and the phone helper are built from source.
+Users do not need any of this: they use the released app from the Microsoft Store (an unsigned standalone Setup is also available on GitHub Releases). The build uses free tools and official sources. The public source contains no prebuilt binaries: the FFmpeg libraries and the phone helper are built from source.
 
 These steps use the build scripts in the repository. Independent reproduction of the current source build on a second clean computer has not been confirmed.
 
@@ -117,7 +117,7 @@ Without names, `nophone.py` runs its whole phone-free list (some checks depend o
 
 ## 8. Signing
 
-The recommended Windows release is the **Microsoft Store edition**: the Store signs its own package after certification. A standalone Setup (`KASA-Mirror-Setup.exe`) is also planned on GitHub Releases, with the same version and features; it is **unsigned**, is never presented as signed, and is published with its SHA-256 checksum. The project applied to the free code-signing programme of the SignPath Foundation, which declined the application on 3 December 2026 (insufficient public recognition); no paid signing service will be used. Local build output is not an official release. Certificates and private keys must never be committed.
+The recommended Windows release is the **Microsoft Store edition**: the Store signs its own package after certification. A standalone Setup (`KASA-Mirror-Setup.exe`) is also published on GitHub Releases, with the same version and features; it is **unsigned**, is never presented as signed, and is published with its SHA-256 checksum. The project applied to the free code-signing programme of the SignPath Foundation, which declined the application on 3 December 2026 (insufficient public recognition); no paid signing service will be used. Local build output is not an official release. Certificates and private keys must never be committed.
 
 The workflow `.github/workflows/build-setup.yml` has a second job, `sign`, that is kept for a possible future signing service and is not used (the SignPath Foundation declined the project on 3 December 2026). It takes the artifact built by the first job on a GitHub-hosted runner, submits it with the SignPath GitHub action and keeps the signed result as an artifact of the same run. It needs the repository variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG` and `SIGNPATH_SIGNING_POLICY_SLUG` and the secret `SIGNPATH_API_TOKEN`; without them the job stops and nothing is signed. The SignPath artifact configuration expects the ZIP of the unsigned artifact (`KASA-Mirror-Setup.exe` and `SHA256SUMS.txt`) and signs `KASA-Mirror-Setup.exe`. Every signing request needs manual approval in SignPath.
 

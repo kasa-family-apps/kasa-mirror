@@ -5,7 +5,7 @@ KASA Mirror shows the screen of an Android device in a window on a Windows PC an
 
 **Free & Open Source · No Accounts · No Ads · No Tracking**
 
-Features and usage guide for **KASA Mirror 1.0.0**. See [compatibility notes](#compatibility-notes) for device and platform limits.
+Features and usage guide for **KASA Mirror 1.1.0**. See [compatibility notes](#compatibility-notes) for device and platform limits.
 
 ## Contents
 
@@ -26,7 +26,7 @@ Features and usage guide for **KASA Mirror 1.0.0**. See [compatibility notes](#c
 - [Installing, updating and uninstalling](#installing-updating-and-uninstalling)
 - [Privacy and connection protection](#privacy-and-connection-protection)
 - [Price and licence](#price-and-licence)
-- [Development preview](#development-preview)
+- [New in 1.1.0](#new-in-110)
 - [Limitations](#limitations)
 - [Compatibility notes](#compatibility-notes)
 
@@ -270,7 +270,7 @@ More animations: [Drag files: phone to PC](ANIMATIONS.md#drag-files-phone-to-pc)
 
 ## Installing, updating and uninstalling
 
-- **Download:** the Microsoft Store is the main distribution and update channel (KASA Mirror 1.0.0 is available there). A standalone installer (`KASA-Mirror-Setup.exe`, unsigned, with the same version and features) will also be offered on GitHub Releases; it is not available yet. See [Download](README.md#download).
+- **Download:** the Microsoft Store is the main distribution and update channel (KASA Mirror 1.1.0 is available there). A standalone installer (`KASA-Mirror-Setup.exe`, unsigned, with the same version and features) is also available on GitHub Releases. See [Download](README.md#download).
 - The Setup, `KASA-Mirror-Setup.exe`, is one file. Designed for per-user installation without administrator elevation; see [compatibility notes](#compatibility-notes). Setup offers 15 languages, an optional desktop shortcut and an optional adb download step.
 - If a copy installed for all users already exists, Setup asks before installing beside it.
 - Scripted installation is possible; it downloads nothing unless you explicitly request the adb download.
@@ -294,9 +294,9 @@ More animations: [Drag files: phone to PC](ANIMATIONS.md#drag-files-phone-to-pc)
 - Open source under **GPL-3.0-or-later**. Third-party components keep their own licences, listed in `THIRD_PARTY_NOTICES.md`. The KASA name, including "KASA Mirror", and the logos are not covered by the code licence and are handled separately; no trademark registration is claimed.
 - KEIS (KASA Engraved Icon Set) is owned by KASA Family Apps. The icon code published with KASA Mirror is covered by GPL-3.0-or-later, with no added restriction. Unpublished parts of the shared KEIS library remain private. Licence rights already granted remain unaffected.
 
-## Development preview
+## New in 1.1.0
 
-These changes are being tested. **They are not in Microsoft Store version 1.0.0.** They are part of version 1.1.0, whose source is published as the tag `v1.1.0`; the Microsoft Store edition and the standalone installer of 1.1.0 follow and are not available yet. Details may change before release. Everything else on this page describes version 1.0.0.
+These changes are part of version 1.1.0, in the Microsoft Store edition and the standalone installer; the source is the tag `v1.1.0`. Everything else on this page is unchanged from version 1.0.0.
 
 - **Text size:** Settings > General offers 100, 105, 110, 115 or 120 % on top of Windows' own text size setting. It is applied at once, saved, and does not touch the phone picture. The program also follows a change of Windows' text size (and of screen resolution and scaling) while it runs.
 - **File transfer right-click menu:** Open, Open with, Cut, Copy, Paste, Rename, Delete, New folder and Properties, for the PC and for phones. A phone's file is opened from a read-only temporary copy on the PC. **Cut** removes an original only after every file of it was written and verified in the destination (a cancelled, failed or partly skipped copy keeps the original). **Delete** always asks first: on the PC it goes to the Recycle Bin, on a phone it cannot be undone. Nothing is replaced silently. Copying itself still never deletes anything.

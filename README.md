@@ -18,7 +18,7 @@
 
 <p align="center"><img src="images/KASA-Mirror-reference-updated-preview.png" alt="KASA Mirror shows an Android phone's screen on a Windows PC, connected over USB or encrypted local Wi-Fi" /></p>
 
-*Development preview: the appearance and features shown may differ from Microsoft Store version 1.0.0 (see [Development preview](#development-preview)). Phones named KASA Phone A–D in the pictures are simulated demo devices.*
+*Phones named KASA Phone A–D in the pictures are simulated demo devices.*
 
 ## Free and open source
 
@@ -38,11 +38,11 @@ KASA Mirror is **free and open source**: the complete source code is in this rep
 
 <https://apps.microsoft.com/detail/9NQK6K1V4JB3>
 
-KASA Mirror 1.0.0 is available in the Microsoft Store (64-bit Windows 11). It is free and needs no account. The Store signs its own package after certification and keeps it up to date.
+KASA Mirror 1.1.0 is available in the Microsoft Store (64-bit Windows 11). It is free and needs no account. The Store signs its own package after certification and keeps it up to date.
 
 ### Standalone installer
 
-A standalone installer, `KASA-Mirror-Setup.exe`, will also be offered on GitHub Releases, with the same version and features as the Store edition. It will be **unsigned**, so Windows may require confirmation, and its SHA-256 checksum will be published with it (see [Code signing](#code-signing)). It is not available yet.
+A standalone installer, `KASA-Mirror-Setup.exe`, is also available on [GitHub Releases](https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.1.0), with the same version and features as the Store edition. It is **unsigned**, so Windows may require confirmation; compare its SHA-256 checksum, listed in the release notes, before running it (see [Code signing](#code-signing)).
 
 You do not need Python, Java or the Android SDK.
 
@@ -116,9 +116,9 @@ Four themes (Retro Walnut 98 is the default) or follow Windows, and 15 languages
 
 **[All 25 animations, one feature each](ANIMATIONS.md)** and **[all screenshots](GALLERY.md)** are on separate pages. The complete list, with every option and limitation, is in [FEATURES.md](FEATURES.md).
 
-## Development preview
+## New in 1.1.0
 
-These changes are being tested. **They are not in Microsoft Store version 1.0.0.** They are part of version 1.1.0, whose source is published as the tag `v1.1.0`; the Microsoft Store edition and the standalone installer of 1.1.0 follow and are not available yet.
+Version 1.1.0 adds the following to version 1.0.0. The Microsoft Store edition and the standalone installer are the same version; the source is published as the tag `v1.1.0`.
 
 - **Text size:** Settings > General offers 100, 105, 110, 115 or 120 % on top of Windows' own text size setting, applied at once; the phone picture is not affected. The program also follows a change of Windows' text size while it runs.
 - **File window right-click menu:** Open, Open with, Cut, Copy, Paste, Rename, Delete, New folder and Properties. Cut removes an original only after every file of it has been copied and verified in the destination; Delete asks first (to the Recycle Bin on the PC, permanent on a phone).
@@ -194,7 +194,7 @@ No analytics or telemetry and no developer server. Screen, sound, input and file
 KASA Mirror applied to the free code-signing programme of the [SignPath Foundation](https://signpath.org). The application was declined on 3 December 2026 (insufficient public recognition). No paid code-signing service will be used.
 
 - **Microsoft Store edition:** the Store signs its own package after certification. This is the recommended way to install KASA Mirror.
-- **Standalone installer (planned):** `KASA-Mirror-Setup.exe`, built by the GitHub Actions workflow [`build-setup.yml`](.github/workflows/build-setup.yml) from the tagged source in this repository, will be **unsigned**. It is never presented as signed; Windows SmartScreen may ask for confirmation. Compare the SHA-256 checksum published with the release. Third-party libraries (Qt/PySide6, Python, FFmpeg, OpenSSL and the Microsoft runtime) are included as published by their upstream projects and are not signed by this project.
+- **Standalone installer:** `KASA-Mirror-Setup.exe`, built from the tagged source in this repository with `packaging/build_installer.ps1`, is **unsigned**. It is never presented as signed; Windows SmartScreen may ask for confirmation. Compare the SHA-256 checksum published with the release. Third-party libraries (Qt/PySide6, Python, FFmpeg, OpenSSL and the Microsoft runtime) are included as published by their upstream projects and are not signed by this project.
 - **Team roles:** KASA Mirror has one maintainer, Emre Doğan (KASA Family Apps), who is author, reviewer and approver. There are no other committers.
 - **Security:** multi-factor authentication is used for GitHub.
 - **Privacy policy:** [KASA Mirror privacy policy](https://kasa-family-apps.github.io/kasa-mirror/privacy/). The program has no account, advertising or telemetry. The standalone edition's update check only asks GitHub for the latest release number and can be switched off in the settings.

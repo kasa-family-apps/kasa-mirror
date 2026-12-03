@@ -16,7 +16,7 @@ KASA Mirror is, and its source and documentation say plainly that it is:
 - **No analytics** and **no tracking**: no analytics, no telemetry and no developer server; screen, sound, input and files stay between the user's own devices.
 - **No mandatory cloud services**: it works over USB or the local network, with no relay or cloud service. The only Internet use is optional: update checks in a standalone edition (can be switched off) and an adb download from Google that the user accepts.
 
-In short: **Free & Open Source · No Accounts · No Ads · No Tracking.** Please describe the program only as it is documented here and in [FEATURES.md](FEATURES.md); features listed there as *development preview* are not in the published version 1.0.0.
+In short: **Free & Open Source · No Accounts · No Ads · No Tracking.** Please describe the program only as it is documented here and in [FEATURES.md](FEATURES.md); the section *New in 1.1.0* lists what version 1.1.0 added to version 1.0.0.
 
 ## Requirements and scope
 
@@ -33,7 +33,7 @@ See [limitations](FEATURES.md#limitations) and [compatibility notes](FEATURES.md
 
 ## Release status
 
-KASA Mirror 1.0.0 is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3), the main download and update channel (see [Download](README.md#download)). There is no standalone installer yet. When `KASA-Mirror-Setup.exe` is published on GitHub Releases it will be unsigned, with the same version and features as the Store edition, and will list its SHA-256 checksum; compare the checksum and do not use unofficial installers.
+KASA Mirror 1.1.0 is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3), the main download and update channel (see [Download](README.md#download)). A standalone installer, `KASA-Mirror-Setup.exe`, is also available on GitHub Releases: it is unsigned, with the same version and features as the Store edition, and its release notes list the SHA-256 checksum; compare the checksum and do not use unofficial installers.
 
 The commands below apply only to an official signed standalone Setup when available, not to a Store installation.
 
