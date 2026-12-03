@@ -8,7 +8,7 @@ Answers for KASA Mirror 1.0.0. For detailed capabilities and compatibility, see 
 ## Getting started
 
 ### Where can I download it?
-KASA Mirror 1.0.0 is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3), which is the main download and update channel. A signed standalone installer may be offered on GitHub later; an unsigned installer is never published. See the [Download section](README.md#download).
+KASA Mirror 1.0.0 is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3), which is the main download and update channel. A standalone installer (`KASA-Mirror-Setup.exe`) will also be offered on GitHub Releases with the same version and features; it will be unsigned, so Windows may require confirmation, and it will list its SHA-256 checksum. It is not available yet. See the [Download section](README.md#download).
 
 ### How do I see my Android phone screen on my PC?
 Switch on **USB debugging** in the phone's Developer options, connect the USB cable, start KASA Mirror, accept the prompt on the phone and press **Mirror**.
