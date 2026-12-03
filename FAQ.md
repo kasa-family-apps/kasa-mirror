@@ -1,0 +1,130 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+# KASA Mirror — Frequently asked questions
+
+**Free & Open Source · No Accounts · No Ads · No Tracking**
+
+Answers for KASA Mirror 1.0.0. For detailed capabilities and compatibility, see [FEATURES.md](FEATURES.md).
+
+## Getting started
+
+### Where can I download it?
+KASA Mirror 1.0.0 is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3), which is the main download and update channel. A signed standalone installer may be offered on GitHub later; an unsigned installer is never published. See the [Download section](README.md#download).
+
+### How do I see my Android phone screen on my PC?
+Switch on **USB debugging** in the phone's Developer options, connect the USB cable, start KASA Mirror, accept the prompt on the phone and press **Mirror**.
+
+### How do I turn on Developer options?
+On most phones: Settings > About phone, then tap **Build number** seven times. Developer options then appears in Settings. Menu names differ between manufacturers.
+
+### Do I need to install an app on the phone?
+No. A small helper file is copied to the phone's temporary folder and runs only while you mirror. The file stays in that folder afterwards.
+
+### Which Android devices and PCs are supported?
+64-bit Windows (x86-64) and Android devices. USB needs Android 10 or newer (compatibility with Android 10 is not yet confirmed); local Wi-Fi needs Android 11 or newer. Windows 11 is the confirmed desktop platform. See [compatibility notes](FEATURES.md#compatibility-notes) for other Windows configurations and device types.
+
+### Does it work with iPhone or iPad?
+No. KASA Mirror is designed for Android devices.
+
+### Do I need administrator rights?
+Setup is designed to install for your own Windows account without administrator elevation. Standard-account compatibility is not established.
+
+### Is the Setup signed?
+No standalone Setup is published yet. Only signed standalone installers will be offered for public download; check the signature and the checksum in the release notes when one becomes available. The Microsoft Store package is signed by the Store.
+
+### What is adb, and why does KASA Mirror ask to download it?
+adb is Google's tool that lets a computer talk to an Android device. KASA Mirror uses a compatible copy that is already on your PC; otherwise it offers to download Google's Platform-Tools after you accept Google's licence.
+
+## Connecting
+
+### My phone does not appear.
+Check that USB debugging is on, try another cable or port (some cables only charge), unlock the phone and press **Refresh** on the Devices tab.
+
+### The card says "Approve USB debugging on the device".
+Unlock the phone and accept the **Allow USB debugging** prompt.
+
+### Can I mirror my phone without a cable?
+Yes, with Android 11 or newer on the same local network. Turn on **Wireless debugging** on the phone, choose **Connect wirelessly** and pair with a QR code or a six-digit pairing code.
+
+### Wireless pairing does not work.
+Make sure both devices are on the same Wi-Fi network and the pairing screen is still open on the phone. Some firewalls, guest networks and routers block local connections. You can also type the address and code shown on the phone.
+
+### Can I connect over the Internet from far away?
+No. Connections are by USB or within your local network.
+
+## Using it
+
+### Can I type with my PC keyboard?
+Yes. Ctrl+V pastes the PC clipboard into the phone. Long text and special characters go through the phone's clipboard, which replaces its previous content.
+
+### Can I copy text from the phone to the PC clipboard?
+No. Clipboard text goes from the PC to the phone only.
+
+### Can I pinch to zoom or use two fingers?
+No. Only single-pointer touch is available.
+
+### How do I press Back and Home?
+Right click (or Esc) is Back. Middle click is Home. The phone's own navigation buttons can also be clicked.
+
+### Can I rotate the phone's screen?
+Yes, left or right with the toolbar buttons. The earlier rotation settings are restored when the connection permits; **View > Rotation > Turn auto-rotate back on** restores them by hand. You can also rotate only the picture on the PC.
+
+### Can I turn the phone's screen off while mirroring?
+The screen on/off button works like the phone's power button. There is no option to keep mirroring with the phone's screen switched off. **Keep the phone's screen on** stops it from switching off by itself.
+
+### Can I hear the phone on my PC?
+Yes. It is on by default and can be switched off per phone. Audio is available on compatible Android 11 and newer devices and apps. Android 10 audio compatibility is not established. Some devices and apps do not allow sound capture. The microphone is never used.
+
+### Why is part of the screen black?
+Android or the app may protect that content, for example in some banking or video apps. KASA Mirror does not bypass this.
+
+### Can I record the phone screen with sound?
+Yes. **Capture > Start recording** saves an MP4 file, with sound when the phone provides it. The limits described for phone sound also apply.
+
+### Where are screenshots and recordings saved?
+By default in `Pictures\Screenshots` and `Videos`. You can change both in Settings. Click the notice after saving to show the file.
+
+### How do I copy files?
+Open **Files > File transfer…** and choose the PC or a phone in each panel, or drag files onto a phone's picture. Copying from one phone to another passes through the PC.
+
+### Does file transfer delete or overwrite anything?
+Copying never deletes anything, and a name that already exists is never replaced silently: you are asked, and the default keeps both. (The development preview adds a right-click menu with Cut and Delete; both are careful: see [Development preview](FEATURES.md#development-preview).)
+
+### Can I join several phone windows together?
+Yes. Open phones in separate windows and drag them next to each other: they snap together, move and resize as a group, and a coloured line shows the linked edge. Hold **Shift** while dragging to detach one. In version 1.0.0 the main window is not part of the group (the development preview adds it).
+
+*KASA Phone A–D in the demonstrations are simulated demo devices.*
+
+### Can I display my phone at its physical size?
+At **100 %** zoom the program aims to match the phone's physical screen size, using the sizes reported by Windows and the phone. If the result is off, type the diagonals of your monitor and phone in **Settings > General**.
+
+### How many phones can I mirror at the same time?
+There is no fixed limit in the program. The practical number depends on your PC, USB ports and network. See [compatibility notes](FEATURES.md#compatibility-notes).
+
+### The picture stutters or lags. What can I do?
+Use **View > Picture quality** and choose **Automatic**, **Medium** or **Low**, try a USB cable instead of Wi-Fi, and close heavy programs.
+
+### How do I change the language or theme?
+**Settings > General**. There are 15 languages and five theme choices.
+
+## Privacy, cost and updates
+
+### Is KASA Mirror free?
+Yes. All features are free; there are no ads or paid features. It is open source under GPL-3.0-or-later: **Free & Open Source · No Accounts · No Ads · No Tracking**.
+
+### Is any of my data sent to the developer?
+No. There is no account, analytics, telemetry or developer server. See the privacy policy in [English](kasamirror/assets/privacy/privacy.en.md) or [Turkish](kasamirror/assets/privacy/privacy.tr.md).
+
+### When does the program use the Internet?
+Only for GitHub update checks in the standalone edition (which you can switch off) and optional adb downloads from Google. Microsoft Store updates are managed separately by the Store.
+
+### Does it update itself?
+The Microsoft Store edition uses Store-managed updates. A standalone program, once one is published, notifies you about new releases and opens the release page; you choose when to install.
+
+### How do I uninstall it?
+Windows Settings > Apps. Close the program first. Its settings, caches, temporary files, licence acceptance record and the adb it downloaded are deleted with it. Your screenshots, recordings and copied files stay, and other adb installations and adb keys are not touched. The Setup and Microsoft Store editions keep separate data areas; removing one does not remove the other edition's data.
+
+### What does "Free & Open Source · No Accounts · No Ads · No Tracking" mean?
+**Free & Open Source:** every feature is free and the complete source code is public under GPL-3.0-or-later. **No Accounts:** there is nothing to sign up for. **No Ads:** no advertising and no paid features. **No Tracking:** no analytics, no telemetry and no developer server.
+
+### Where do I get help?
+Write to kasafamilyapps@gmail.com. Please report security problems privately to the same address, and never include keys, passwords or personal data in a message.

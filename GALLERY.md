@@ -1,6 +1,9 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Screenshot gallery
 
-[Back to README](README.md)
+[Back to README](README.md) · [All features](FEATURES.md) · [Animations](ANIMATIONS.md)
+
+**Free & Open Source · No Accounts · No Ads · No Tracking**
 
 **Development preview:** The appearance and features shown may differ from Microsoft Store version 1.0.0. Some phone screens are simulated demo devices.
 
