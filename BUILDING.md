@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Building KASA Mirror from source
 
-Users do not need any of this: they use the released app from the Microsoft Store (a signed Setup follows only after the code-signing service has accepted the project). The build uses free tools and official sources. The public source contains no prebuilt binaries: the FFmpeg libraries and the phone helper are built from source.
+Users do not need any of this: they use the released app from the Microsoft Store (a standalone unsigned Setup is also planned on GitHub Releases). The build uses free tools and official sources. The public source contains no prebuilt binaries: the FFmpeg libraries and the phone helper are built from source.
 
 These steps use the build scripts in the repository. Independent reproduction of the current source build on a second clean computer has not been confirmed.
 
@@ -113,13 +113,13 @@ Without names, `nophone.py` runs its whole phone-free list (some checks depend o
 
 ## 7. Automatic build
 
-`.github/workflows/build-setup.yml` is a manually started workflow that builds the Setup on a GitHub Windows runner and keeps it as a temporary artifact (7 days). It publishes no release and, without the SignPath settings described in section 8, signs nothing and uses no secret. The workflow has not been run yet.
+`.github/workflows/build-setup.yml` is a manually started workflow that builds the Setup on a GitHub Windows runner and keeps it as a temporary artifact (7 days). It publishes no release and, signs nothing and uses no secret unless the optional signing settings described in section 8 are present. The workflow has not been run yet.
 
 ## 8. Signing
 
-The official Windows release is the **Microsoft Store edition**: the Store signs its own package after certification. A standalone Setup is published only when it is signed. For that the project uses the free code-signing service of the SignPath Foundation (see the Code signing policy in [README.md](README.md#code-signing-policy)); an unsigned Setup is never published. Local build output is not an official signed release. Certificates and private keys must never be committed.
+The recommended Windows release is the **Microsoft Store edition**: the Store signs its own package after certification. A standalone Setup (`KASA-Mirror-Setup.exe`) is also planned on GitHub Releases, with the same version and features; it is **unsigned**, is never presented as signed, and is published with its SHA-256 checksum. The project applied to the free code-signing programme of the SignPath Foundation, which declined the application on 3 December 2026 (insufficient public recognition); no paid signing service will be used. Local build output is not an official release. Certificates and private keys must never be committed.
 
-The workflow `.github/workflows/build-setup.yml` has a second job, `sign`, that is used only after SignPath Foundation has accepted the project. It takes the artifact built by the first job on a GitHub-hosted runner, submits it with the SignPath GitHub action and keeps the signed result as an artifact of the same run. It needs the repository variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG` and `SIGNPATH_SIGNING_POLICY_SLUG` and the secret `SIGNPATH_API_TOKEN`; without them the job stops and nothing is signed. The SignPath artifact configuration expects the ZIP of the unsigned artifact (`KASA-Mirror-Setup.exe` and `SHA256SUMS.txt`) and signs `KASA-Mirror-Setup.exe`. Every signing request needs manual approval in SignPath.
+The workflow `.github/workflows/build-setup.yml` has a second job, `sign`, that is kept for a possible future signing service and is not used (the SignPath Foundation declined the project on 3 December 2026). It takes the artifact built by the first job on a GitHub-hosted runner, submits it with the SignPath GitHub action and keeps the signed result as an artifact of the same run. It needs the repository variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG` and `SIGNPATH_SIGNING_POLICY_SLUG` and the secret `SIGNPATH_API_TOKEN`; without them the job stops and nothing is signed. The SignPath artifact configuration expects the ZIP of the unsigned artifact (`KASA-Mirror-Setup.exe` and `SHA256SUMS.txt`) and signs `KASA-Mirror-Setup.exe`. Every signing request needs manual approval in SignPath.
 
 ## 9. Licences
 
