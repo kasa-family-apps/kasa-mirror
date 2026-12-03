@@ -6,6 +6,7 @@
   <p><strong>Your Android device on your Windows desktop.</strong></p>
   <p><strong>Free &amp; Open Source · No Accounts · No Ads · No Tracking</strong></p>
   <p>Mirror and control it over USB or encrypted local Wi-Fi, manage several phones together and copy files.</p>
+  <p><sub>Latest version: <a href="https://github.com/kasa-family-apps/kasa-mirror/releases/latest">1.1.0</a>. An Android screen mirroring and control app for Windows; it is not related to TP-Link Kasa smart-home products.</sub></p>
   <p>
     <img src="docs/branding/badge-free.svg" width="151" height="28" alt="Free and open source" />
     <img src="docs/branding/badge-license.svg" width="132" height="28" alt="GPL-3.0-or-later" />
