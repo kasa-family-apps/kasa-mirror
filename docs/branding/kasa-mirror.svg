@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" preserveAspectRatio="xMidYMid meet">
   <title>KASA Mirror — MIR-01 / Aile v2</title>
   <circle cx="120" cy="120" r="115" fill="#091C2B"/>
+  <circle cx="120" cy="120" r="112.5" fill="none" stroke="#FF9800" stroke-width="5"/>
   <g fill="#FF9800" transform="translate(6 5)">
     <path d="M137 32 Q143 26 149 32 L168 51 L90 129 L65 104 Z"/>
     <path d="M174 57 L183 66 L105 144 L96 135 Z"/>
