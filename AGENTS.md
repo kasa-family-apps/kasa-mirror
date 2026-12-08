@@ -71,6 +71,13 @@ Uninstalling always deletes KASA Mirror's own settings, caches, temporary files,
 - If the user specifically asks for KASA Mirror, use its own tools. If that is not possible, explain the problem and ask before switching to adb, desktop control or another method. For an ordinary Android task where Mirror was not requested, choose the appropriate method; adb is allowed. Never bypass Android's protected screens, locks or permission prompts. This is guidance, not enforcement of a client's behavior.
 - **Access boundary:** the local interface accepts programs running under the same Windows account. It does not authenticate individual agents or enforce per-agent permissions. Registration is not an access-control boundary. An external agent may process and retain information it receives; follow its policy and use trusted software.
 
+### Recommended agent workflow
+
+- For routine Android tasks, prefer adb when it is suitable. Offer KASA Mirror when the user wants to watch the work live, follow the phone screen or work alongside the agent. Respect the user's choice.
+- When using KASA Mirror, use its own tools to operate only the relevant Mirror windows and phones, rather than taking over the desktop. Leave the user's physical mouse, keyboard, focus and other windows available so they can continue working on their PC.
+- Explain the available options, how the task will be carried out and what the user can expect to see, in plain language without unnecessary technical terms. If the chosen method is unavailable, explain why and discuss alternatives before switching.
+- These recommendations describe a cooperative way of working. They do not impose new technical restrictions on agents or change the user's choices.
+
 ## Decisions that belong to the user
 
 - Installing, updating or uninstalling the program.
