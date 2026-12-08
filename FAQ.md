@@ -3,7 +3,7 @@
 
 **Free & Open Source · No Accounts · No Ads · No Tracking**
 
-Answers for KASA Mirror 1.2.0. Version 1.2.0 is available as the [standalone Setup on GitHub](https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.2.0). The Microsoft Store edition remains on 1.1.0 while the 1.2.0 update goes through certification. For detailed capabilities and compatibility, see [FEATURES.md](FEATURES.md).
+Answers for KASA Mirror 1.2.0. Version 1.2.0 is available as the [standalone Setup on GitHub](https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.2.0). Version 1.2.0 is also available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3). For detailed capabilities and compatibility, see [FEATURES.md](FEATURES.md).
 
 ## Getting started
 

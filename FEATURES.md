@@ -5,7 +5,7 @@ KASA Mirror shows the screen of an Android device in a window on a Windows PC an
 
 **Free & Open Source · No Accounts · No Ads · No Tracking**
 
-Features and usage guide for **KASA Mirror 1.2.0**. Version 1.2.0 is available as the [standalone Setup on GitHub](https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.2.0). The Microsoft Store edition remains on 1.1.0 while the 1.2.0 update goes through certification. See [compatibility notes](#compatibility-notes) for device and platform limits.
+Features and usage guide for **KASA Mirror 1.2.0**. Version 1.2.0 is available as the [standalone Setup on GitHub](https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.2.0). Version 1.2.0 is also available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3). See [compatibility notes](#compatibility-notes) for device and platform limits.
 
 ## Contents
 

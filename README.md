@@ -6,7 +6,7 @@
   <p><strong>Your Android device on your Windows desktop.</strong></p>
   <p><strong>Free &amp; Open Source · No Accounts · No Ads · No Tracking</strong></p>
   <p>Mirror and control it over USB or encrypted local Wi-Fi, manage several phones together and copy files.</p>
-  <p><sub>Standalone Setup: <a href="https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.2.0">1.2.0 on GitHub</a> · Microsoft Store: 1.1.0 (1.2.0 in certification). An Android screen mirroring and control app for Windows; it is not related to TP-Link Kasa smart-home products.</sub></p>
+  <p><sub>Standalone Setup: <a href="https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.2.0">1.2.0 on GitHub</a> · Microsoft Store: 1.2.0. An Android screen mirroring and control app for Windows; it is not related to TP-Link Kasa smart-home products.</sub></p>
   <p>
     <img src="docs/branding/badge-free.svg" width="151" height="28" alt="Free and open source" />
     <img src="docs/branding/badge-license.svg" width="132" height="28" alt="GPL-3.0-or-later" />
@@ -45,7 +45,7 @@ KASA Mirror is available in the Microsoft Store (64-bit Windows 11). It is free 
 
 **[Download KASA-Mirror-Setup.exe](https://github.com/kasa-family-apps/kasa-mirror/releases/latest/download/KASA-Mirror-Setup.exe)** (unsigned; direct download)
 
-A standalone installer, `KASA-Mirror-Setup.exe`, is also available on [GitHub Releases](https://github.com/kasa-family-apps/kasa-mirror/releases/latest). The standalone release is currently 1.2.0; the Store still offers 1.1.0 while the update goes through certification. It is **unsigned**, so Windows may require confirmation; compare its SHA-256 checksum, listed in the release notes, before running it (see [Code signing](#code-signing)).
+A standalone installer, `KASA-Mirror-Setup.exe`, is also available on [GitHub Releases](https://github.com/kasa-family-apps/kasa-mirror/releases/latest). Both channels currently offer version 1.2.0. The standalone installer is **unsigned**, so Windows may require confirmation; compare its SHA-256 checksum, listed in the release notes, before running it (see [Code signing](#code-signing)).
 
 You do not need Python, Java or the Android SDK.
 
