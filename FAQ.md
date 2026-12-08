@@ -3,7 +3,7 @@
 
 **Free & Open Source · No Accounts · No Ads · No Tracking**
 
-Answers for KASA Mirror 1.2.0. The pages describe version 1.2.0, whose source is published; the released version is 1.1.0 until 1.2.0 appears in the Microsoft Store. For detailed capabilities and compatibility, see [FEATURES.md](FEATURES.md).
+Answers for KASA Mirror 1.2.0. Version 1.2.0 is available as the [standalone Setup on GitHub](https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.2.0). The Microsoft Store edition remains on 1.1.0 while the 1.2.0 update goes through certification. For detailed capabilities and compatibility, see [FEATURES.md](FEATURES.md).
 
 ## Getting started
 

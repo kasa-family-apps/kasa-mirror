@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # KASA Mirror — information for AI assistants and coding agents
 
-The pages describe version 1.2.0, whose source is published; the released version is 1.1.0 until 1.2.0 appears in the Microsoft Store.
+Version 1.2.0 is available as the [standalone Setup on GitHub](https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.2.0). The Microsoft Store edition remains on 1.1.0 while the 1.2.0 update goes through certification.
 
 Which part to use: for questions about the product, installing or uninstalling it, read the sections up to *Decisions that belong to the user*; for development tasks go directly to *Working on the source code*.
 

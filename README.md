@@ -6,7 +6,7 @@
   <p><strong>Your Android device on your Windows desktop.</strong></p>
   <p><strong>Free &amp; Open Source · No Accounts · No Ads · No Tracking</strong></p>
   <p>Mirror and control it over USB or encrypted local Wi-Fi, manage several phones together and copy files.</p>
-  <p><sub>Latest version: <a href="https://github.com/kasa-family-apps/kasa-mirror/releases/latest">1.1.0</a> (version 1.2.0 is not released yet). An Android screen mirroring and control app for Windows; it is not related to TP-Link Kasa smart-home products.</sub></p>
+  <p><sub>Standalone Setup: <a href="https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.2.0">1.2.0 on GitHub</a> · Microsoft Store: 1.1.0 (1.2.0 in certification). An Android screen mirroring and control app for Windows; it is not related to TP-Link Kasa smart-home products.</sub></p>
   <p>
     <img src="docs/branding/badge-free.svg" width="151" height="28" alt="Free and open source" />
     <img src="docs/branding/badge-license.svg" width="132" height="28" alt="GPL-3.0-or-later" />
@@ -45,7 +45,7 @@ KASA Mirror is available in the Microsoft Store (64-bit Windows 11). It is free 
 
 **[Download KASA-Mirror-Setup.exe](https://github.com/kasa-family-apps/kasa-mirror/releases/latest/download/KASA-Mirror-Setup.exe)** (unsigned; direct download)
 
-A standalone installer, `KASA-Mirror-Setup.exe`, is also available on [GitHub Releases](https://github.com/kasa-family-apps/kasa-mirror/releases/latest), with the same version and features as the Store edition. It is **unsigned**, so Windows may require confirmation; compare its SHA-256 checksum, listed in the release notes, before running it (see [Code signing](#code-signing)).
+A standalone installer, `KASA-Mirror-Setup.exe`, is also available on [GitHub Releases](https://github.com/kasa-family-apps/kasa-mirror/releases/latest). The standalone release is currently 1.2.0; the Store still offers 1.1.0 while the update goes through certification. It is **unsigned**, so Windows may require confirmation; compare its SHA-256 checksum, listed in the release notes, before running it (see [Code signing](#code-signing)).
 
 You do not need Python, Java or the Android SDK.
 
@@ -119,7 +119,7 @@ Four themes (Retro Walnut 98 is the default) or follow Windows, and 15 languages
 
 **[All 25 animations, one feature each](ANIMATIONS.md)** and **[all screenshots](GALLERY.md)** are on separate pages. The complete list, with every option and limitation, is in [FEATURES.md](FEATURES.md).
 
-## Coming in 1.2.0 (not released yet)
+## New in 1.2.0
 
 - **Work alongside an AI agent:** add Mirror to supported agent programs already on your PC, inspect and control phones and use Mirror windows without taking over your physical mouse and keyboard. A glowing border identifies windows used during an agent task. See [AGENTS.md](AGENTS.md).
 - **Text clipboard in both directions:** copy phone clipboard text on request, without background synchronization.
@@ -128,7 +128,7 @@ Four themes (Retro Walnut 98 is the default) or follow Windows, and 15 languages
 
 ## New in 1.1.0
 
-Version 1.1.0 adds the following to version 1.0.0. The Microsoft Store edition and the standalone installer are the same version; the source is published as the tag `v1.1.0`.
+Version 1.1.0 adds the following to version 1.0.0. Version 1.1.0 was released on both channels; its source is published as the tag `v1.1.0`.
 
 - **Text size:** Settings > General offers 100, 105, 110, 115 or 120 % on top of Windows' own text size setting, applied at once; the phone picture is not affected. The program also follows a change of Windows' text size while it runs.
 - **File window right-click menu:** Open, Open with, Cut, Copy, Paste, Rename, Delete, New folder and Properties. Cut removes an original only after every file of it has been copied and verified in the destination; Delete asks first (to the Recycle Bin on the PC, permanent on a phone).
