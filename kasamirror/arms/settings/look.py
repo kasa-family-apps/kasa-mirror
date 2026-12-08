@@ -22,7 +22,7 @@ def is_dark() -> bool:
     return QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128
 
 
-CATEGORY_SYMBOL = {"general": "sliders", "appearance": "contrast", "capture": "camera", "video": "record", "files": "folder", "connection": "wifi", "updates": "refresh",
+CATEGORY_SYMBOL = {"general": "sliders", "appearance": "contrast", "capture": "camera", "video": "record", "files": "folder", "connection": "wifi", "updates": "refresh", "agents": "plug",
                    "about": "info"}                                   # which KEIS symbol each page of the window has
 
 
@@ -76,5 +76,7 @@ def sheet() -> str:
 #settingswin QPushButton {{ background: {css(window)}; border: 1px solid {css(line)}; border-radius: 6px; padding: 6px 16px; min-height: 24px; }}
 #settingswin QPushButton:hover:!disabled {{ border-color: {css(muted)}; }}
 #settingswin QPushButton:disabled {{ color: {css(muted)}; }}
+#settingswin QPushButton:focus {{ outline: none; border: 2px solid {css(accent)}; padding: 5px 15px; }}
 #settingswin QPushButton#primary {{ background: {css(accent)}; color: {css(on_accent)}; border: none; font-weight: 600; }}
+#settingswin QPushButton#primary:focus {{ border: 2px solid {css(text)}; padding: 4px 14px; }}
 """

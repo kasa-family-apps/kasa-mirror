@@ -5,13 +5,14 @@ bring their own shapes and colours (themes.py: Retro Walnut 98, the default, and
 settings file."""
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QSettings, Qt, Signal
+from PySide6.QtCore import QObject, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QPalette
 from PySide6.QtWidgets import QApplication
 
 from ...host import userdata
 from ...host.resources import asset
 from ...ports import icons, looks
+from .menu_size import FusionMenus
 from .scale import notifier as text_size, reapply_class_fonts
 from .themes import THEMES
 from .title_bars import TitleBars
@@ -108,7 +109,7 @@ class Look(QObject):
             return
         self._style = name
         self._app.setStyleSheet("")
-        self._app.setStyle(THEMES[name].style() if name in THEMES else name)
+        self._app.setStyle(THEMES[name].style() if name in THEMES else FusionMenus())
         reapply_class_fonts(self._app)         # the style change reset the class fonts Windows keeps for buttons, menus, tool tips
 
     def _apply(self):
@@ -140,4 +141,6 @@ class Look(QObject):
             self._app.setStyleSheet(POPUP_SHEET)
         looks.dress_all(self._app.allWidgets())
         self._title_bars.wear(extra.title_bar if extra is not None else None)
+        reapply_class_fonts(self._app)
+        QTimer.singleShot(0, lambda: reapply_class_fonts(self._app))       # (Windows answers a new colour scheme later and gives its own menu fonts back)
         self.applied.emit()

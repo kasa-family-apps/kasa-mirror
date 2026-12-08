@@ -17,7 +17,7 @@ import os
 from PySide6.QtCore import QObject, QPoint, QTimer
 from PySide6.QtWidgets import QApplication, QInputDialog, QLineEdit, QMenu, QMessageBox
 
-from ...ports import tr
+from ...ports import agent_acting, run_menu, tr
 from . import fileops
 from .endpoints import PC, PcEndpoint, TransferError, endpoint_for
 from .format import human_size
@@ -37,7 +37,7 @@ class FileMenu(QObject):
 
     def show(self, pane, global_pos: QPoint, hit: str) -> None:
         menu = self.build(pane, hit)
-        menu.exec(global_pos)
+        run_menu(menu, global_pos)
 
     def state(self, pane, hit: str) -> dict:
         """What each entry may do for this pick (one place for the rule: the menu and its tests read the same)."""
@@ -121,7 +121,7 @@ class FileMenu(QObject):
     def copy(self, pane, paths: list[str]) -> None:
         self.clip = fileops.Clip(pane.key, list(paths), False)
         self._mark_cut()
-        if pane.key == PC:                                           # File Explorer can paste what is copied from this computer
+        if pane.key == PC and not agent_acting.now:                  # File Explorer can paste what is copied from this computer; an agent's copy stays inside the program
             from PySide6.QtCore import QMimeData, QUrl
             data = QMimeData()
             data.setUrls([QUrl.fromLocalFile(p) for p in paths])

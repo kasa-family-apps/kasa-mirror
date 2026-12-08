@@ -409,7 +409,7 @@ check("a feed read over http works and the request is anonymous (no cookie, no v
 upd.channel.install_channel = lambda: "github"
 bar = {a.text().replace("&", ""): a.menu() for a in win.menuBar().actions()}
 every = [a.text() for m in bar.values() for a in m.actions()]
-check("the update entries are in no menu (they live in Settings > Güncellemeler)", "Hakkında" not in bar and not any("Güncelleme" in x for x in every), str(every))
+check("the one update entry is in the Ayarlar menu and leads to Settings > Güncellemeler", "Hakkında" not in bar and [x for x in every if "Güncelleme" in x] == ["Güncellemeler"] and "Güncellemeler" in [a.text() for a in bar["Ayarlar"].actions()], str(every))
 
 # ---- 15 languages
 codes = ["en", "tr", "de", "fr", "es", "it", "pt-BR", "pl", "nl", "ru", "ar", "ja", "ko", "zh-Hans", "id"]

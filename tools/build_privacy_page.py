@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "kasamirror" / "assets" / "privacy"
 LANGS = (("en", "English"), ("tr", "Türkçe"))
 
-TITLE = "KASA Mirror – Privacy Policy V3.2 (draft) / Gizlilik Politikası V3.2 (taslak)"
+TITLE = "KASA Mirror – Privacy Policy V3.3 / Gizlilik Politikası V3.3"
 
 CSS = """body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:0 auto;padding:40px 20px;line-height:1.6;color:#222;background:#fff;}
 h1,h2{color:#111;}

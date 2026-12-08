@@ -205,7 +205,7 @@ for code in catalog.CODES:
         problems.append((code, letters))
 check("no menu letter repeats or collides with the Alt+F/G/L/P/S action shortcuts in any language", not problems, str(problems))
 lang.choose("tr")
-check("Turkish mnemonics of the four menus: R, Y, D, A", [t[t.index("&") + 1].upper() for t in menus.titles(keys)] == ["R", "Y", "D", "A"], str(menus.titles(keys)))
+check("Turkish mnemonics of the five menus: R, C, Y, D, A", [t[t.index("&") + 1].upper() for t in menus.titles(keys)] == ["R", "C", "Y", "D", "A"], str(menus.titles(keys)))
 
 # ---- 8. no hardcoded user text in the code; every key used exists ---------------------------------------------------
 TURKISH = re.compile("[ğĞşŞıİçÇöÖüÜ]")

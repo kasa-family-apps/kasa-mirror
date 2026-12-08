@@ -24,11 +24,12 @@ class InstanceGuard:
         self._handles = None                      # (mutex, event) of the first instance, kept until the process ends
         self._signal = _Signal()
 
-    def hand_over_to_running_instance(self) -> bool:
+    def hand_over_to_running_instance(self, raise_it: bool = True) -> bool:
         """If KASA Mirror is already open, ask that window to come forward and report True. Otherwise this process becomes the owner of the name."""
         running, handles = windows.claim_instance(NAME)
         if running:
-            windows.signal_instance(NAME)         # a failed signal only means the window is not raised; the second program still must not open
+            if raise_it:                          # (not for a start an agent asked for: the person keeps the keyboard)
+                windows.signal_instance(NAME)     # a failed signal only means the window is not raised; the second program still must not open
             return True
         self._handles = handles
         return False

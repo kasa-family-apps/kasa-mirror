@@ -111,6 +111,9 @@ check("picture keeps the phone's shape", abs(cv.width() / cv.height() - rw / rh)
 fr = win.frameGeometry()
 check("window is wholly on the screen after the first size", free.contains(fr.topLeft()) and fr.bottom() <= free.bottom() + 1 and fr.right() <= free.right() + 1, str(fr))
 
+check("no needless black at the first picture: the area is the picture (a window is never narrower than its tool bar)",
+      abs(cv.width() - cv.picture_size()[0]) <= 1.5 and abs(cv.height() - cv.picture_size()[1]) <= 1.5, f"area {cv.width()}x{cv.height()} picture {cv.picture_size()}")
+
 # ---- 1. Görünüm
 vm = view_menu()
 for key in ("fit.fit", "fit.lock", "fit.full", "tab.detach"):         # (the aspect lock: in Settings since 26.11, and again in the menu since 02.12 - one action, one saved value)
@@ -444,8 +447,8 @@ tab2 = rig.open(dev)
 wait_picture(tab2)
 check("reopened phone gets its remembered picture size back", tab2.fit.basis == "saved" and abs(tab2.canvas.width() - mine[0]) <= 3 and abs(tab2.canvas.height() - mine[1]) <= 3,
       f"{tab2.fit.basis} {tab2.canvas.width()}x{tab2.canvas.height()} vs {mine}")
-check("the zoom is NOT inherited: the previous session ended at %s %%, the new session starts at 100 %% (the window size is the remembered one)" % round(zoom_before),
-      abs(tab2.fit.percent() - 100) <= 1.2 and zoom_before is not None and abs(zoom_before - 100) > 5, f"{tab2.fit.percent():.1f} (before {zoom_before})")
+check("the zoom is NOT inherited (the previous session ended at %s %%); the remembered window is filled by the picture, with no black around it" % round(zoom_before),
+      tab2.fit._zoom_size is None and (not tab2.fit.locked or (abs(tab2.canvas.width() - tab2.canvas.picture_size()[0]) <= 1.5 and abs(tab2.canvas.height() - tab2.canvas.picture_size()[1]) <= 1.5)), f"{tab2.canvas.picture_size()} in {tab2.canvas.size()}")
 w2.close()
 # a window left out of sight (a monitor that is gone) comes back
 from kasamirror.arms.workspace.window_place import keep_on_screen  # noqa: E402

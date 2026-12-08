@@ -39,6 +39,18 @@ class SettingsArm(QObject):
         if part:
             self._window.show_part(part)
 
+    def ask_reset(self, parent=None) -> None:
+        """The menu's "reset preferences": the same question, the same reset as on the Genel page."""
+        from .pages import confirm_reset
+        if self._hooks.reset is not None and confirm_reset(parent or self._parent()):
+            self._hooks.reset()
+            self.refresh()
+
+    def show_phone(self, row: str, serial: str):
+        """The per-phone row of this name turns to this phone (its setting was just changed)."""
+        if self._window is not None:
+            self._window.show_phone(row, serial)
+
     def refresh(self):
         """Something the window shows has changed elsewhere (a phone connected, a check ended): read again if it is open."""
         if self._window is not None and self._window.isVisible():

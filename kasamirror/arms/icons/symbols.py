@@ -50,6 +50,7 @@ SYMBOLS: dict[str, str] = {
     "mail": "M2.5 5.5H21.5V18.5H2.5Z M2.5 5.5L12 13.5L21.5 5.5",                    # an envelope (the Support line of About)
     "shield_check": "M12 2.5L20 5.5V13L12 21.5L4 13V5.5Z M8.5 12L11 14.5L15.5 9.5",     # the privacy policy
     "document": "M5.5 2.5H14.5L19.5 7.5V21.5H5.5Z M14.5 2.5V7.5H19.5 M9 12.5H16 M9 16.5H16",   # a page: the licence notices
+    "plug": "M8.5 2.5V8 M15.5 2.5V8 M5 8H19V12.5L15.5 16H8.5L5 12.5Z M12 16V18.5H17.5V21.5",   # a plug with its own bent cable: agent integration
     "release_notes": "M4.5 2.5H19.5V21.5H4.5Z M7.5 7H9 M11.5 7H16.5 M7.5 12H9 M11.5 12H16.5 M7.5 17H9 M11.5 17H16.5",   # a page of list lines: the release notes of About
 }
 # solid marks (filled shapes on their own grid): (grid size, path). The GitHub mark (the Octicons "mark-github" drawing, MIT licence, GitHub Inc.) is the mark of the source repository on the About page.

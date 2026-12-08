@@ -136,9 +136,9 @@ check("the two places stay independent after a recording", save_places.folder(sa
 capture = menus.LAYOUT["capture"]
 check("the Capture menu has no old switch, no old folder entry and no old folder window (the folders live in the Settings window)", "places.menu" not in capture and "capture.save" not in capture and "rec.folder" not in capture, str(capture))
 quality = next(i for i in menus.LAYOUT["view"] if isinstance(i, tuple) and i[0] == "sub" and i[1] == "menu.quality")      # (the rotation submenu now comes before it: find the resolution one by its title)
-check("resolution menu: Automatic first, then Full, High, Medium, Low", list(quality[2]) == ["quality.auto", "quality.full", "quality.high", "quality.medium", "quality.low"], str(quality[2]))
+check("resolution menu: Automatic first, then Full, High, Medium, Low", [x for x in quality[2] if isinstance(x, str)] == ["quality.general", "quality.auto", "quality.full", "quality.high", "quality.medium", "quality.low"], str(quality[2]))
 tr_ = catalog.load("tr")
-check("the five names the owner asked for", [tr_[k] for k in quality[2]] == ["Otomatik (önerilen)", "Tam (en keskin)", "Yüksek", "Orta", "Düşük (en akıcı)"], str([tr_[k] for k in quality[2]]))
+check("the five names the owner asked for", [tr_[k] for k in quality[2] if isinstance(k, str) and k != "quality.general"] == ["Otomatik (önerilen)", "Tam (en keskin)", "Yüksek", "Orta", "Düşük (en akıcı)"], str(quality[2]))
 codes = ["en", "tr", "de", "fr", "es", "it", "pt-BR", "pl", "nl", "ru", "ar", "ja", "ko", "zh-Hans", "id"]
 keys = ["places.shots", "places.videos", "places.open", "places.open_tip", "places.choose_shots", "places.choose_videos", "places.open_failed"]
 check("the seven texts of the folder rows exist in all 15 languages, none empty", all(catalog.load(c).get(k) for c in codes for k in keys))

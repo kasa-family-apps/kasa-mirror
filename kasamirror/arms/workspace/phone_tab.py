@@ -150,6 +150,7 @@ class PhoneTab(QWidget):
 
     def _make_qaction(self, a: Action) -> QAction:
         act = QAction(tr(a.label), self)
+        act.setObjectName(a.label)                      # the fixed English id: how a program (an agent) tells this entry from the others in every language
         act.setToolTip(tooltip_for(a, a.checked if a.checkable else None))
         act.setStatusTip(self._status_tip(a))
         if a.checkable:

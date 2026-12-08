@@ -83,9 +83,9 @@ def _save(image: QImage, device_title: str, png: bytes | None = None) -> Path | 
         return None
 
 
-def deliver(image: QImage, device_title: str, png: bytes | None = None) -> Delivery:
+def deliver(image: QImage, device_title: str, png: bytes | None = None, copy: bool = True) -> Delivery:
     """Copy `image` to the clipboard and save it as a file, and say what really came of each. `png`: `image` as the phone compressed it, saved without compressing again."""
-    copied = _copy(image)
+    copied = copy and _copy(image)
     path = _save(image, device_title, png)
     saved = path.name if path is not None else ""
     if copied:

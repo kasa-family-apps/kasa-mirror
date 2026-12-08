@@ -7,12 +7,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QDateTime, QLocale, QPoint, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QFont
-from PySide6.QtWidgets import QFrame, QLabel, QMessageBox, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtGui import QDesktopServices, QFont, QPixmap
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from ... import APP_NAME, CONTACT_EMAIL, DEVELOPER, LICENSE_ID, PUBLISHER, SOURCE_URL, __version__
 from ...host import save_places
-from ...ports import SettingsHooks, textsize, tr
+from ...ports import SettingsHooks, icons, textsize, tr
 from .about_cards import AboutHeader, LinkCard
 from .widgets import ButtonRow, Card, Combo, DiagInput, FolderControl, PathField, Row, Switch
 
@@ -43,6 +43,7 @@ class Page(QScrollArea):
         self._fillers: list = []                  # write the texts of a control that lists words (a combo box)
         self._readers: list = []                  # read a value from the arm that keeps it
         self.rows: dict[str, Row] = {}
+        self.pickers: list = []                   # the "Telefon" rows of this page
 
     def resizeEvent(self, event):
         narrow = event.size().width() < 470
@@ -173,8 +174,116 @@ def build_pages(h: SettingsHooks) -> list[tuple[str, str, Page]]:
         pages.append(("connection", "connection", _connection(h)))
     if h.update_auto_get is not None or h.update_check is not None:      # (a Store copy has only the check: the page stays, with the Store's own note)
         pages.append(("updates", "updates", _updates(h)))
+    if h.agents_list is not None:
+        pages.append(("agents", "agents", _agents(h)))
     pages.append(("about", "about", _about(h)))
     return pages
+
+
+class _AgentRow(Row):
+    """One agent program: its own name, what the connection is now (a green check only when one is set up), and the one thing that can be done about it."""
+
+    def __init__(self, agent_id: str, name: str):
+        self.agent_id, self.agent_name, self.state = agent_id, name, ""
+        self.button = QPushButton()
+        self.button.setFocusPolicy(Qt.FocusPolicy.TabFocus)       # the keyboard reaches it; a mouse click leaves no focus frame behind
+        self.mark = QLabel()
+        self.status = QLabel()
+        self.status.setObjectName("rowdesc")
+        self.status.setWordWrap(True)
+        super().__init__(self.button, "settings.cat.agents")
+        textsize.sized(self.status, 1.0, 0, QFont.Weight.DemiBold)
+        line = QHBoxLayout()
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(6)
+        line.addWidget(self.mark, 0, Qt.AlignmentFlag.AlignTop)
+        line.addWidget(self.status, 1)
+        self.title.parentWidget().layout().insertLayout(1, line)
+
+    @property
+    def connected(self) -> bool:
+        return self.state == "on"
+
+    def retranslate(self):
+        self.title.setText(self.agent_name)
+        side_of = Qt.AlignmentFlag.AlignRight if self.layoutDirection() == Qt.LayoutDirection.RightToLeft else Qt.AlignmentFlag.AlignLeft
+        self.title.setAlignment(side_of | Qt.AlignmentFlag.AlignAbsolute)          # a Latin name stays on the side the language reads from
+        if not self.state:
+            return
+        self.status.setText(tr(f"agents.state.{self.state}"))
+        side = max(12, self.status.fontMetrics().height() - 2)
+        self.mark.setPixmap(icons.glyph_icon("check", side, "success", self.devicePixelRatioF()).pixmap(side, side) if self.connected else QPixmap())
+        self.mark.setVisible(self.connected)
+        self.desc.setVisible(False)                               # a row says the program, its state and the one button: nothing else
+        self.button.setText(tr("agents.remove" if self.state == "on" else "agents.connect"))
+        self.button.setEnabled(self.state in ("on", "off"))
+        self.button.setAccessibleName(f"{self.agent_name}: {self.button.text()}")
+
+
+class _AgentsPage(Page):
+    """Looks again every time it is opened (looking changes nothing)."""
+    scan = None
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.scan is not None:
+            self.scan()
+
+
+def _agents(h: SettingsHooks) -> Page:
+    """Which AI agent programs are on this computer and whether each knows where KASA Mirror is. Nothing is permitted or limited here."""
+    p = _AgentsPage("settings.cat.agents")
+    intro = QLabel()
+    intro.setObjectName("rowdesc")
+    intro.setWordWrap(True)
+    p.add_widget(intro)
+    p._fillers.append(lambda: intro.setText(tr("agents.page_intro")))
+    p.intro = intro
+    top = p.group()
+    p.buttons(top, "scan", "agents.intro_title", "agents.scan_desc", [("agents.rescan", lambda: read())])
+    card = p.group()
+    rows: dict[str, _AgentRow] = {}
+    failed = QLabel()
+    failed.setObjectName("rowdesc")
+    failed.setWordWrap(True)
+    failed.setVisible(False)
+    p.add_widget(failed)
+
+    def read():
+        for item in h.agents_list():
+            row = rows[item["id"]]
+            row.state = item["state"]
+            row.retranslate()
+
+    def press(agent_id: str):
+        row = rows[agent_id]
+        try:
+            h.agents_set(agent_id, row.state != "on")
+            failed.setVisible(False)
+        except Exception:                                                   # noqa: BLE001
+            failed.setText(tr("agents.failed"))
+            failed.setVisible(True)
+        read()
+
+    for item in h.agents_list():
+        row = rows[item["id"]] = _AgentRow(item["id"], item["name"])
+        row.button.clicked.connect(lambda _c=False, a=item["id"]: press(a))
+        p.rows["agent_" + item["id"]] = card.add(row)
+    note = QLabel()
+    note.setObjectName("rowdesc")
+    note.setWordWrap(True)
+    p.add_widget(note)
+    p._fillers.append(lambda: note.setText(tr("agents.legend")))
+    again = QLabel()
+    again.setObjectName("rowdesc")
+    again.setWordWrap(True)
+    p.add_widget(again)
+    p._fillers.append(lambda: again.setText(tr("agents.restart_general")))
+    p.footer = (note, again)
+    p._readers.append(read)
+    p.scan = read
+    read()
+    return p
 
 
 def _general(h: SettingsHooks) -> Page:
@@ -196,12 +305,29 @@ def _general(h: SettingsHooks) -> Page:
     if h.screen_sizes is not None:
         SizeCard(p, h)
     if h.quality_get is not None:
-        p.combo(p.group("settings.grp.picture"), "quality", "settings.default_quality", "settings.quality_desc", lambda: [(v, tr(k)) for v, k in h.quality_choices], h.quality_get, h.quality_set)
+        card = p.group("settings.grp.picture")
+        if h.phones is not None and h.phone_quality_get is not None:
+            _phone_quality(p, card, h)
+        p.combo(card, "quality", "settings.default_quality", "settings.quality_desc", lambda: [(v, tr(k)) for v, k in h.quality_choices], h.quality_get, h.quality_set)
     if h.phones is not None and h.audio_get is not None:
         _phone_sound(p, p.group("settings.grp.sound", "audio"), h)
     if h.reset is not None:
         _reset(p, h)
     return p
+
+
+def confirm_reset(parent) -> bool:
+    """"Reset the preferences?": True only when the user pressed the button that says so."""
+    box = QMessageBox(parent)
+    box.setIcon(QMessageBox.Icon.Warning)
+    box.setWindowTitle(tr("settings.reset_ask_title"))
+    box.setText(tr("settings.reset_ask"))
+    go = box.addButton(tr("settings.reset_button"), QMessageBox.ButtonRole.AcceptRole)
+    stay = box.addButton(tr("settings.reset_cancel"), QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(stay)                          # Enter or Esc does not reset anything
+    box.setEscapeButton(stay)
+    box.exec()
+    return box.clickedButton() is go
 
 
 def _reset(page: Page, h: SettingsHooks):
@@ -213,16 +339,7 @@ def _reset(page: Page, h: SettingsHooks):
     done.setVisible(False)
 
     def ask():
-        box = QMessageBox(page)
-        box.setIcon(QMessageBox.Icon.Warning)
-        box.setWindowTitle(tr("settings.reset_ask_title"))
-        box.setText(tr("settings.reset_ask"))
-        go = box.addButton(tr("settings.reset_button"), QMessageBox.ButtonRole.AcceptRole)
-        stay = box.addButton(tr("settings.reset_cancel"), QMessageBox.ButtonRole.RejectRole)
-        box.setDefaultButton(stay)                          # Enter or Esc does not reset anything
-        box.setEscapeButton(stay)
-        box.exec()
-        if box.clickedButton() is go:
+        if confirm_reset(page):
             h.reset()
             done.setText(tr("settings.reset_done"))
             done.setVisible(True)
@@ -334,6 +451,9 @@ class PhonePicker:
     def __init__(self, page: Page, card: Card, name: str, h: SettingsHooks, chosen):
         self.serial = ""
         self.title = ""
+        self._front = ""                                      # the phone in front when last read
+        self.name = name
+        page.pickers.append(self)
         self._h, self._chosen = h, chosen                    # chosen(): the dependent rows read the picked phone
         self.box = Combo()
         self.box.activated.connect(self._picked)
@@ -345,6 +465,10 @@ class PhonePicker:
     def read(self):
         phones, front = self._h.phones()
         serials = [s for s, _t in phones]
+        if front != self._front:                              # another phone came to the front: the rows follow it
+            self._front = front
+            if front in serials:
+                self.serial = front
         if self.serial not in serials:
             self.serial = front if front in serials else (serials[0] if serials else "")
         self.box.blockSignals(True)
@@ -358,9 +482,34 @@ class PhonePicker:
         self.row.retranslate()
         self._chosen()
 
+    def show_phone(self, serial: str):
+        if any(s == serial for s, _t in self._h.phones()[0]):
+            self.serial = serial
+
     def _picked(self, index: int):
         self.serial = self.box.itemData(index)
         self.read()
+
+
+def _phone_quality(page: Page, card: Card, h: SettingsHooks):
+    """One phone's picture quality: the general setting, or a choice of its own."""
+    box = Combo()
+
+    def show():
+        box.blockSignals(True)
+        box.clear()
+        names = dict(h.quality_choices)
+        box.addItem(f"{tr('quality.general')}: {tr(names[h.quality_get()])}", "")
+        for value, key in h.quality_choices:
+            box.addItem(tr(key), value)
+        box.setCurrentIndex(max(0, box.findData(h.phone_quality_get(picker.serial) if picker.serial else "")))
+        box.blockSignals(False)
+        box.setEnabled(bool(picker.serial))
+
+    picker = PhonePicker(page, card, "quality_phone", h, show)
+    box.activated.connect(lambda index: picker.serial and h.phone_quality_set(picker.serial, box.itemData(index)))
+    page._add(card, "phone_quality", Row(box, "settings.phone_quality"))
+    page._fillers.append(show)
 
 
 def _phone_sound(page: Page, card: Card, h: SettingsHooks):
@@ -399,6 +548,8 @@ class SizeCard:
     def __init__(self, page: Page, h: SettingsHooks):
         self.h, self.page = h, page
         self._phone = ""                                              # the phone whose size is shown
+        self._front = ""
+        page.pickers.append(self)
         card = page.group("size.title", "size")
         intro = QLabel()
         intro.setObjectName("rowdesc")
@@ -440,6 +591,11 @@ class SizeCard:
         self._info = self.h.screen_sizes()
         low, high = self._info["range"]
         serials = [x["serial"] for x in self._info["phones"]]
+        if self._info["front"] != self._front:
+            self._front = self._info["front"]
+            if self._front in serials and self._front != self._phone:
+                self._phone = self._front
+                self.phone.setModified(False)
         if self._phone not in serials:
             self._phone = self._info["front"] if self._info["front"] in serials else (serials[0] if serials else "")
         self.picker.blockSignals(True)
@@ -455,6 +611,11 @@ class SizeCard:
         self.phone.setEnabled(current is not None)
         self.monitor_row.retranslate()
         self.phone_row.retranslate()
+
+    def show_phone(self, serial: str):
+        if serial != self._phone and any(x["serial"] == serial for x in self.h.screen_sizes()["phones"]):
+            self._phone = serial
+            self.phone.setModified(False)
 
     def _pick(self, index: int):
         self._phone = self.picker.itemData(index)

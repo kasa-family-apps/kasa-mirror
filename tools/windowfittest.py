@@ -271,6 +271,57 @@ put(phone, SMALL.left() - 200, 200)
 check("dragged where its title bar is lost, it comes back inside", place.title_reachable(phone.frameGeometry(), QGuiApplication.screens()), str(phone.frameGeometry()))
 phone.close()
 
+# ---- no needless black edges: with the aspect lock on the window takes the picture's shape by itself, whatever changed it
+from kasamirror.arms.workspace.window_fit import lock_setting  # noqa: E402
+
+
+def shape_of(c):
+    return c.width() / c.height()
+
+
+WindowMemory.save_view("W2", True, QSize(500, 700))                   # a remembered window of another shape (an old, hand-made one)
+put(main, 300, 40)
+tab2 = ws.add_phone(Device("W2", "device", "M", "Phone W2", 36, "phone"), Link("W2"), Canvas(), [])
+pause(0.4)
+if not tab2.fit.ready:
+    tab2.fit.place_first()
+pause(1.2)
+check("first picture with a remembered window: the picture fills it, in the phone's shape", abs(shape_of(tab2.canvas) - 0.45) < 0.005 and tab2.fit._zoom_size is None, f"{tab2.canvas.size()} {tab2.fit._zoom_size}")
+before_bar = tab2.canvas.size()
+tab2.status.setMinimumHeight(tab2.status.height() + 90)                # a bar around the picture grows: the window stays, the picture area shrinks
+pause(1.2)
+check("a bar that grows is part of the sum: the window is reshaped around the picture", abs(shape_of(tab2.canvas) - 0.45) < 0.005 and tab2.canvas.height() < before_bar.height(), f"{before_bar} -> {tab2.canvas.size()}")
+tab2.status.setMinimumHeight(0)
+pause(1.2)
+check("... and when it shrinks again", abs(shape_of(tab2.canvas) - 0.45) < 0.005, str(tab2.canvas.size()))
+tab2.fit.zoom_to(125)
+pause(1.0)
+zoomed = tab2.fit._zoom_size
+check("a zoom keeps its size and the window is around it", zoomed is not None and (tab2.canvas.size() == zoomed or zoomed.height() > tab2.fit.viewport().height()), f"{tab2.canvas.size()} {zoomed}")
+lock_setting.set(False)
+tab2.fit.locked = False
+tab2.fit.zoom_reset()
+pause(0.6)
+main.resize(main.width() + 200, main.height())
+pause(1.2)
+check("lock off: a hand-made shape is left alone", abs(shape_of(tab2.canvas) - 0.45) > 0.05, str(tab2.canvas.size()))
+lock_setting.set(True)
+tab2.fit.set_locked(True)
+pause(1.2)
+check("lock on again: the window takes the shape at once", abs(shape_of(tab2.canvas) - 0.45) < 0.005 or tab2.fit._zoom_size is not None, f"{tab2.canvas.size()} {tab2.fit._zoom_size}")
+tab2.fit.zoom_to(25)
+pause(1.2)
+check("a zoom smaller than a window can be: the smallest window in the phone's shape", abs(shape_of(tab2.canvas) - 0.45) < 0.01 and tab2.canvas.width() <= tab2.fit.limits()[1].width() + 1, f"{tab2.canvas.size()} {tab2.fit.limits()}")
+main.showMaximized()
+pause(1.0)
+big = tab2.canvas.size()
+pause(0.6)
+check("a maximized window is not reshaped", main.isMaximized() and tab2.canvas.size() == big)
+main.showNormal()
+pause(1.0)
+ws.close_view("W2") if hasattr(ws, "close_view") else main._close_phone_view("W2")
+pause(0.4)
+
 # ---- after a screen change: mostly out of sight comes back, mostly visible stays
 rig.brain.settings.open("general")
 pause(0.3)

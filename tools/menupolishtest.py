@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 KASA Family Apps (Emre Doğan)
-"""Multi view lines, immediate selection frame, the four menus and the two per-phone settings (COKLU-MENU-POLISH-01):  python tools/menupolishtest.py
+"""Multi view lines, immediate selection frame, the five menus and the two per-phone settings (COKLU-MENU-POLISH-01):  python tools/menupolishtest.py
 (no phone: made-up pictures and a made-up connection; nothing is connected to)."""
 import os
 import sys
@@ -215,52 +215,125 @@ look.choose("dark")
 holder.close()
 
 # ---- the menus
+from PySide6.QtWidgets import QApplication, QMenuBar, QWidgetAction  # noqa: E402
+
 bar = {a.text().replace("&", ""): a.menu() for a in win.menuBar().actions()}
-check("four menus: Görünüm, Yakalama, Dosyalar, Ayarlar", list(bar) == ["Görünüm", "Yakalama", "Dosyalar", "Ayarlar"], str(list(bar)))
+check("five menus: Görünüm, Cihaz, Yakalama, Dosyalar, Ayarlar", list(bar) == ["Görünüm", "Cihaz", "Yakalama", "Dosyalar", "Ayarlar"], str(list(bar)))
 
 
-def texts_of(menu):
-    return [a.text() for a in menu.actions() if not a.isSeparator() and a.text()]
+def words(menu):
+    out = []
+    for a in menu.actions():
+        if a.isSeparator():
+            continue
+        out.append(a.defaultWidget().label.text() if isinstance(a, QWidgetAction) and hasattr(a.defaultWidget(), "label") else a.text())
+    return [w for w in out if w]
 
 
-view_menu = bar["Görünüm"]
-subs = {a.text().replace("&", ""): a.menu() for a in view_menu.actions() if a.menu()}
-check("Görünüm has the Döndürme and Görüntü kalitesi submenus and the multi view entries", set(subs) == {"Döndürme", "Görüntü kalitesi"} and menus.LAYOUT["view"].count("multi.toggle") == 1 and "window.detach" in menus.LAYOUT["view"], str(list(subs)))
-rot = next(x for x in menus.LAYOUT["view"] if isinstance(x, tuple) and len(x) > 2 and x[1] == "menu.rotate")
-check("rotation keeps all five actions and its two headings", [x for x in rot[2] if isinstance(x, str)] == ["rotate.left", "rotate.right", "rotate.auto", "view.left", "view.right"] and sum(1 for x in rot[2] if isinstance(x, tuple)) == 2)
-check("quality keeps its five choices", len([a for a in subs["Görüntü kalitesi"].actions() if not a.isSeparator()]) == 5)
-check("Yakalama, Dosyalar and Ayarlar hold exactly their entries", menus.LAYOUT["capture"] == ("capture.shot", "capture.snip", ("sep",), "rec.start", "rec.stop") and menus.LAYOUT["files"] == ("transfer.open", ("sep",), "transfer.pick", "transfer.send") and menus.LAYOUT["settings"] == ("settings.open",))
-every = [a.text().replace("&", "") for m in bar.values() for a in m.actions()]
-gone = ["Dil", "Tema", "Kaydırma yardımını göster", "Gizlilik politikası", "Lisanslar ve bildirimler", "Güncellemeleri kontrol et…", "Güncellemeleri otomatik kontrol et"]
-check("nothing that lives in Settings is repeated in a menu", not [g for g in gone if g in every], str([g for g in gone if g in every]))
+def sub_of(key, name):
+    return next(a.menu() for a in win._menus.menus[key].actions() if a.menu() and (a.menu().objectName() == name or a.text() == name))
+
+
+expected = {
+    "view": ["Ekrana sığdır", "Tam ekran", "Yakınlaştırma", "Görüntü kalitesi", "Görüntüyü döndür", "Çoklu görünüm", "Seçili cihaza odaklan", "Yerleşimi otomatiğe sıfırla", "Ayrı pencerede aç", "Pencere oranını kilitle", "Kaydırma yardımını göster", "Gerçek ekran ölçüsü"],
+    "device": ["Cihazlar", "Kablosuz bağla", "Cihaz listesini yenile", "Telefon sesi bu bilgisayarda", "Ses seviyesi", "Ekranı aç/kapat", "Cihazı döndür", "Telefon panosunu bilgisayara kopyala", "Telefon ekranını uyanık tut", "Cihaz bağlantı ayarları…", "Sekmeyi kapat"],
+    "capture": ["Ekran görüntüsü al", "Bölge görüntüsü al", "Kaydı başlat", "Kaydı durdur", "Ekran görüntüleri", "Video kayıtları"],
+    "files": ["Dosya aktarımı…", "Bu telefondan dosya seç…", "Bu telefona dosya gönder…", "Bu bilgisayardaki klasör", "Telefondaki bırakma klasörü"],
+    "settings": ["Tüm ayarlar…", "Dil", "Tema", "Yazı boyutu", "Genel görüntü kalitesi", "Yapay zekâ ajanları…", "Güncellemeler", "Tercihleri varsayılana döndür…", "Hakkında"],
+}
+for key, want in expected.items():
+    have = words(win._menus.menus[key])
+    ok = len(have) >= len(want) and all(h.startswith(w) for h, w in zip(have, want))
+    check(f"menu '{key}' holds the approved entries in the approved order", ok, str(have))
+check("quality keeps its five choices and has the general setting", len([a for a in sub_of("view", "Görüntü kalitesi").actions() if not a.isSeparator()]) == 6)
+check("every choice is there: 15 languages, 5 themes, the default quality", len(sub_of("settings", "language").actions()) == 15 and len(sub_of("settings", "theme").actions()) == 5 and len(sub_of("settings", "default.quality").actions()) == 5)
+
+# the menu and Settings read and write the same values
+brain.settings.open("general")
+pump(0.3)
+general = brain.settings._window.pages["general"][1]
+
+
+def pick(key, name, value):
+    win._menus._build(key)
+    next(a for a in sub_of(key, name).actions() if a.objectName() == value).trigger()
+    pump(0.3)
+
+
+pick("settings", "theme", "light")
+check("a theme chosen in the menu: Settings shows it at once", brain.workspace.theme_mode() == "light" and general.rows["theme"].control.currentData() == "light")
+pick("settings", "default.quality", "low")
+check("the default quality chosen in the menu: Settings shows it", general.rows["quality"].control.currentData() == "low")
+brain.workspace.set_scroll_hint(False)
+win._menus._build("view")
+hint = next(a for a in win._menus.menus["view"].actions() if a.objectName() == "scrollhint.menu")
+check("a switch set in Settings shows in the menu", hint.isCheckable() and not hint.isChecked())
+hint.trigger()
+pump(0.2)
+check("... and set in the menu shows in Settings", brain.workspace.scroll_hint() and general.rows["scroll"].control.isChecked())
+win._menus._build("settings")
+row = next(a.defaultWidget() for a in win._menus.menus["settings"].actions() if a.objectName() == "text.size")
+before = brain.workspace.text_size()
+row.plus.click()
+pump(0.4)
+check("the text size row steps the real setting and shows it", brain.workspace.text_size() > before and row.value.text() == f"{brain.workspace.text_size()} %" and general.rows["textsize"].control.currentData() == brain.workspace.text_size())
+row.minus.click()
+pump(0.4)
+brain.settings._window.close()
+
+check("menu words are 11 pt (times the chosen text size) in the bar and the menus", round(QApplication.font("QMenu").pointSizeF()) == 11 and round(win.menuBar().font().pointSizeF()) == 11, f"{QApplication.font('QMenu').pointSizeF()} {win.menuBar().font().pointSizeF()}")
+for mode in ("walnut", "retro", "light", "dark", "system"):
+    brain.workspace.set_theme(mode)
+    pump(0.2)
+    low = []
+    top = win.menuBar()
+    if round(QApplication.font("QMenu").pointSizeF()) != 11 or round(top.font().pointSizeF()) != 11:
+        low.append(("font", QApplication.font("QMenu").pointSizeF(), top.font().pointSizeF()))
+    if any(top.actionGeometry(a).height() < 30 for a in top.actions()):
+        low.append(("bar", [top.actionGeometry(a).height() for a in top.actions()]))
+    for key, menu in win._menus.menus.items():
+        menu.popup(win.mapToGlobal(win.rect().topLeft()))
+        pump(0.1)
+        if round(menu.font().pointSizeF()) != 11:
+            low.append((key, "font", menu.font().pointSizeF()))
+        low += [(key, a.text(), menu.actionGeometry(a).height()) for a in menu.actions() if not a.isSeparator() and menu.actionGeometry(a).height() < 30]
+        menu.hide()
+    check(f"{mode}: the bar and every row are at least 30 px high", not low, str(low[:4]))
+brain.workspace.set_theme("dark")
 
 
 class Tab:
     def __init__(self):
         self.device = Device("MENUPHONE", "device", "X", name="X")
-        self.acts = {k: QAction(k) for k in ("fit.lock", "scrollhint.menu", "audio.toggle")}
+        self.fit = type("F", (), {"refresh_options": lambda self: None})()
+        self.pressed = []
+        self.acts = {k: QAction(k) for k in ("fit.lock", "scrollhint.menu", "audio.toggle", "nav.power", "nav.vol_down", "nav.vol_up")}
+        for k in ("nav.vol_down", "nav.vol_up"):
+            self.acts[k].triggered.connect(lambda _c=False, k=k: self.pressed.append(k))
 
     def action_map(self):
         return self.acts
 
     def menu_entries(self, group):
-        from kasamirror.ports import Action
-        return [(Action(k), a) for k, a in self.acts.items()] if group in ("view", "settings") else []
+        return []
 
 
 win._menus._zoom_action = lambda menu: QAction("zoom", menu)        # (the zoom row itself belongs to a real phone tab)
-win._menus.set_tab(Tab())
-listed = [a.text() for m in win._menus.menus.values() for a in m.actions()]
-check("the aspect lock is in the Görünüm menu again (the same action as its button and shortcut); the other preferences of a phone (scrolling help, sound) are in no menu", "fit.lock" in listed and not set(listed) & {"scrollhint.menu", "audio.toggle"}, str(listed))
+phone = Tab()
+win._menus.set_tab(phone)
+volume = next(a.defaultWidget() for a in win._menus.menus["device"].actions() if a.objectName() == "volume")
+volume.plus.click()
+volume.minus.click()
+check("the volume line presses the phone's own volume keys (the sound switch is a separate entry)", phone.pressed == ["nav.vol_up", "nav.vol_down"] and phone.acts["audio.toggle"] in win._menus.menus["device"].actions() and not phone.acts["audio.toggle"].isChecked())
 win._menus.set_tab(None)
 opener = win._menus._globals["settings.open"]
-check("Ctrl+, still opens Settings", opener.shortcut().toString() == "Ctrl+," and opener in win.actions())
-from kasamirror.arms.workspace.floating import FloatingWindow  # noqa: E402,F401
+check("Ctrl+, still opens Settings, Ctrl+W still closes the tab", opener.shortcut().toString() == "Ctrl+," and opener in win.actions() and win._close_act.shortcut().toString() == "Ctrl+W" and win._close_act in win._menus.menus["device"].actions())
 
-float_menu_bar = __import__("PySide6.QtWidgets", fromlist=["QMenuBar"]).QMenuBar()
+float_menu_bar = QMenuBar()
 own = menus.ActionMenus(float_menu_bar, QWidget(), files=lambda *a: None, settings=lambda *a: None)
+own.set_tab(None)
 own_texts = [a.text() for m in own.menus.values() for a in m.actions()]
-check("a phone's own window: the same four menus without the entries that belong to the main window", list(own.menus) == ["view", "capture", "files", "settings"] and not any(t in own_texts for t in ("Ayrı pencerede aç", "Çoklu görünüm")), str(own_texts[:12]))
+check("a phone's own window: the same five menus without the entries that belong to the main window", list(own.menus) == ["view", "device", "capture", "files", "settings"] and not any(t in own_texts for t in ("Ayrı pencerede aç", "Çoklu görünüm", "Cihazlar", "Sekmeyi kapat")), str(own_texts[:12]))
 codes = ["en", "tr", "de", "fr", "es", "it", "pt-BR", "pl", "nl", "ru", "ar", "ja", "ko", "zh-Hans", "id"]
 clash = []
 for code in codes:

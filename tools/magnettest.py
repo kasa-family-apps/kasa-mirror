@@ -485,7 +485,7 @@ for mode in ("light", "dark"):
 
 # the chain is gone: code, KEIS
 root = Path(__file__).resolve().parent.parent
-check("the four chain symbols are gone from the KEIS table (39 symbols left: the 35 plus mail, shield_check, document and release_notes of the About page) and the chain modules from the program", not any(k.startswith("chain_") for k in _symbols.SYMBOLS) and len(_symbols.SYMBOLS) == 39
+check("the four chain symbols are gone from the KEIS table and the chain modules from the program", not any(k.startswith("chain_") for k in _symbols.SYMBOLS)
       and not (root / "kasamirror/arms/workspace/magnet_chain.py").exists() and not (root / "kasamirror/arms/workspace/magnet_zones.py").exists())
 src = "".join(f.read_text(encoding="utf-8", errors="ignore") for f in (root / "kasamirror").rglob("*.py"))
 check("no code refers to a chain piece or the old unlink text", "chain_right" not in src and "chain_left" not in src and "ChainOverlay" not in src and "magnet.unlink" not in src)

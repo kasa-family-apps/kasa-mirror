@@ -123,7 +123,7 @@ def snapshot():
     """Every widget that shows text, on a visible window: {id: (widget, point size)}."""
     out = {}
     for w in app.allWidgets():
-        if isinstance(w, QWidget) and w.window().isVisible() and w.font().pointSizeF() > 0 and (isinstance(w, TEXT) or w.metaObject().className() in ("QTabBar", "QMenuBar", "QLineEdit", "QTreeWidget", "QListWidget")):
+        if isinstance(w, QWidget) and w.objectName() != "qt_menubar_ext_button" and w.window().isVisible() and w.font().pointSizeF() > 0 and (isinstance(w, TEXT) or w.metaObject().className() in ("QTabBar", "QMenuBar", "QLineEdit", "QTreeWidget", "QListWidget")):
             out[id(w)] = (w, w.font().pointSizeF())
     return out
 

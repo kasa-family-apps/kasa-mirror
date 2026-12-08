@@ -14,7 +14,7 @@ from PySide6.QtCore import QObject, QRect, Signal
 from PySide6.QtGui import QTransform
 
 from ...host import save_places
-from ...ports import Action, PhoneLinkPort, tr
+from ...ports import Action, PhoneLinkPort, agent_acting, tr
 from .delivery import deliver
 from .feedback import show_feedback
 from .overlay import SnipOverlay
@@ -38,6 +38,10 @@ class CaptureFeature(QObject):
         self._region = True
         self._overlay = None
         self._feedback = ()                         # the flash and the notice that are showing (kept only so they are not collected early)
+        self._copy = True                           # to the clipboard too (not for a capture an agent made unasked)
+        self._area = None                           # (x, y, w, h) as 0..1 of the picture, set by take_area: the part to cut without the mouse
+        self.finished_count = 0                     # how many captures were completed (an agent waits for this to grow)
+        self.last_path = ""                         # the file of the last completed capture ("" when it was only copied)
 
     def take(self, region: bool):
         """region=True lets the user cut a part out, False takes the whole screen."""
@@ -45,8 +49,17 @@ class CaptureFeature(QObject):
             return
         self._busy = True
         self._region = region
+        self._copy = not agent_acting.now
         self.message.emit(tr("capture.taking"), 8000)
         self._grabber.grab(self._serial, self._helper)
+
+    def take_area(self, area: "tuple | None", copy: bool = True) -> None:
+        """The same as the person's screenshot or snip, with the part given as numbers instead of dragged with the mouse (None: the whole screen)."""
+        if self._busy:
+            return
+        self._area = area
+        self.take(area is not None)
+        self._copy = copy
 
     def _on_grabbed(self, image, error, png=None):
         self._busy = False
@@ -57,6 +70,17 @@ class CaptureFeature(QObject):
         if rotation:                     # cut what the user sees, in the orientation they see it
             image = image.transformed(QTransform().rotate(rotation))
             png = None                   # no longer the picture the phone compressed
+        if self._area is not None:                                                   # cut by numbers: the rectangle, 0..1 of the picture as the person sees it
+            ax, ay, aw, ah = self._area
+            self._area = None
+            cut = QRect(round(ax * image.width()), round(ay * image.height()), round(aw * image.width()), round(ah * image.height())).intersected(image.rect())
+            if cut.isEmpty():
+                self.message.emit(tr("capture.cancelled"), 3500)
+                return
+            pr = self._picture_rect()
+            shown = QRect(pr.x() + round(ax * pr.width()), pr.y() + round(ay * pr.height()), round(aw * pr.width()), round(ah * pr.height()))
+            self._finish(image.copy(cut), shown)
+            return
         if not self._region:
             self._finish(image, self._picture_rect(), png)
             return
@@ -76,7 +100,9 @@ class CaptureFeature(QObject):
         if image is None:
             self.message.emit(tr("capture.cancelled"), 3500)
             return
-        result = deliver(image, self._title, png)
+        result = deliver(image, self._title, png, self._copy)
+        self.last_path = str(result.path) if result.path is not None else ""
+        self.finished_count += 1
         self.message.emit(result.message, 3500)       # the screenshot is already made from the phone's own picture here: what follows is only drawn over the window
         if not result.done:
             return                                    # neither copied nor saved: no flash and no notice that would say otherwise

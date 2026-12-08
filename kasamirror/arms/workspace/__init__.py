@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QApplication
 
 from ...ports import Action, CanvasPort, Device, LanguagePort, LegalPort, PhoneLinkPort
 from . import window_layout as wl
+from . import menu_prefs
 from .app_icon import app_icon
 from .device_cards import DeviceCards
 from .device_list_edit import DismissedDevices, SeenConnections
@@ -43,6 +44,7 @@ class WorkspaceArm(QObject):
     files_requested = Signal(str, str)   # the user asked for the file window (mode, serial)
     settings_requested = Signal(str, str)   # the user asked for the Settings window (category)
     files_dropped = Signal(str, str, list)   # files dropped on a phone: (phone serial, source, paths)
+    preferences_changed = Signal()       # a switch of the whole program changed somewhere, or another phone is in front
     refresh_requested = Signal()         # the Yenile key of the device list: read the devices and their states again (nothing is reconnected)
 
     def __init__(self, language: LanguagePort | None = None, legal: LegalPort | None = None):
@@ -65,6 +67,9 @@ class WorkspaceArm(QObject):
         self.window.files_dropped.connect(self.files_dropped)
         self.window.settings_requested.connect(self.settings_requested)
         self.window.open_changed.connect(self._share_open)
+        self.window.front_changed.connect(self.preferences_changed)
+        lock_setting.changed.connect(lambda _on: self.preferences_changed.emit())
+        scroll_hint_setting.changed.connect(lambda _on: self.preferences_changed.emit())
 
     @staticmethod
     def prepare_app(app):
@@ -88,6 +93,16 @@ class WorkspaceArm(QObject):
         self.look = Look(app)
 
     # ---- what the Settings window reads and sets ---------------------------------------------------------------------
+
+    def sync_switches(self):
+        """Every open phone's switches (menu entry and toolbar button) say what is set now."""
+        for tab in self.window._every_tab():
+            menu_prefs.sync(tab)
+
+    def set_menu_hooks(self, hooks, changed, ask_reset):
+        """The menus reach the same settings through the same hooks as the Settings window (menu_prefs.py)."""
+        menu_prefs.provide(hooks, changed, ask_reset)
+        self.window.refresh_menus()
 
     @staticmethod
     def aspect_lock() -> bool:
@@ -181,7 +196,8 @@ class WorkspaceArm(QObject):
                 pass
 
     def theme_mode(self) -> str:
-        return self.look.mode
+        look = getattr(self, "look", None)
+        return look.mode if look is not None else DEFAULT
 
     def set_theme(self, mode: str):
         self.look.choose(mode)
@@ -239,6 +255,18 @@ class WorkspaceArm(QObject):
         self._refresh_pending = True
         self._push_devices()
         self.refresh_requested.emit()
+
+    def known_devices(self) -> list[Device]:
+        """The phones the device list shows now."""
+        return list(self._devices)
+
+    def open_device(self, device: Device):
+        """As "Yansıt" on that phone's card does."""
+        self.window._open_single(device)
+
+    def close_view(self, serial: str):
+        """Close that phone's tab, grid cell or window."""
+        self.window._close_phone_view(serial)
 
     def set_devices(self, devices: list[Device]):
         self._all = list(devices)

@@ -10,7 +10,8 @@ published (a release is only added at the top, never rewritten for style)."""
 from __future__ import annotations
 
 RELEASES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-    ("1.1.0", "", ("magnetic", "files", "ratio_menu", "text_size", "about", "updates")),
+    ("1.2.0", "", ("agents", "clipboard", "captures", "menus", "quality", "window_fit", "icon", "standalone_removal")),
+    ("1.1.0", "2026-12-03", ("magnetic", "files", "ratio_menu", "text_size", "about", "updates")),
     ("1.0.0", "2026-12-02", ("mirror", "wireless", "phones", "picture", "control", "sound", "capture", "transfer", "looks", "free")),
 )
 

@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 KASA Family Apps (Emre Doğan)
 """The resolution the user picks for one phone: Full (default), High, Medium, Low, or Otomatik (autoquality.py: it follows the picture size). A lower level asks the phone's server to send a smaller
-picture (its longest side is limited), which older and weaker phones can encode much faster. Each phone remembers its own choice;
-only that phone's connection restarts when it changes."""
+picture (its longest side is limited), which older and weaker phones can encode much faster. A phone either has a choice of its own, which it keeps, or follows
+the general setting, also while it is connected. Only the connection of a phone whose size changes restarts."""
 from __future__ import annotations
 
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QObject, QSettings, Signal
 
 from ...host import device_prefs, userdata
 from ...ports import Action, PhoneLinkPort
@@ -15,6 +15,20 @@ LEVELS = {"full": 0, "high": 1920, "medium": 1280, "low": 960}      # name -> lo
 DEFAULT = "full"                                                       # what a phone that nobody chose for gets in an installation that already had settings
 AUTO = "auto"                                                          # not a fixed size: autoquality.py follows the picture
 PREF = "resolution"
+FOLLOW = "general"                                                     # the menu entry "use the general setting" (kept as no choice at all)
+
+
+class _Changes(QObject):
+    chosen = Signal(str)                       # this phone's own choice changed (its serial)
+
+
+class _Check(QObject):
+    on = Signal(bool)                          # puts the check mark on one menu entry from outside
+
+
+changes = _Changes()
+_open: dict[str, dict] = {}                    # serial -> the connected phone: its link, watcher, applied level and menu marks
+_marking = False                               # a check mark is being set from here: it is not a choice of the user
 
 
 def default_level() -> str:
@@ -37,6 +51,9 @@ def set_default_level(value: str) -> None:
         s = QSettings(str(userdata.settings_file()), QSettings.Format.IniFormat)
         s.setValue("resolution/default", value)
         s.sync()
+        for serial in list(_open):
+            if not own_choice(serial):
+                _apply(serial)                        # a connected phone that follows the general setting changes at once
 
 
 def choices() -> tuple:
@@ -44,9 +61,49 @@ def choices() -> tuple:
     return ((AUTO, "quality.auto"), ("full", "quality.full"), ("high", "quality.high"), ("medium", "quality.medium"), ("low", "quality.low"))
 
 
-def saved_level(serial: str) -> str:
+def own_choice(serial: str) -> str:
+    """What the user chose for this phone, or "" when it follows the general setting."""
     value = device_prefs.get(serial, PREF, "")
-    return value if value in LEVELS or value == AUTO else default_level()
+    return value if value in LEVELS or value == AUTO else ""
+
+
+def saved_level(serial: str) -> str:
+    """The level this phone is shown with: its own choice, else the general setting."""
+    return own_choice(serial) or default_level()
+
+
+def set_choice(serial: str, value: str) -> None:
+    """This phone's own choice ("" = follow the general setting): kept, applied if the phone is connected, and shown by its menu."""
+    global _marking
+    if value and value not in LEVELS and value != AUTO:
+        return
+    device_prefs.put(serial, PREF, value)
+    phone = _open.get(serial)
+    if phone is not None:
+        _apply(serial)
+        _marking = True
+        try:
+            phone["marks"][value or FOLLOW].on.emit(True)
+        finally:
+            _marking = False
+    changes.chosen.emit(serial)
+
+
+def _apply(serial: str) -> None:
+    """Give a connected phone the level that holds for it now, when that is another one than it has."""
+    phone = _open[serial]
+    level = saved_level(serial)
+    if level == phone["level"]:
+        return
+    phone["level"] = level
+    link, auto = phone["link"], phone["auto"]
+    if level == AUTO:
+        if auto is not None:
+            auto.activate(first_guess(serial))
+        return
+    if auto is not None:
+        auto.deactivate()
+    link.set_max_size(LEVELS[level])                 # only this phone's connection restarts
 
 
 def first_guess(serial: str) -> int:
@@ -74,26 +131,24 @@ def apply_saved(link: PhoneLinkPort) -> str:
 
 
 def actions(link: PhoneLinkPort, auto: "autoquality.AutoQuality | None" = None) -> list[Action]:
-    """Five radio-style menu entries (View menu): the four fixed sizes and Otomatik; the one this phone remembered is checked."""
-    current = saved_level(link.serial)
+    """Radio-style menu entries (View menu): the general setting, the four fixed sizes and Otomatik; what this phone has is checked."""
+    serial = link.serial
+    own = own_choice(serial)
+    marks = {name: _Check() for name in (FOLLOW, *LEVELS, AUTO)}
+    phone = _open[serial] = {"link": link, "auto": auto, "level": saved_level(serial), "marks": marks}
+    stopped = getattr(link, "stopped", None)
+    if stopped is not None:
+        stopped.connect(lambda _reason, s=serial, p=phone: _open.pop(s, None) if _open.get(s) is p else None)
 
-    def chose(level: str):
+    def chose(name: str):
         def on(checked: bool):
-            if not checked:
-                return                                   # the entry that lost its check mark: nothing to do
-            device_prefs.put(link.serial, PREF, level)
-            if level == AUTO:
-                if auto is not None:
-                    auto.activate(first_guess(link.serial))
-                return
-            if auto is not None:
-                auto.deactivate()
-            link.set_max_size(LEVELS[level])             # only this phone's connection restarts
+            if checked and not _marking:                 # (the entry that lost its mark, or a mark set from here: nothing to do)
+                set_choice(serial, "" if name == FOLLOW else name)
         return on
 
     out = []
-    for n, level in enumerate((*LEVELS, AUTO)):
-        out.append(Action(f"quality.{level}", "quality.auto_tip" if level == AUTO else "quality.tip", where="menu", order=40 + n, group="view",
-                          checkable=True, checked=level == current, on_toggle=chose(level),
-                          separator_before=n == 0, exclusive_group="quality"))
+    for n, name in enumerate((FOLLOW, *LEVELS, AUTO)):
+        tip = "quality.general_tip" if name == FOLLOW else "quality.auto_tip" if name == AUTO else "quality.tip"
+        out.append(Action(f"quality.{name}", tip, where="menu", order=39 + n, group="view", checkable=True, checked=name == (own or FOLLOW),
+                          on_toggle=chose(name), checked_signal=marks[name].on, separator_before=n == 0, exclusive_group="quality"))
     return out

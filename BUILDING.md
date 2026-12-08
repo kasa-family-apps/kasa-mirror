@@ -58,6 +58,8 @@ powershell -ExecutionPolicy Bypass -File packaging\build_installer.ps1
 powershell -ExecutionPolicy Bypass -File packaging\msix\build_msix.ps1
 ```
 
+Version 1.2.0 adds the `kasamirror` command alias and local agent tools. A developer-mode registration of the unpacked MSIX has been used to check the alias; this is not installation or certification of the Store-signed package. The latter must be checked separately. Do not treat a local registration as Store acceptance.
+
 ### Run from source
 
 After the first two build steps:
@@ -111,15 +113,17 @@ py tools\nophone.py architecture_check languagetest
 
 Without names, `nophone.py` runs its whole phone-free list (some checks depend on the computer's fonts and display or need `requirements-dev.txt`). Scripts that need a real device are listed as not run; start them only on purpose, with the device owner's permission.
 
+Relevant phone-free checks include `agenttest`, `integrationstest`, `agentfilestest`, `agentlooktest`, `menusynctest`, `menupolishtest`, `installercheck`, `uninstalldatatest`, `privacytest` and `privacypagetest`. The separate `agentphonetest`, `clipboardtest`, `qualitytest` and `autoqualitytest` require a real phone; do not run them as phone-free tests. Check the current runner's supported list before running named checks. These names do not constitute a passing result.
+
 ## 7. Automatic build
 
-`.github/workflows/build-setup.yml` is a manually started workflow that builds the Setup on a GitHub Windows runner and keeps it as a temporary artifact (7 days). It publishes no release and, signs nothing and uses no secret unless the optional signing settings described in section 8 are present. The workflow has not been run yet.
+`.github/workflows/build-setup.yml` is a manually started workflow that builds the Setup on a GitHub Windows runner and keeps it as a temporary artifact (7 days). It publishes no release, signs nothing and uses no secret. The workflow has not been run yet.
 
 ## 8. Signing
 
 The recommended Windows release is the **Microsoft Store edition**: the Store signs its own package after certification. A standalone Setup (`KASA-Mirror-Setup.exe`) is also published on GitHub Releases, with the same version and features; it is **unsigned**, is never presented as signed, and is published with its SHA-256 checksum. The project applied to the free code-signing programme of the SignPath Foundation, which declined the application on 3 December 2026 (insufficient public recognition); no paid signing service will be used. Local build output is not an official release. Certificates and private keys must never be committed.
 
-The workflow `.github/workflows/build-setup.yml` has a second job, `sign`, that is kept for a possible future signing service and is not used (the SignPath Foundation declined the project on 3 December 2026). It takes the artifact built by the first job on a GitHub-hosted runner, submits it with the SignPath GitHub action and keeps the signed result as an artifact of the same run. It needs the repository variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG` and `SIGNPATH_SIGNING_POLICY_SLUG` and the secret `SIGNPATH_API_TOKEN`; without them the job stops and nothing is signed. The SignPath artifact configuration expects the ZIP of the unsigned artifact (`KASA-Mirror-Setup.exe` and `SHA256SUMS.txt`) and signs `KASA-Mirror-Setup.exe`. Every signing request needs manual approval in SignPath.
+The workflow `.github/workflows/build-setup.yml` builds and tests the unsigned Setup only; it has no signing step and needs no secret.
 
 ## 9. Licences
 

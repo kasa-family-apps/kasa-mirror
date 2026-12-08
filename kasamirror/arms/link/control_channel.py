@@ -35,6 +35,15 @@ class ControlChannel:
     def screenshot(self, request: int) -> bool:
         return self._send(wire.pack_screenshot(request))
 
+    def clipboard(self, request: int, op: int, text: str) -> bool:
+        return self._send(wire.pack_clipboard(request, op, text))
+
+    def tree(self, request: int) -> bool:
+        return self._send(wire.pack_tree(request))
+
+    def apps(self, request: int) -> bool:
+        return self._send(wire.pack_apps(request))
+
     def screen_timeout(self, request: int, op: int, value: int, expected: int) -> bool:
         return self._send(wire.pack_timeout(request, op, value, expected))
 

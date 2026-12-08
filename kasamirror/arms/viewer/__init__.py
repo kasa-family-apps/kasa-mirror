@@ -42,6 +42,20 @@ class ViewerArm:
         quality.set_default_level(value)
 
     @staticmethod
+    def phone_choice(serial: str) -> str:
+        """This phone's own resolution, or "" when it follows the general setting."""
+        return quality.own_choice(serial)
+
+    @staticmethod
+    def set_phone_choice(serial: str, value: str) -> None:
+        quality.set_choice(serial, value)
+
+    @staticmethod
+    def phone_choice_changes():
+        """A signal (serial) sent when a phone's own choice changes."""
+        return quality.changes.chosen
+
+    @staticmethod
     def level_choices() -> tuple:
         return quality.choices()
 

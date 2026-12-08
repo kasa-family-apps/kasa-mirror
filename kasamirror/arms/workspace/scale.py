@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QApplication
 
 from ...host import windows
 from ...ports import textsize
+from .menu_size import FONT_PT as MENU_PT
 from .window_memory import load_text_size, save_text_size
 from .window_place import watch_windows as screen_keeper
 
@@ -66,8 +67,8 @@ def apply_system_text_scale(app: QApplication) -> int:
     percent = _last = effective_percent()
     if percent != 100 or _applied:
         app.setFont(_scaled(_originals[""], percent))
-        _scale_class_fonts(app, percent)
         _applied = True
+    _scale_class_fonts(app, percent)                  # (always: the menus have a size of their own)
     return percent
 
 
@@ -76,14 +77,16 @@ def _scale_class_fonts(app: QApplication, percent: int) -> None:
     at the start, scaled."""
     for cls in _CLASS_FONTS:
         if cls in _originals:
-            app.setFont(_scaled(_originals[cls], percent), cls)
+            font = QFont(_originals[cls])
+            if cls in ("QMenu", "QMenuBar"):
+                font.setPointSizeF(MENU_PT)
+            app.setFont(_scaled(font, percent), cls)
 
 
 def reapply_class_fonts(app: QApplication) -> None:
     """After the style was set (Qt resets the class fonts then): scale them again."""
-    percent = effective_percent()
-    if (percent != 100 or _applied) and _originals:
-        _scale_class_fonts(app, percent)
+    if _originals:
+        _scale_class_fonts(app, effective_percent())
 
 
 def choose(percent: int) -> bool:

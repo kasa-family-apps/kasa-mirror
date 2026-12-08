@@ -139,6 +139,18 @@ def centred(size: QSize, free: QRect) -> QPoint:
     return QPoint(free.x() + (free.width() - size.width()) // 2, free.y() + (free.height() - size.height()) // 2)
 
 
+START = QSize(680, 950)             # the first window ever (owner's reference)
+SMALLEST = QSize(430, 640)          # the device list is not made smaller than this (owner's reference width)
+WIDEST_MINIMUM = 560
+TITLE_ROOM = 32                     # the window's own title bar, which the sizes above do not count
+
+
 def start_size(free: QRect) -> QSize:
-    """The first window ever: roomy but never the whole screen (about 640 x 760, at most 80 % of the free area)."""
-    return QSize(min(640, round(free.width() * COMFORT)), min(760, round(free.height() * COMFORT)))
+    """The first window ever: about 680 x 950, never past the free area of its screen."""
+    return QSize(min(START.width(), free.width() - 2 * MARGIN), min(START.height(), free.height() - 2 * MARGIN - TITLE_ROOM))
+
+
+def list_minimum(free: QRect, menubar_width: int, height: int = 0) -> QSize:
+    """The smallest window while the device list is in front: wide enough for the menu titles (very wide words only up to WIDEST_MINIMUM: the bar then offers the rest itself),
+    never past a small screen."""
+    return QSize(min(max(SMALLEST.width(), min(menubar_width, WIDEST_MINIMUM)), free.width() - 2 * MARGIN), min(max(SMALLEST.height(), height), free.height() - 2 * MARGIN - TITLE_ROOM))

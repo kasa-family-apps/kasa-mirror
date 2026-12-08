@@ -179,6 +179,9 @@ begin
 end;""",
     "CurUninstallStepChanged": """procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
+  // (here, not before the question: also a helper an agent program started while the window was open is closed before the files are deleted)
+  if CurUninstallStep = usUninstall then
+    if AgentHelpers(ExpandConstant('{app}'), True) > 0 then Sleep(800);
 #ifndef TESTUSER
   // (the isolated test build shares the data folder with the real app, so it never removes it)
   if CurUninstallStep = usPostUninstall then
@@ -242,8 +245,12 @@ def uninstall_findings(text):
     helper = (PK / "uninstall_data.iss").read_text(encoding="utf-8-sig")
     if code.count("RemoveTempDownloads(GetEnv('TEMP'));") != 1:
         bad.append("temporary download cleanup missing, repeated or pointed elsewhere")
-    if re.findall(r"\.Terminate\(", code + helper) != [".Terminate("] or re.findall(r"OwnProcesses\([^;]*?, True\)", code + helper) != ["OwnProcesses(Folder, 'adb.exe', True)"]:
-        bad.append("something other than the app's own adb would be closed")
+    # only two things are ever closed: the adb of the app's own folder, and the windowless agent helpers of the app's own program file
+    helpers = _body(helper, "AgentHelpers")
+    narrow = "(CompareText(Path, AddBackslash(Folder) + 'KASA Mirror.exe') = 0) and ((Pos(' --agent-mcp ', Line) > 0) or (Pos(' --agent ', Line) > 0))"
+    if (re.findall(r"\.Terminate\(", code + helper) != [".Terminate("] * 2 or re.findall(r"OwnProcesses\([^;]*?, True\)", code + helper) != ["OwnProcesses(Folder, 'adb.exe', True)"]
+            or helpers.count(narrow) != 1 or set(re.findall(r"AgentHelpers\(([^;]*?), True\)", code)) != {"ExpandConstant('{app}')"}):
+        bad.append("something other than the app's own adb or agent helpers would be closed")
     code += helper
     deleting = re.findall(r"\b(DelTree|DeleteFile|RemoveDir|DelayDeleteFile|RestartReplace|RegDeleteKeyIncludingSubkeys|RegDeleteValue|RegDeleteKeyIfEmpty)\s*\(([^;)]*)", code)
     expected_deleting = [("DeleteFile", "Acceptance"), ("RemoveDir", "Folder"), ("DeleteFile", "Candidate"), ("DeleteFile", "Manifest"), ("RemoveDir", "Folder"),
@@ -269,13 +276,13 @@ check("uninstall and clean-up safety: the four functions, allowlisted data delet
 code_now = section(iss, "Code")
 check("silent removal without /KASAUI asks nothing (unchanged line)", "if UninstallSilent() and not HasParam('/KASAUI') then Exit;" in code_now)
 check("every removal deletes the app's own data: no keep choice, no check box, no switch needed", not re.search(r"KeepData|DeleteData|TNewCheckBox|DELETEUSERDATA", iss) and "CustomMessage('UninstallData')" in code_now)
-check("a running KASA Mirror stops the removal before anything is removed", code_now.index("OwnProcesses(ExpandConstant('{app}'), 'KASA Mirror.exe', False) > 0") < code_now.index("if UninstallSilent() and not HasParam('/KASAUI') then Exit;"))
+check("a running KASA Mirror stops the removal before anything is removed", code_now.index("OwnProcesses(ExpandConstant('{app}'), 'KASA Mirror.exe', False) > AgentHelpers(ExpandConstant('{app}'), False)") < code_now.index("if UninstallSilent() and not HasParam('/KASAUI') then Exit;"))
 check("uninstaller entry still runs the one-window flow (/SILENT /KASAUI)", "/SILENT /KASAUI" in code_now)
 # 5c. deliberately broken scripts are caught (each change below would be a real harm, so each must be reported)
 BROKEN = {
     "an extra DelTree of the Documents folder": lambda x: x.replace("RemoveAppUserData(UserDataDir());", "RemoveAppUserData(UserDataDir());\n    DelTree(ExpandConstant('{userdocs}'), True, True, True);", 1),
     "temporary downloads looked for in the whole profile": lambda x: x.replace("RemoveTempDownloads(GetEnv('TEMP'));", "RemoveTempDownloads(GetEnv('USERPROFILE'));", 1),
-    "another program closed by the uninstaller": lambda x: x.replace("'KASA Mirror.exe', False) > 0", "'other.exe', True) > 0", 1),
+    "another program closed by the uninstaller": lambda x: x.replace("'KASA Mirror.exe', False) > AgentHelpers", "'other.exe', True) > AgentHelpers", 1),
     "the user-data folder pointing at the whole profile": lambda x: x.replace("ExpandConstant('{localappdata}\\KASA Mirror')", "ExpandConstant('{userprofile}')", 1),
     "an [UninstallDelete] entry for the Pictures folder": lambda x: x + '\n[UninstallDelete]\nType: filesandordirs; Name: "{userpictures}"\n',
     "a [Registry] entry": lambda x: x + '\n[Registry]\nRoot: HKLM; Subkey: "Software\\Other"; ValueType: string; ValueName: "x"; ValueData: "y"\n',

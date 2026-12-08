@@ -6,14 +6,17 @@ import android.net.LocalServerSocket;
 import android.net.LocalSocket;
 import android.os.Build;
 
+import dev.kasamirror.server.apps.AppsArm;
 import dev.kasamirror.server.audio.AudioArm;
 import dev.kasamirror.server.awake.ScreenTimeoutArm;
+import dev.kasamirror.server.clipboard.ClipboardArm;
 import dev.kasamirror.server.control.ControlArm;
 import dev.kasamirror.server.platform.SystemContext;
 import dev.kasamirror.server.ports.Options;
 import dev.kasamirror.server.rotation.RotationArm;
 import dev.kasamirror.server.screenshot.ScreenshotArm;
 import dev.kasamirror.server.security.Security;
+import dev.kasamirror.server.tree.TreeArm;
 import dev.kasamirror.server.video.VideoArm;
 
 import java.io.BufferedOutputStream;
@@ -28,7 +31,7 @@ import java.nio.charset.StandardCharsets;
  *   1. security : read the session token, accept only a client that proves it knows it
  *   2. control  : start listening for touch, key and text messages from the PC
  *                 (when the PC asks through control: rotation reads and writes the two rotation settings, screenshot makes one
- *                 full-size picture, awake reads and sets the screen timeout; each does nothing until asked)
+ *                 full-size picture, awake reads and sets the screen timeout, clipboard reads or writes the clipboard text, tree lists the controls of the screen, apps lists the launchable apps; each does nothing until asked)
  *   3. audio    : on the PC's request, capture the phone's sound output on its own thread (never needed for the video)
  *   4. video    : capture the display and stream H.264 until the PC leaves
  *
@@ -69,7 +72,7 @@ public final class Server {
                 writeDeviceName(out);
                 AudioArm audio = new AudioArm(out);
                 ControlArm.start(client, opt.displayId, audio, new RotationArm(out), new ScreenshotArm(out, opt.displayId),
-                        new ScreenTimeoutArm(out));
+                        new ScreenTimeoutArm(out), new ClipboardArm(out), new TreeArm(out), new AppsArm(out));
                 try {
                     VideoArm.stream(opt, out);
                 } finally {

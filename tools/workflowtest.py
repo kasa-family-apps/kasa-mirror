@@ -63,9 +63,6 @@ def findings(text: str) -> list[str]:
     for needed in ("build-ffmpeg.ps1", "server\\build.ps1", "installercheck.py --compile", "SHA256", "if-no-files-found: error", "timeout-minutes", "persist-credentials: false", "retention-days: 7"):
         if needed not in text:
             bad.append(f"missing: {needed}")
-    sign = re.search(r"if: \$\{\{ inputs\.sign \}\}.*?exit 1", text, re.S)
-    if not sign or "not set up" not in sign.group(0):
-        bad.append("the signing choice must stop the run with an explanation until signing exists")
     if re.search(r"(?m)^\s*if:.*(always\(\)|failure\(\))", text):
         bad.append("a step that runs after a failure could hide it (always()/failure())")
     return bad
@@ -92,7 +89,6 @@ BROKEN = {
     "the checks removed": lambda t: t.replace("python tools/nophone.py --ci", "echo skipped", 1),
     "a second step allowed to fail": lambda t: t.replace("run: python tools/nophone.py --ci", "continue-on-error: true\n        run: python tools/nophone.py --ci", 1),
     "a step that runs after failures": lambda t: t.replace("      - name: Checksum\n", "      - name: Checksum\n        if: always()\n", 1),
-    "the signing choice silently ignored": lambda t: t.replace("exit 1", "exit 0", 1),
     "the artifact allowed to be empty": lambda t: t.replace("if-no-files-found: error", "if-no-files-found: ignore", 1),
 }
 for what, mutate in BROKEN.items():

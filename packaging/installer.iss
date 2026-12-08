@@ -3,7 +3,7 @@
 ; KASA Mirror installer (Inno Setup 6: free, including commercial use). Build with packaging\build_installer.ps1
 #define AppName "KASA Mirror"
 #ifndef AppVersion
-#define AppVersion "1.1.0"
+#define AppVersion "1.2.0"
 #endif
 #ifdef TESTUSER
 ; The isolated test build never shares a Start menu / desktop / Apps entry name with the real app.
@@ -104,8 +104,14 @@ Name: "{autoprograms}\{#ShortcutName}"; Filename: "{app}\KASA Mirror.exe"; AppUs
 Name: "{autodesktop}\{#ShortcutName}"; Filename: "{app}\KASA Mirror.exe"; AppUserModelID: "KASA.Mirror"; Tasks: desktopicon
 
 [Run]
+; The `kasamirror` command (a command file in {app}\bin and that folder on the user's own PATH), also for a scripted install.
+Filename: "{app}\KASA Mirror.exe"; Parameters: "--command-add"; Flags: runhidden waituntilterminated
 ; Shown at the end of Setup and ticked by default; unticked = the app is not started; silent installs never start it.
 Filename: "{app}\KASA Mirror.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+; Before the program's files go: the command and PATH entry added above, and what the program added to agent programs (only that).
+Filename: "{app}\KASA Mirror.exe"; Parameters: "--uninstall-cleanup"; Flags: runhidden waituntilterminated; RunOnceId: "KasaMirrorCleanup"
 
 [Messages]
 ; Corrections of Inno's own language files for THIS installer (the files in the Inno folder are not touched): a language prefix
@@ -738,7 +744,7 @@ var
   Y, BtnW, FormW: Integer;
 begin
   // an open program would keep its files and write its settings again after they are removed
-  if OwnProcesses(ExpandConstant('{app}'), 'KASA Mirror.exe', False) > 0 then
+  if OwnProcesses(ExpandConstant('{app}'), 'KASA Mirror.exe', False) > AgentHelpers(ExpandConstant('{app}'), False) then
   begin
     Log('KASA Mirror is running: nothing was removed.');
     if not UninstallSilent() or HasParam('/KASAUI') then MsgBox(CustomMessage('AppRunning'), mbError, MB_OK);
@@ -794,8 +800,18 @@ begin
   end;
 end;
 
+// An update or reinstall: the windowless agent helpers hold the program's file and are closed first.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if AgentHelpers(ExpandConstant('{app}'), True) > 0 then Sleep(800);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
+  // (here, not before the question: also a helper an agent program started while the window was open is closed before the files are deleted)
+  if CurUninstallStep = usUninstall then
+    if AgentHelpers(ExpandConstant('{app}'), True) > 0 then Sleep(800);
 #ifndef TESTUSER
   // (the isolated test build shares the data folder with the real app, so it never removes it)
   if CurUninstallStep = usPostUninstall then

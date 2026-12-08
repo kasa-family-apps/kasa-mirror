@@ -101,7 +101,7 @@ show(0)
 win._menus._globals["multi.toggle"].trigger()
 pause(0.3)
 note = win.multi._note
-check("no phone at all: the grid shows a short note, nothing is asked for", win._multi_on and note.isVisibleTo(win.multi) and note.text() == tr("multi.empty") and not asked, note.text())
+check("no phone at all: the grid shows a short note, nothing is asked for", win._multi_on and note.isVisibleTo(win.multi) and note.state.text() == tr("multi.state_none") and not asked, note.state.text())
 win.set_multi(False)
 
 # fit: 15 languages x 3 widths

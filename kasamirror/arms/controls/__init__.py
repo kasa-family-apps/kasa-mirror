@@ -5,6 +5,7 @@ its suckers, each with one job:
 
   navigation       back, home, recent apps, power, volume
   phone_rotation   portrait and landscape of the phone itself
+  clipboard        the phone's clipboard text to this computer, when asked
   awake_keeper     no connected phone's screen switches off by itself while the Settings switch is on (given back afterwards)
 """
 from __future__ import annotations
@@ -15,6 +16,7 @@ from weakref import WeakValueDictionary
 from ...host import device_prefs
 from ...ports import Action, Device, PhoneLinkPort, hardware_serial
 from .awake_keeper import AwakeKeeper
+from .clipboard import PhoneClipboard
 from .navigation import navigation_actions
 from .phone_rotation import PENDING, ConnectedRotationLink, PhoneRotation
 
@@ -25,9 +27,11 @@ class ControlsFeature:
     def __init__(self, link: PhoneLinkPort, rotation: PhoneRotation):
         self._link = link
         self.rotation = rotation
+        self.clipboard = PhoneClipboard(link)
+        self.message = self.clipboard.message
 
     def actions(self) -> list[Action]:
-        return navigation_actions(self._link) + self.rotation.actions()
+        return navigation_actions(self._link) + self.rotation.actions() + self.clipboard.actions()
 
     def close(self) -> None:
         """This phone's tab or the program closes: what the controls changed on the phone is given back (rotation settings)."""

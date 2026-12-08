@@ -176,8 +176,8 @@ check("theme and the two window switches apply at once", state["theme"] == "dark
 check("the scrolling help text is the owner's wording", page("general").rows["scroll"].desc.text() == "Boşluk tuşuna basılı tutarak sürükleyin veya fare tekerleğini çevirin", page("general").rows["scroll"].desc.text())
 q = page("general").rows["quality"]
 items = [q.control.itemText(i) for i in range(q.control.count())]
-check("'Varsayılan görüntü kalitesi' with all five choices in the owner's order", q.title.text() == "Varsayılan görüntü kalitesi" and items == ["Otomatik (önerilen)", "Tam (en keskin)", "Yüksek", "Orta", "Düşük (en akıcı)"], str(items))
-check("the explanation says what really happens (next opening, own choice kept)", "bir sonraki açılışında" in q.desc.text() and "kendi seçimini korur" in q.desc.text())
+check("'Genel görüntü kalitesi' with all five choices in the owner's order", q.title.text() == "Genel görüntü kalitesi" and items == ["Otomatik (önerilen)", "Tam (en keskin)", "Yüksek", "Orta", "Düşük (en akıcı)"], str(items))
+check("the explanation says who uses it", q.desc.text() == "Kendi seçimi olmayan telefonlar bunu kullanır.", q.desc.text())
 chosen = []
 for level in ("full", "high", "medium", "low", "auto"):
     choose(q.control, level)
@@ -466,8 +466,8 @@ brain.settings.open = lambda p="general", part="": opened_at.append((p, part))
 bar = {a.text().replace("&", ""): a.menu() for a in brain.workspace.window.menuBar().actions()}
 brain.workspace.settings_requested.disconnect()
 brain.workspace.settings_requested.connect(brain.settings.open)
-next(a for a in bar["Ayarlar"].actions() if a.text() == "Ayarlar…").trigger()
-check("the menu bar has four menus and Ayarlar holds only the Settings window", list(bar) == ["Görünüm", "Yakalama", "Dosyalar", "Ayarlar"] and [a.text() for a in bar["Ayarlar"].actions()] == ["Ayarlar…"] and opened_at == [("general", "")], f"{list(bar)} {opened_at}")
+next(a for a in bar["Ayarlar"].actions() if a.objectName() == "settings.open").trigger()
+check("the menu bar has five menus and Ayarlar > Tüm ayarlar opens the Settings window", list(bar) == ["Görünüm", "Cihaz", "Yakalama", "Dosyalar", "Ayarlar"] and opened_at == [("general", "")], f"{list(bar)} {opened_at}")
 h = brain._settings_hooks()
 check("the real hooks are the arms' own", [v for v, _k in h.quality_choices] == ["auto", "full", "high", "medium", "low"] and h.wireless_panel == brain.wireless.panel and h.update_schedule_get()[0] in ("daily", "weekly") and h.awake_get() is False)
 kept = []

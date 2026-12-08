@@ -64,11 +64,11 @@ check("no external resource: no src/href except the e-mail link", all(not (k in 
 check("no stylesheet link, image, frame, font or tracker", not {"link", "img", "iframe", "object", "embed", "audio", "video"} & set(s.tags))
 check("exactly one script and it is the inline language switch", s.tags.count("script") == 1 and "kasaMirrorPrivacyLanguage" in text and "fetch(" not in text and "XMLHttpRequest" not in text)
 check("no web address written anywhere in the policy text", not re.search(r"https?://", re.sub(r"<style>.*?</style>", "", text, flags=re.S)))
-for code, date in (("en", "1 December 2026"), ("tr", "1 Aralık 2026")):
+for code, date in (("en", "Effective upon publication of KASA Mirror 1.2.0"), ("tr", "KASA Mirror 1.2.0 yayımlandığında yürürlüğe girer")):
     md = (bp.SRC / f"privacy.{code}.md").read_text(encoding="utf-8")
     paragraphs = [line.lstrip("# ") for line in md.splitlines() if line]
     check(f"[{code}] every approved paragraph and heading appears once, in order", s.blocks[code] == paragraphs)
-    check(f"[{code}] seven sections and the approved date", re.findall(r"^## (\d+)\. ", md, re.M) == list("1234567") and date in paragraphs[1])
+    check(f"[{code}] seven sections and no effective date before approval", re.findall(r"^## (\d+)\. ", md, re.M) == list("1234567") and date in paragraphs[1])
 check("the checked-in draft matches the generator", (bp.ROOT / "docs/privacy-site/index.html").read_text(encoding="utf-8") == text)
 check("the script stores only the language choice", bp.JS.count("localStorage.setItem(") == 1 and "setItem(storageKey, selected)" in bp.JS)
 check("English is the default section", s.sections[0] == "en")

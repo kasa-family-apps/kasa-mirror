@@ -6,7 +6,7 @@
   <p><strong>Your Android device on your Windows desktop.</strong></p>
   <p><strong>Free &amp; Open Source · No Accounts · No Ads · No Tracking</strong></p>
   <p>Mirror and control it over USB or encrypted local Wi-Fi, manage several phones together and copy files.</p>
-  <p><sub>Latest version: <a href="https://github.com/kasa-family-apps/kasa-mirror/releases/latest">1.1.0</a>. An Android screen mirroring and control app for Windows; it is not related to TP-Link Kasa smart-home products.</sub></p>
+  <p><sub>Latest version: <a href="https://github.com/kasa-family-apps/kasa-mirror/releases/latest">1.1.0</a> (version 1.2.0 is not released yet). An Android screen mirroring and control app for Windows; it is not related to TP-Link Kasa smart-home products.</sub></p>
   <p>
     <img src="docs/branding/badge-free.svg" width="151" height="28" alt="Free and open source" />
     <img src="docs/branding/badge-license.svg" width="132" height="28" alt="GPL-3.0-or-later" />
@@ -14,7 +14,7 @@
     <img src="docs/branding/badge-languages.svg" width="108" height="28" alt="15 languages" />
   </p>
   <p><a href="#download">Download</a> · <a href="#see-it-in-action">See&nbsp;it&nbsp;in&nbsp;action</a> · <a href="FEATURES.md">All&nbsp;features</a> · <a href="GALLERY.md">Screenshots</a><br />
-  <a href="FAQ.md">FAQ</a> · <a href="https://kasa-family-apps.github.io/kasa-mirror/privacy/">Privacy&nbsp;policy</a> · <a href="#source-code">Source&nbsp;code</a></p>
+  <a href="AGENTS.md">AI&nbsp;agents</a> · <a href="FAQ.md">FAQ</a> · <a href="https://kasa-family-apps.github.io/kasa-mirror/privacy/">Privacy&nbsp;policy</a> · <a href="#source-code">Source&nbsp;code</a></p>
 </div>
 
 <p align="center"><img src="images/KASA-Mirror-reference-updated-preview.png" alt="KASA Mirror shows an Android phone's screen on a Windows PC, connected over USB or encrypted local Wi-Fi" /></p>
@@ -27,7 +27,7 @@ KASA Mirror is **free and open source**: the complete source code is in this rep
 
 - **No accounts:** nothing to sign up for or sign in to.
 - **No ads:** no advertising and no paid features.
-- **No tracking:** no analytics, no telemetry and no developer server. Screen, sound, input and files stay between your own devices.
+- **No tracking:** no analytics, no telemetry and no developer server. Mirror's own transfers are local. External AI agents may process the information they receive under their own privacy policies.
 
 ## Download
 
@@ -39,13 +39,13 @@ KASA Mirror is **free and open source**: the complete source code is in this rep
 
 <https://apps.microsoft.com/detail/9NQK6K1V4JB3>
 
-KASA Mirror 1.1.0 is available in the Microsoft Store (64-bit Windows 11). It is free and needs no account. The Store signs its own package after certification and keeps it up to date.
+KASA Mirror is available in the Microsoft Store (64-bit Windows 11). It is free and needs no account. The Store signs its own package after certification and keeps it up to date.
 
 ### Standalone installer
 
 **[Download KASA-Mirror-Setup.exe](https://github.com/kasa-family-apps/kasa-mirror/releases/latest/download/KASA-Mirror-Setup.exe)** (unsigned; direct download)
 
-A standalone installer, `KASA-Mirror-Setup.exe`, is also available on [GitHub Releases](https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.1.0), with the same version and features as the Store edition. It is **unsigned**, so Windows may require confirmation; compare its SHA-256 checksum, listed in the release notes, before running it (see [Code signing](#code-signing)).
+A standalone installer, `KASA-Mirror-Setup.exe`, is also available on [GitHub Releases](https://github.com/kasa-family-apps/kasa-mirror/releases/latest), with the same version and features as the Store edition. It is **unsigned**, so Windows may require confirmation; compare its SHA-256 checksum, listed in the release notes, before running it (see [Code signing](#code-signing)).
 
 You do not need Python, Java or the Android SDK.
 
@@ -119,6 +119,13 @@ Four themes (Retro Walnut 98 is the default) or follow Windows, and 15 languages
 
 **[All 25 animations, one feature each](ANIMATIONS.md)** and **[all screenshots](GALLERY.md)** are on separate pages. The complete list, with every option and limitation, is in [FEATURES.md](FEATURES.md).
 
+## Coming in 1.2.0 (not released yet)
+
+- **Work alongside an AI agent:** add Mirror to supported agent programs already on your PC, inspect and control phones and use Mirror windows without taking over your physical mouse and keyboard. A glowing border identifies windows used during an agent task. See [AGENTS.md](AGENTS.md).
+- **Text clipboard in both directions:** copy phone clipboard text on request, without background synchronization.
+- **Clearer menus and picture quality:** synchronized menus and Settings, general quality and independent phone choices, improved window fitting.
+- **Refreshed official app icon** and a standalone installer that closes its own windowless agent helpers during updates and removal.
+
 ## New in 1.1.0
 
 Version 1.1.0 adds the following to version 1.0.0. The Microsoft Store edition and the standalone installer are the same version; the source is published as the tag `v1.1.0`.
@@ -137,9 +144,11 @@ Version 1.1.0 adds the following to version 1.0.0. The Microsoft Store edition a
 | **USB or wireless** | USB cable (Android 10+), or Android's encrypted wireless debugging on the same local network (Android 11+) with QR-code or six-digit pairing |
 | **Several phones** | A tab per phone, separate windows or a multi view. Separate windows snap together and move and resize as a group; hold **Shift** while dragging to detach one |
 | **View** | Zoom from 25 % to 200 %, a 100 % view that aims to match the phone's physical screen size, full screen |
-| **Picture quality** | Automatic or four fixed levels, chosen per phone |
+| **Picture quality** | General quality, Automatic or four fixed levels; each phone can follow the general choice or use its own override |
+| **AI agents** | Local tools for phone and Mirror operations; see [AGENTS.md](AGENTS.md) |
+| **Clipboard** | Copy text both ways on request; no continuous synchronization |
 | **Phone sound** | Hear your phone through the PC speakers, where the device and app allow audio capture; no microphone access |
-| **Screenshots** | Whole screen or a region, copied to the clipboard and saved as PNG |
+| **Screenshots** | Whole screen or a region, saved as PNG; manual captures also copy to the clipboard, agent captures leave it alone unless requested |
 | **Recording** | MP4 screen recording, with the phone's sound when it provides it |
 | **File transfer** | Copies files between the PC and a phone, or from phone to phone through the PC: two panels, eight file views with image thumbnails, drag and drop, each copy verified with SHA-256; copying never deletes the source files |
 | **Appearance** | Retro Walnut 98 (default), Retro Titanium 98, Light, Dark or follow Windows; KEIS (KASA Engraved Icon Set) interface icons drawn for KASA; 15 languages |
@@ -163,7 +172,6 @@ Version 1.1.0 adds the following to version 1.0.0. The Microsoft Store edition a
 
 - Android only; no iPhone or iPad. Android 9 and older and watches are not supported.
 - One pointer only: no pinch or other multi-finger gestures.
-- Clipboard text goes from the PC to the phone only.
 - No remote access over the Internet.
 - Content protected by Android or an app may appear black or silent.
 
@@ -182,11 +190,13 @@ Wireless instead: choose **Connect wirelessly** and pair with a QR code or a pai
 
 ## Privacy
 
-No analytics or telemetry and no developer server. Screen, sound, input and files stay between your own devices. The application's only Internet connections are GitHub update checks in the standalone version and optional adb downloads from Google with your permission. Microsoft Store updates are managed separately by the Store. Read the [privacy policy](https://kasa-family-apps.github.io/kasa-mirror/privacy/) (also in the source as [English](kasamirror/assets/privacy/privacy.en.md) and [Turkish](kasamirror/assets/privacy/privacy.tr.md)).
+The same Windows account is the local access boundary; Mirror does not authenticate individual agents or provide per-agent permissions. Agent connections can return visible screen content, clipboard text, UI information and files. Client registration is not an access-control boundary. No AI account is linked, no provider credentials are requested, and Mirror does not contact AI providers. Use trusted software.
+
+No analytics or telemetry and no developer server. Mirror's own transfers are local. External AI agents may process the information they receive under their own privacy policies. The application's only Internet connections are GitHub update checks in the standalone version and optional adb downloads from Google with your permission. Microsoft Store updates are managed separately by the Store. Read the [privacy policy](https://kasa-family-apps.github.io/kasa-mirror/privacy/) (also in the source as [English](kasamirror/assets/privacy/privacy.en.md) and [Turkish](kasamirror/assets/privacy/privacy.tr.md)).
 
 ## Source code
 
-- The complete corresponding source of the released version 1.0.0 is the tag [`v1.0.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.0.0); the source of version 1.1.0 is the tag [`v1.1.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.1.0). The `main` branch contains the same source plus later repository files (this README, the documentation pages and the build workflow).
+- The complete corresponding source of the released version 1.0.0 is the tag [`v1.0.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.0.0); the source of version 1.1.0 is the tag [`v1.1.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.1.0). The source of version 1.2.0 is the tag [`v1.2.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.2.0). The main branch may contain later repository files.
 - Licence: [LICENSE](LICENSE) (GNU General Public License, version 3 or later).
 - Third-party components and their licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the folder [licenses](licenses).
 - Building the program from source with free tools, the manual build workflow, and replacing the Qt and FFmpeg libraries: [BUILDING.md](BUILDING.md).
@@ -220,6 +230,7 @@ The KASA name and logos are not covered by the code licence and are handled sepa
 | Common questions and problems | [FAQ.md](FAQ.md) |
 | AI assistants and coding agents | [AGENTS.md](AGENTS.md) |
 | Building from source | [BUILDING.md](BUILDING.md) |
+| Support and security reporting | [SUPPORT.md](SUPPORT.md) · [SECURITY.md](SECURITY.md) |
 | Licence, third-party components, name and logos | [LICENSE](LICENSE) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) · [TRADEMARKS.md](TRADEMARKS.md) |
 
 Developer: Emre Doğan · Support: kasafamilyapps@gmail.com

@@ -93,6 +93,8 @@ with tempfile.TemporaryDirectory(prefix="kasa-uninstall-data-") as parent:
         for name in ("settings.ini", "settings.ini.Ab12Cd"):
             write(full, name, b"[language]\nsetup=tr\n")
         write(full, "settings.ini.lock", b"")
+        for name in ("phone_1796667535018.jpg", "phone_full_1796667535019.png", "w3_1796667535020.png"):     # inspection pictures a stopped program left
+            write(full, "agent-pictures/" + name, b"i")
         write(full, "cache/textures/metal-tile-ffb8995a-r1-qt6.12.0.png", b"t")
         write(full, "cache/textures/walnut-grain-r1-qt6.12.0.png.4321.partial", b"t")
         write(full, "cache/qtshadercache-x86_64-little_endian-llp64/023b9e4228f85219707672bca89e9a1cf9030480", b"s")
@@ -230,6 +232,19 @@ Source: "{program}"; DestDir: "{{app}}"
         assert "KASA Mirror is running: nothing was removed." in (root / "refused.log").read_text(encoding="utf-8-sig", errors="replace")
         program_running.kill()
         program_running.wait(timeout=10)
+        # an agent program's windowless helper ("--agent-mcp") never blocks the removal: it is closed by the uninstaller itself (a copy of cmd stands in: it waits for input)
+        (app_dir / "KASA Mirror.exe").write_bytes((Path(os.environ["SystemRoot"]) / "System32/cmd.exe").read_bytes())
+        helpers = [subprocess.Popen([str(app_dir / "KASA Mirror.exe"), *words], cwd=str(root), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, creationflags=HIDDEN)
+                   for words in (["--agent-mcp"], ["--agent", "commands"])]
+        procs += helpers
+        window = subprocess.Popen([str(app_dir / "KASA Mirror.exe"), "--agent-start"], cwd=str(root), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, creationflags=HIDDEN)
+        procs.append(window)
+        time.sleep(1)
+        subprocess.run([uninstaller, *quiet, f"/LOG={root / 'refused2.log'}"], timeout=90, env=env, creationflags=HIDDEN)
+        time.sleep(3)
+        assert uninstaller.is_file() and window.poll() is None and all(h.poll() is None for h in helpers), "with the program open nothing may be removed or closed"
+        window.kill()
+        window.wait(timeout=10)
         adb_running = start(own_data / "platform-tools/adb.exe")
         procs.append(adb_running)
         subprocess.run([uninstaller, *quiet], timeout=90, env=env, creationflags=HIDDEN, check=True)
@@ -238,6 +253,8 @@ Source: "{program}"; DestDir: "{{app}}"
                 break
             time.sleep(0.2)
         assert not app_dir.exists(), sorted(app_dir.rglob("*"))
+        for helper_process in helpers:
+            helper_process.wait(timeout=10)                  # closed by the uninstaller
         assert not any(p.exists() for p in removed) and not (own_data / "platform-tools").exists(), "a scripted removal without any switch left the app's data"
         assert kept.read_bytes() == b"user picture"
         adb_running.wait(timeout=10)
@@ -252,4 +269,4 @@ Source: "{program}"; DestDir: "{{app}}"
                 os.rmdir(link)
 
 print(f"ALL OK: every file of the app removed (settings, caches, temporary files, licence record, its own adb, closed first); user files, unverified files, junction targets and the adb "
-      f"elsewhere preserved; {len(personal)} personal files unchanged; the uninstaller refuses while the program runs and then cleans without any switch")
+      f"elsewhere preserved; {len(personal)} personal files unchanged; the uninstaller refuses while the program runs, closes windowless agent helpers itself and then cleans without any switch")

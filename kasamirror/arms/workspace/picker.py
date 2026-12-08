@@ -8,6 +8,7 @@ from PySide6.QtGui import QFont, QFontMetrics, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QFrame, QHBoxLayout, QLabel, QListView, QListWidget,
                                QListWidgetItem, QMenu, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
+from .agents_bar import AgentsBar
 from ...host.resources import asset
 from ...ports import looks, Device, icons, texts, tr
 from .card_list import CardList
@@ -320,6 +321,7 @@ class DevicePicker(QWidget):
     wireless_requested = Signal(str)     # "Kablosuz bağla": which pairing the user wants, "qr" or "code" (the Settings > Bağlantı section of that name)
     remove_requested = Signal(object)    # Device: the × of one card (the phone leaves the list; nothing is forgotten)
     refresh_requested = Signal()         # the Yenile key: read the devices and their states again
+    agents_requested = Signal()          # "Bağlantıları yönet" of the field at the foot: Settings > AI agents
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -430,6 +432,9 @@ class DevicePicker(QWidget):
         self._buttons_below = False
         layout.addWidget(self.hint)
         layout.addWidget(self.list, 1)
+        self.agents = AgentsBar()                             # fixed at the foot: the list scrolls above it
+        self.agents.manage_requested.connect(self.agents_requested)
+        layout.addWidget(self.agents)
         for key in (self.open_all, self.open_multi, self.wireless, self.refresh):      # keyboard focus (and its frame) only by the Tab key, never from a mouse click
             key.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self._update_buttons()
@@ -459,6 +464,7 @@ class DevicePicker(QWidget):
         self.wireless.setText(tr("picker.wireless"))
         self.wireless.setToolTip(tr("picker.wireless_tip"))
         self.usb_info.retranslate()
+        self.agents.retranslate()
         self.refresh.setToolTip(tr("tip.refresh"))
         self.refresh.setAccessibleName(tr("devices.refresh"))
         self._wireless_qr.setText(tr("picker.wireless_qr"))
@@ -484,6 +490,7 @@ class DevicePicker(QWidget):
         self.open_multi.setIcon(icons.glyph_icon("grid", px(16), "button", self.devicePixelRatioF()))
         self.wireless.setIcon(icons.glyph_icon("wifi", px(16), "button", self.devicePixelRatioF()))
         self.usb_info.refresh_icon()
+        self.agents.restyle()
         for card in self._cards.values():
             card.restyle()
         self.list.refresh()                  # the engraved logo gets the new theme's colours
@@ -492,6 +499,11 @@ class DevicePicker(QWidget):
         # A hidden tab must not decide how narrow the whole window can get; the window grows to
         # fit_width() when this page is shown.
         return QSize(160, 200)
+
+    def card_room(self) -> int:
+        """The height the list needs to show one whole card."""
+        first = self.list.item(0)
+        return (first.sizeHint().height() if first is not None else px(90)) + 2 * self.list.spacing()
 
     def fit_width(self) -> int:
         return px(440)

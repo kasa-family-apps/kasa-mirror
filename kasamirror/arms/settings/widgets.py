@@ -212,6 +212,7 @@ class ButtonRow(QWidget):
         self.buttons: list[QPushButton] = []
 
     def add(self, button: QPushButton):
+        button.setFocusPolicy(Qt.FocusPolicy.TabFocus)          # the keyboard reaches it; a mouse click leaves no focus mark behind
         self.buttons.append(button)
         self._box.addWidget(button)
 

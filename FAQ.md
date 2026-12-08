@@ -3,12 +3,12 @@
 
 **Free & Open Source · No Accounts · No Ads · No Tracking**
 
-Answers for KASA Mirror 1.1.0. For detailed capabilities and compatibility, see [FEATURES.md](FEATURES.md).
+Answers for KASA Mirror 1.2.0. The pages describe version 1.2.0, whose source is published; the released version is 1.1.0 until 1.2.0 appears in the Microsoft Store. For detailed capabilities and compatibility, see [FEATURES.md](FEATURES.md).
 
 ## Getting started
 
 ### Where can I download it?
-KASA Mirror 1.1.0 is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3), which is the main download and update channel. A standalone installer (`KASA-Mirror-Setup.exe`) is also available on GitHub Releases with the same version and features; it is unsigned, so Windows may require confirmation, and the release notes list its SHA-256 checksum. See the [Download section](README.md#download).
+KASA Mirror is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3), which is the main download and update channel. A standalone installer (`KASA-Mirror-Setup.exe`) is also available on GitHub Releases with the same version and features; it is unsigned, so Windows may require confirmation, and the release notes list its SHA-256 checksum. See the [Download section](README.md#download).
 
 ### How do I see my Android phone screen on my PC?
 Switch on **USB debugging** in the phone's Developer options, connect the USB cable, start KASA Mirror, accept the prompt on the phone and press **Mirror**.
@@ -57,7 +57,16 @@ No. Connections are by USB or within your local network.
 Yes. Ctrl+V pastes the PC clipboard into the phone. Long text and special characters go through the phone's clipboard, which replaces its previous content.
 
 ### Can I copy text from the phone to the PC clipboard?
-No. Clipboard text goes from the PC to the phone only.
+Yes. Use the phone clipboard command in the Device menu or Ctrl+C / Ctrl+X in the mirrored picture when the phone app supports it. Ctrl+V sends PC clipboard text to the phone. There is no background clipboard synchronization.
+
+### Can an AI agent use KASA Mirror?
+Yes. Use Manage connections on the Devices page or the AI agents settings. Claude Code, Codex and OpenCode have been exercised with real clients; other listed clients have not completed end-to-end testing. See [AGENTS.md](AGENTS.md).
+
+### Does KASA Mirror link my AI account?
+No. It detects supported agent programs already on the PC and adds its own local tool registration when you choose Connect. It does not install agents, request provider credentials or connect to AI providers. The agent's own service and account are separate.
+
+### Is the agent connection manager an access-permission system?
+No. It registers Mirror's tools with a client. Programs running under the same Windows account can use the local interface. An external agent may process your information through its own service. Use trusted software; disconnecting a client removes its registration, not the underlying local interface.
 
 ### Can I pinch to zoom or use two fingers?
 No. Only single-pointer touch is available.
@@ -101,7 +110,7 @@ At **100 %** zoom the program aims to match the phone's physical screen size, us
 There is no fixed limit in the program. The practical number depends on your PC, USB ports and network. See [compatibility notes](FEATURES.md#compatibility-notes).
 
 ### The picture stutters or lags. What can I do?
-Use **View > Picture quality** and choose **Automatic**, **Medium** or **Low**, try a USB cable instead of Wi-Fi, and close heavy programs.
+Use the current phone's picture quality menu under **View**, or the corresponding Settings controls. Each phone can use the general setting or a separate Automatic, Full, High, Medium or Low choice. Try a USB cable instead of Wi-Fi and close heavy programs if needed.
 
 ### How do I change the language or theme?
 **Settings > General**. There are 15 languages and five theme choices.
@@ -112,16 +121,16 @@ Use **View > Picture quality** and choose **Automatic**, **Medium** or **Low**, 
 Yes. All features are free; there are no ads or paid features. It is open source under GPL-3.0-or-later: **Free & Open Source · No Accounts · No Ads · No Tracking**.
 
 ### Is any of my data sent to the developer?
-No. There is no account, analytics, telemetry or developer server. See the privacy policy in [English](kasamirror/assets/privacy/privacy.en.md) or [Turkish](kasamirror/assets/privacy/privacy.tr.md).
+KASA Mirror does not send user data to its developer. An external AI agent can process information under its own policy. There is no KASA account, analytics, telemetry or developer server. See the privacy policy in [English](kasamirror/assets/privacy/privacy.en.md) or [Turkish](kasamirror/assets/privacy/privacy.tr.md).
 
 ### When does the program use the Internet?
 Only for GitHub update checks in the standalone edition (which you can switch off) and optional adb downloads from Google. Microsoft Store updates are managed separately by the Store.
 
 ### Does it update itself?
-The Microsoft Store edition uses Store-managed updates. A standalone program, once one is published, notifies you about new releases and opens the release page; you choose when to install.
+The Microsoft Store edition uses Store-managed updates. The standalone edition notifies you about new releases and opens the release page; you choose when to install.
 
 ### How do I uninstall it?
-Windows Settings > Apps. Close the program first. Its settings, caches, temporary files, licence acceptance record and the adb it downloaded are deleted with it. Your screenshots, recordings and copied files stay, and other adb installations and adb keys are not touched. The Setup and Microsoft Store editions keep separate data areas; removing one does not remove the other edition's data.
+Windows Settings > Apps. Close visible KASA Mirror windows first. In the standalone edition (since 1.2.0), Setup and removal close their own windowless agent helper processes automatically. Its settings, caches, temporary files, licence acceptance record and the adb it downloaded are deleted with it. Your screenshots, recordings and copied files stay, and other adb installations and adb keys are not touched. The Setup and Microsoft Store editions keep separate data areas; removing one does not remove the other edition's data.
 
 ### What does "Free & Open Source · No Accounts · No Ads · No Tracking" mean?
 **Free & Open Source:** every feature is free and the complete source code is public under GPL-3.0-or-later. **No Accounts:** there is nothing to sign up for. **No Ads:** no advertising and no paid features. **No Tracking:** no analytics, no telemetry and no developer server.

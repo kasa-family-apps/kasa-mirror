@@ -408,8 +408,13 @@ class PhoneLinkPort(Protocol):
     def rotation_rows(self) -> "tuple | None": ...               # the phone's two rotation settings as ((value, revision), (value, revision)); None: not to be had this way
     def rotation_put(self, index: int, value: str, expected: tuple) -> "tuple | None": ...    # (written, rows after); only if the row is still `expected`; None: no answer
     def screenshot(self) -> "bytes | None": ...                  # the screen at full size as the phone's PNG; None: not to be had this way
+    def app_list(self) -> "str | None": ...                      # the launcher's apps as JSON text; None: not to be had
+    def screen_tree(self) -> "str | None": ...                   # the controls of the screen as JSON text; None: not to be had
     def screen_timeout(self) -> "tuple | None": ...              # (milliseconds, the phone's serial number); None: not to be had this way
     def set_screen_timeout(self, value: int, expected: "int | None" = None) -> "tuple | None": ...   # (written, milliseconds now, serial number); None: no answer
+    def clipboard_text(self) -> "str | None": ...                # the phone's clipboard text ("" none); None: no answer. Blocking
+    def set_clipboard_text(self, text: str) -> bool: ...          # blocking
+    def clipboard_stamp(self) -> "str | None": ...               # changes with every write to the phone's clipboard. Blocking
     def shell_result(self, command: list[str], timeout: int = 10) -> str: ...      # blocking: call it from a worker thread, never from the GUI thread
     def stop(self) -> None: ...
 
@@ -435,6 +440,53 @@ class Feature(Protocol):
     def actions(self) -> list[Action]: ...
 
 
+class MenuSink:
+    """A right-click menu normally opens and waits for the person's choice (`run_menu`). While the program does something for an agent (`active`) the menu is not drawn: it is kept
+    here, and the agent reads its entries and chooses one."""
+    def __init__(self):
+        self.active = False
+        self.menu = None
+
+    def take(self, menu) -> bool:
+        if not self.active:
+            return False
+        old, self.menu = self.menu, menu
+        if old is not None and old is not menu:
+            old.deleteLater()
+        return True
+
+
+menu_sink = MenuSink()
+
+
+class _AgentActing:
+    """True while the program does something an agent asked for: what would touch the person's own clipboard is then left out unless the agent was told to."""
+    now = False
+
+
+agent_acting = _AgentActing()
+
+
+def run_menu(menu, pos):
+    """Open `menu` at `pos` and wait for the choice (None for an agent: its menu is kept, not shown)."""
+    return None if menu_sink.take(menu) else menu.exec(pos)
+
+
+@dataclass(frozen=True)
+class AgentHost:
+    """What the agent arm may ask of the program, handed over by the brain (the arm imports no other arm). Questions about what is open, and what the device list does: start and stop mirroring a phone."""
+    phones: Callable[[], dict]                             # serial -> PhoneLinkPort of every phone that is open
+    phone_surface: Callable[[str], Any]                    # serial -> the widget that shows that phone's picture (None when its tab is not built)
+    serial_of: Callable[[Any], "str | None"]               # any widget -> the serial of the phone whose picture it shows or lies inside (None: not a phone view)
+    title_of: Callable[[str], str]                         # serial -> the name shown for that phone
+    main_window: Callable[[], Any]                         # the main window
+    capture_area: Callable[[str, "tuple | None", bool], None] = None    # (serial, (x, y, w, h) as 0..1 of the picture as the person sees it, or None = the whole screen, also to the clipboard): the screenshot feature, saved as the person's own
+    capture_last: Callable[[str], tuple] = None            # serial -> (how many captures were finished, the file of the last one or "")
+    devices: Callable[[], list] = None                     # every Device the program sees now
+    open_device: Callable[[Any], None] = None              # Device -> mirror it, as "Yansıt" of the device list does
+    close_device: Callable[[str], None] = None             # serial -> close its tab, as the person's own close does
+
+
 @dataclass
 class SettingsHooks:
     """What the Settings window may use, handed over by the brain (the window belongs to the settings arm, the things it changes belong to the other arms). A missing hook
@@ -457,6 +509,8 @@ class SettingsHooks:
     quality_choices: tuple = ()                            # ((level, translation key), ...) for phones nobody chose a resolution for
     quality_get: Callable[[], str] | None = None
     quality_set: Callable[[str], None] | None = None
+    phone_quality_get: Callable[[str], str] | None = None          # one phone's own resolution, "" = it follows the general one
+    phone_quality_set: Callable[[str, str], None] | None = None    # (serial, level or "")
     pc_folder_get: Callable[[], str] | None = None         # the folder this computer's side of the file window opens in
     pc_folder_set: Callable[[str], None] | None = None
     update_auto_get: Callable[[], bool] | None = None
@@ -475,3 +529,5 @@ class SettingsHooks:
     update_schedule_set: Callable[[str, int, str], None] | None = None
     update_last: Callable[[], tuple] | None = None # (when, "current" | "update" | "failed" | "", version)
     reset: Callable[[], None] | None = None                # Settings > Genel > Varsayılana döndür (asked for after the user confirmed): the preferences go back to their defaults
+    agents_list: Callable[[], list] | None = None          # the agent programs of this computer: [{"id", "name", "state", "file", "verified"}] (integrations arm)
+    agents_set: Callable[[str, bool], str] | None = None   # connect (True) or remove (False) one of them, only when the person asks; returns its state

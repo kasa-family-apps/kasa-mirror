@@ -70,7 +70,7 @@ ws.apply_look(app)                      # what Brain.run does: sets the Fusion s
 base = 9.0 * args.text / 100
 check("application font follows the text size (Segoe UI family untouched)", abs(app.font().pointSizeF() - base) < 0.51 and app.font().family() == "Segoe UI",
       f"{app.font().family()} {app.font().pointSizeF()} pt, wanted {base}")
-check("menu bar, status bar and tool tips follow the text size too (Windows gives them their own fonts)", all(abs(w.font().pointSizeF() - base) < 0.51 for w in (win.menuBar(), win.statusBar())) and abs(app.font('QTipLabel').pointSizeF() - base) < 0.51,
+check("menu bar, status bar and tool tips follow the text size too (Windows gives them their own fonts)", abs(win.menuBar().font().pointSizeF() - base * 11 / 9) < 0.51 and abs(win.statusBar().font().pointSizeF() - base) < 0.51 and abs(app.font('QTipLabel').pointSizeF() - base) < 0.51,
       f"{win.menuBar().font().pointSizeF()} {win.statusBar().font().pointSizeF()} {app.font('QTipLabel').pointSizeF()}")
 btn_fonts = [b.font().pointSizeF() for b in win.picker.findChildren(__import__("PySide6.QtWidgets", fromlist=["QPushButton"]).QPushButton)]
 check("push buttons (state button, Open all) follow the text size: Windows keeps a font of its own for them", btn_fonts and all(abs(f - base) < 0.51 for f in btn_fonts) and abs(app.font("QPushButton").pointSizeF() - base) < 0.51, str(btn_fonts))

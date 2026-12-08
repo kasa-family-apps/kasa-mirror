@@ -27,6 +27,11 @@ MSG_AUDIO_CONFIG = 6
 MSG_ROTATION = 7
 MSG_SCREENSHOT = 8
 MSG_TIMEOUT = 9
+MSG_CLIPBOARD = 10
+MSG_TREE = 11
+TREE_LIMIT = 4 << 20
+MSG_APPS = 12
+CLIPBOARD_LIMIT = 256 << 10             # the phone sends no longer text
 PICTURE_LIMIT = 64 << 20             # no screen picture is larger; a length beyond it means the stream is not what it should be
 ROTATION_NO_ROW = 254               # value codes of a rotation answer: 0..3, this, or anything else (unknown)
 
@@ -70,6 +75,21 @@ def read_message(sock: socket.socket):
     if kind == MSG_TIMEOUT:
         request, status, value, length = struct.unpack(">IBiB", read_exact(sock, 10))
         return "timeout", (request, status, value, read_exact(sock, length).decode("utf-8", "replace"))
+    if kind == MSG_CLIPBOARD:
+        request, status, length = struct.unpack(">IBI", read_exact(sock, 9))
+        if length > CLIPBOARD_LIMIT:
+            raise RuntimeError(f"Bilinmeyen mesaj: {kind} {length}")
+        return "clipboard", (request, status, read_exact(sock, length).decode("utf-8", "replace"))
+    if kind == MSG_APPS:
+        request, status, length = struct.unpack(">IBI", read_exact(sock, 9))
+        if length > TREE_LIMIT:
+            raise RuntimeError(f"Bilinmeyen mesaj: {kind} {length}")
+        return "apps", (request, status, read_exact(sock, length).decode("utf-8", "replace"))
+    if kind == MSG_TREE:
+        request, status, length = struct.unpack(">IBI", read_exact(sock, 9))
+        if length > TREE_LIMIT:
+            raise RuntimeError(f"Bilinmeyen mesaj: {kind} {length}")
+        return "tree", (request, status, read_exact(sock, length).decode("utf-8", "replace"))
     raise RuntimeError(f"Bilinmeyen mesaj: {kind}")
 
 
@@ -103,6 +123,19 @@ def pack_screenshot(request: int) -> bytes:
 
 def pack_timeout(request: int, op: int, value: int, expected: int) -> bytes:
     return struct.pack(">BIBii", MSG_TIMEOUT, request, op, value, expected)
+
+
+def pack_clipboard(request: int, op: int, text: str) -> bytes:
+    data = text.encode("utf-8")
+    return struct.pack(">BIBi", MSG_CLIPBOARD, request, op, len(data)) + data
+
+
+def pack_tree(request: int) -> bytes:
+    return struct.pack(">BI", MSG_TREE, request)
+
+
+def pack_apps(request: int) -> bytes:
+    return struct.pack(">BI", MSG_APPS, request)
 
 
 def pack_key_frame() -> bytes:

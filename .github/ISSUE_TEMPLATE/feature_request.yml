@@ -1,0 +1,46 @@
+name: Feature request
+description: An idea that would make KASA Mirror better
+title: "[Idea]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        KASA Mirror stays free, works over USB or your local network, and has no accounts or telemetry; ideas that would change that cannot be accepted.
+        See README.md for download availability and FEATURES.md for existing capabilities.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Not sure, or something else
+        - Connecting a device
+        - Picture, windows and views
+        - Mouse, keyboard and phone controls
+        - Sound, screenshots and recording
+        - File transfer
+        - Appearance, languages and accessibility
+        - Installing and updating
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do that you cannot do now?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: I looked in FEATURES.md and the existing issues.
+          required: true

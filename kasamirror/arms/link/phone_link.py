@@ -14,6 +14,7 @@ from PySide6.QtCore import QObject, Signal
 from ...host import adb
 from ...ports import Frame, tr
 from . import server_launcher, wire
+from .clipboard_requests import ClipboardRequests
 from .control_channel import ControlChannel
 from .pipeline import FramePipeline
 from .requests import Requests
@@ -41,7 +42,8 @@ class PhoneLink(QObject):
         self._channel = ControlChannel()
         self._requests = Requests()
         self._rotation = RotationRequests(self._channel.rotation, requests=self._requests)
-        self._screen = ScreenRequests(self._requests, self._channel.screenshot, self._channel.screen_timeout)
+        self._screen = ScreenRequests(self._requests, self._channel.screenshot, self._channel.screen_timeout, self._channel.tree, self._channel.apps)
+        self._clipboard = ClipboardRequests(self._requests, self._channel.clipboard)
         self._pipeline = FramePipeline(self.frame_ready.emit, self.stats.emit)
         self._pipeline.set_key_frame_request(self.request_key_frame)
         self._target = (0, 0, 0)
@@ -128,7 +130,7 @@ class PhoneLink(QObject):
                 kind = "video_packet"
                 if len(payload[1]) < 512 and (payload[1][:4] == bytes((0, 0, 0, 1)) or payload[1][:3] == bytes((0, 0, 1))) and (payload[1][payload[1].index(1) + 1] & 0x1F) == 7:
                     self.parameter_sets = payload[1]
-            elif kind in ("rotation", "screenshot", "timeout"):
+            elif kind in ("rotation", "screenshot", "timeout", "clipboard", "tree", "apps"):
                 self._requests.answer(payload[0], payload)
             elif kind == "audio_state":
                 self.audio_state.emit(*payload)
@@ -201,11 +203,28 @@ class PhoneLink(QObject):
     def screenshot(self):
         return self._screen.picture()
 
+    def app_list(self):
+        return self._screen.apps()
+
+    def screen_tree(self):
+        return self._screen.tree()
+
     def screen_timeout(self):
         return self._screen.timeout()
 
     def set_screen_timeout(self, value: int, expected: int | None = None):
         return self._screen.set_timeout(value, expected)
+
+    # --- the phone's clipboard, over this connection (blocking: from a worker thread) -----------
+
+    def clipboard_text(self):
+        return self._clipboard.read()
+
+    def clipboard_stamp(self):
+        return self._clipboard.stamp()
+
+    def set_clipboard_text(self, text: str) -> bool:
+        return self._clipboard.write(text)
 
     # --- adb shell on this phone, for features that change phone settings -------------------
 

@@ -110,3 +110,7 @@ id_ed25519*
 *.pdb
 *.ilk
 *.obj
+
+# Promotional videos are never part of the showcase
+*.mp4
+docs/media/vid*/

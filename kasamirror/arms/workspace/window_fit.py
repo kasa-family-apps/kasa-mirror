@@ -12,15 +12,20 @@ ONE RULE FOR EVERY SIZE (shown in the Görünüm menu):
     screen allows (never beyond the monitor) and the picture is moved inside it (Space + drag, Space + wheel; two thin bars show where you
     are). A size smaller than the window can be is shown by drawing the picture smaller INSIDE the smallest window (the black area around
     it), so 50 % and 25 % always work.
-  * The zoom belongs to the session: a new session always starts at 100 %. What is remembered between sessions is the window (its size and
-    position), never the zoom.
+  * The zoom belongs to the session and is never remembered. What is remembered between sessions is the window (its size and position); a
+    remembered window is filled by the picture, else a new session starts at 100 %.
+  * NO NEEDLESS BLACK EDGES: while the aspect lock is on, a window that is neither maximized nor full screen takes the picture's shape by itself
+    after the first picture, another phone, a turn, a zoom, the end of an edge drag, and when a bar or menu around the picture grew or shrank: see
+    _snap. Windows joined magnetically are sized by their group, not here. What cannot be avoided stays: a window can be no narrower than its tool
+    bar, so a smaller picture the user zoomed to is drawn inside it.
 The picture is always the phone's exact shape in whole pixels (see window_layout.exact_size)."""
 from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import QObject, QRect, QSize, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QRect, QSize, QTimer, Signal
 
+from ...host import windows
 from ...ports import Action, CanvasPort, resizing
 from . import window_layout as wl
 from .window_layout import clamp_into
@@ -32,6 +37,18 @@ TOLERANCE = 3                    # px: a picture area this close to the size we 
 
 class _Changed(QObject):
     changed = Signal()
+
+
+class _AreaWatch(QObject):
+    """Says when the picture area changed size (also when the tab around it did not: its own tool bar or status line grew)."""
+    def __init__(self, parent, then):
+        super().__init__(parent)
+        self._then = then
+
+    def eventFilter(self, _watched, event):                            # noqa: N802 (Qt name)
+        if event.type() == QEvent.Type.Resize:
+            self._then()
+        return False
 
 
 class _LockSetting(QObject):
@@ -79,6 +96,13 @@ class WindowFit:
         self._save_timer.setSingleShot(True)
         self._save_timer.setInterval(700)
         self._save_timer.timeout.connect(self._save_view)
+        self._snap_timer = QTimer(tab)
+        self._snap_timer.setSingleShot(True)
+        self._snap_timer.setInterval(250)
+        self._snap_timer.timeout.connect(self._snap)
+        self._snaps: list[float] = []            # when the window was last reshaped by itself (it must never go on and on)
+        self._seen: QSize | None = None          # the window's size at the last change of the picture area: the area changing alone is a bar or menu around it
+        canvas.installEventFilter(_AreaWatch(tab, self._area_changed))
 
     def set_embedded(self, embedded: bool):
         self.embedded = embedded
@@ -268,6 +292,7 @@ class WindowFit:
         if top.isMaximized():
             top.showNormal()
         self.set_picture(wl.exact_size(max(ref[0].width(), ref[0].height()) * percent / 100.0, rw, rh))
+        self._snap_timer.start()
 
     def _everyone(self) -> list:
         """This phone and, in the multi view, every other phone shown with it: a zoom step reaches all of them (alone, only this one)."""
@@ -359,16 +384,21 @@ class WindowFit:
             if self.locked:                                                      # the lock is on: an old, hand-made shape is brought back to the phone's own
                 saved = wl.exact_size(max(saved.width(), saved.height()), rw, rh)
             saved = QSize(min(saved.width(), vp.width()), min(saved.height(), vp.height()))
-            self._zoom_size = real
+            self._zoom_size = None                                               # the remembered window is filled by the picture (never black around it, never a cut part)
             self.size_picture(saved)
             self._apply_display()
-            if real.width() > saved.width() or real.height() > saved.height():
-                self._tab.hint_scroll()
         else:
             self.set_picture(real)
+            least = self.limits()[1]
+            if self.locked and (real.width() < least.width() or real.height() < least.height()):
+                self._zoom_size = None                 # the real size is smaller than a window can be: at the start the picture fills the smallest window instead
+                self._apply_display()
         self.signals.changed.emit()
+        self._snap_timer.start()
 
     def _edge_let_go(self, on: bool):
+        if not on and self.ready:
+            self._snap_timer.start()
         if not on and self._told_pending:
             self._told_pending = False
             self.signals.changed.emit()                 # the last size is told for sure
@@ -396,6 +426,49 @@ class WindowFit:
             self._save_timer.stop()
             return
         self._save_timer.start()
+
+    def _area_changed(self):
+        """The picture area has another size. When the window has not, a bar or menu around the picture grew or shrank: the window is reshaped around the picture."""
+        size = QSize(self._tab.window().size())
+        seen, self._seen = self._seen, size
+        if self.ready and not self._busy and seen == size:
+            self._snap_timer.start()
+
+    def _snap(self):
+        """The window takes the shape of the picture it shows (aspect lock on). Runs shortly after anything changed the picture area, never while the user holds the mouse."""
+        top = self._tab.window()
+        rw, rh = self._canvas.rotated_native_size()
+        magnet = getattr(top, "magnet", None)
+        if magnet is not None and magnet.group_size(top) > 1:
+            return
+        if (self.embedded or not self.ready or not self.locked or not rw or not self._tab.isVisible()
+                or top.isFullScreen() or top.isMaximized() or top.isMinimized()):
+            return
+        if resizing.active or windows.mouse_button_down():
+            self._snap_timer.start()
+            return
+        lim, room, now = self.limits(), self.viewport(), self._canvas.size()
+        zoom = self._zoom_size
+        if zoom is not None:
+            if zoom.width() > room.width() or zoom.height() > room.height():
+                return                                            # bigger than the screen: the picture is moved inside the window, which stays
+            want = zoom
+        else:
+            want = wl.exact_size(max(rw, rh) * min(now.width() / rw, now.height() / rh), rw, rh)       # the picture as it is drawn: the window closes around it
+        least = lim[1]
+        area = least if want.width() < least.width() or want.height() < least.height() else want
+        if area.width() > room.width() or area.height() > room.height():
+            return
+        if abs(area.width() - now.width()) <= 1 and abs(area.height() - now.height()) <= 1:
+            return
+        t = time.monotonic()
+        self._snaps = [x for x in self._snaps if t - x < 3.0]
+        if len(self._snaps) >= 3:
+            return
+        self._snaps.append(t)
+        self.size_picture(area)
+        self._apply_display()
+        self.signals.changed.emit()
 
     def _save_view(self):
         if self.embedded:
@@ -456,20 +529,22 @@ class WindowFit:
             size = wl.exact_size(max(self._zoom_size.width(), self._zoom_size.height()), rw, rh)
             if size.width() > largest.width() or size.height() > largest.height():
                 return                                             # bigger than the screen: the window keeps its largest area, the picture is moved inside it
-            if (size.width(), size.height()) != tuple(round(v) for v in self._canvas.picture_size()):
-                self.set_picture(size)
+            self.set_picture(size)                                 # also when only the window has another shape (the one of the phone shown before)
+            self._snap_timer.start()
             return
         size = wl.exact_size(max(self._canvas.width(), self._canvas.height()), rw, rh)
         if size.width() > largest.width() or size.height() > largest.height():
             size = largest
         if size != self._canvas.size():
             self.size_picture(size)
+        self._snap_timer.start()
         self.refresh_options()
 
     def window_state_changed(self):
         """The window went into or out of full screen (whatever the way): the picture fills the screen or goes back to its size, and the menu words follow."""
         self._apply_display()
         self.refresh_options()
+        self._snap_timer.start()                      # back from full screen or maximized
 
     def toggle_fullscreen(self):
         top = self._tab.window()

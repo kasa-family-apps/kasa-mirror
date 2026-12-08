@@ -76,8 +76,11 @@ class SettingsWindow(QWidget):
         """Scroll the chosen category to one of its parts (a widget named section_<part>). A pairing asked for from the first screen also begins: the QR code appears at once,
         the pairing code field waits for the address."""
         def go():
+            if part == "notes":
+                self.show_notes()
+                return
             page = self.stack.currentWidget()
-            if page is None:
+            if page is None or not hasattr(page, "scroll_to"):
                 return
             panel = getattr(page, "wireless", None)
             if part in ("qr", "code") and panel is not None and hasattr(panel, "begin"):
@@ -132,6 +135,12 @@ class SettingsWindow(QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         self.refresh()
+
+    def show_phone(self, row: str, serial: str):
+        for _icon, page in self.pages.values():
+            for picker in page.pickers:
+                if getattr(picker, "name", "") == row:
+                    picker.show_phone(serial)
 
     def refresh(self):
         for _icon, page in self.pages.values():

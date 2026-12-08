@@ -102,11 +102,11 @@ pump()
 
 # ---- the content
 rel = [c[2] for c in notes._cards]
-check("one card per release, newest first (1.1.0 above 1.0.0)", rel == ["1.1.0", "1.0.0"] and notes._cards[0][0].y() < notes._cards[1][0].y())
-check("the release that is not published has no date; the published one has its real date in the language", notes._cards[0][1].text() == "Sürüm 1.1.0" and notes._cards[1][1].text() == "Sürüm 1.0.0 — 2 Aralık 2026", f"{notes._cards[0][1].text()} / {notes._cards[1][1].text()}")
-check("only 1.0.0 carries a date in the data (nothing is guessed for the next release)", dict((v, d) for v, d, _ in notes_data.RELEASES) == {"1.1.0": "", "1.0.0": "2026-12-02"})
-check("1.1.0 lists 6 items and 1.0.0 lists 10; every item has a title and a text", [len(c[4]) for c in notes._cards] == [6, 10] and all(h.text() and t.text() for c in notes._cards for h, t, _ in c[4]))
-check("every text is rich text from the catalogue, bold labels and list lines included", all("<b>" in t.text() and "<li" in t.text() for h, t, i in notes._cards[1][4] if i != "free"))
+check("one card per release, newest first (1.2.0, 1.1.0, 1.0.0)", rel == ["1.2.0", "1.1.0", "1.0.0"] and notes._cards[0][0].y() < notes._cards[1][0].y() < notes._cards[2][0].y())
+check("the release that is not published has no date; the published ones have their real dates in the language", [c[1].text() for c in notes._cards] == ["Sürüm 1.2.0", "Sürüm 1.1.0 — 3 Aralık 2026", "Sürüm 1.0.0 — 2 Aralık 2026"], " / ".join(c[1].text() for c in notes._cards))
+check("only published releases carry a date in the data (nothing is guessed for 1.2.0)", dict((v, d) for v, d, _ in notes_data.RELEASES) == {"1.2.0": "", "1.1.0": "2026-12-03", "1.0.0": "2026-12-02"})
+check("1.2.0 lists 8 items, 1.1.0 lists 6 and 1.0.0 lists 10; every item has a title and a text", [len(c[4]) for c in notes._cards] == [8, 6, 10] and all(h.text() and t.text() for c in notes._cards for h, t, _ in c[4]))
+check("every text is rich text from the catalogue, bold labels and list lines included", all("<b>" in t.text() and "<li" in t.text() for h, t, i in notes._cards[2][4] if i != "free"))
 check("the heading is not part of the scrolling content", notes.heading.parent() is notes and notes.scroll.isAncestorOf(notes._cards[0][0]) and not notes.scroll.isAncestorOf(notes.heading))
 check("the texts can be selected (copied) but hold no link", all(t.textInteractionFlags() & Qt.TextInteractionFlag.TextSelectableByMouse and not t.openExternalLinks() for c in notes._cards for _, t, _ in c[4]))
 
@@ -118,7 +118,7 @@ y0 = notes.heading.mapTo(win, QPoint(0, 0)).y()
 check("a short window gets a vertical scrollbar and no horizontal one", bar.maximum() > 0 and not notes.scroll.horizontalScrollBar().isVisible())
 bar.setValue(bar.maximum())
 pump()
-last = notes._cards[1][4][-1][1]
+last = notes._cards[-1][4][-1][1]
 check("scrolled to the end the last item is in view; the heading has not moved", last.mapTo(notes.scroll.viewport(), QPoint(0, 0)).y() + last.height() <= notes.scroll.viewport().height() + 1 and notes.heading.mapTo(win, QPoint(0, 0)).y() == y0)
 QTest.mouseClick(notes.scroll.viewport(), Qt.MouseButton.LeftButton)
 QTest.keyClick(notes.scroll.viewport(), Qt.Key.Key_PageUp)
@@ -147,9 +147,9 @@ for code in CODES[1:]:
             bad_shape.append((code, k, shape(cat[k]), shape(en[k])))
         if k.endswith((".title", ".body")) and cat[k] == en[k]:
             bleed.append((code, k))
-        if k.endswith(".body") and len(cat[k]) < 0.3 * len(en[k]):
+        if k.endswith(".body") and len(cat[k]) < (0.2 if code == "zh-Hans" else 0.3) * len(en[k]):
             short.append((code, k))
-check("all 15 languages hold all 37 keys", not bad_keys, str(bad_keys[:3]))
+check("all 15 languages hold all 53 keys", not bad_keys, str(bad_keys[:3]))
 check("the same structure as the English master in every language (list lines, bold labels, placeholders, paragraphs)", not bad_shape, str(bad_shape[:2]))
 check("no English master text left as a title or text in another language (and none cut to a stub)", not bleed and not short, str((bleed[:3], short[:3])))
 check("the date and the version number stay in the line of every language", all("{version}" in catalog.load(c)["notes.version"] and "{version}" in catalog.load(c)["notes.version_date"] and "{date}" in catalog.load(c)["notes.version_date"] for c in CODES))

@@ -1,19 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds KASA-Mirror-Setup.exe from a clean checkout and tests it. STARTED BY HAND ONLY (Actions tab > "Build Setup" > Run workflow).
-# It publishes NOTHING: no Release, no package, no upload outside this run's own artifact (kept 7 days). Without the SignPath settings it signs nothing and holds no secret.
+# It publishes NOTHING: no Release, no package, no upload outside this run's own artifact (kept 7 days). It signs nothing and holds no secret.
 # The unsigned artifact of a run can be downloaded by people who can see this repository's Actions: start the workflow only when you mean to, and never share that file as a release.
-# Signing (the second job) exists only for the free SignPath Foundation service and only after the project has been accepted: it needs the repository variables
-# SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG and SIGNPATH_SIGNING_POLICY_SLUG and the secret SIGNPATH_API_TOKEN (see BUILDING.md, Signing). Every signing request needs manual approval in SignPath.
 # A run uses GitHub Actions minutes (a Windows run takes roughly 25 to 40 minutes the first time, less when the FFmpeg build is cached); start it only when you mean to.
 name: Build Setup
 
 on:
   workflow_dispatch:
-    inputs:
-      sign:
-        description: "Sign the Setup with SignPath after the build (needs the SignPath settings; without them the signing job stops with an explanation; see BUILDING.md, Signing)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -31,8 +24,6 @@ jobs:
     name: Build and test the Setup
     runs-on: windows-latest
     timeout-minutes: 90
-    outputs:
-      artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
     steps:
       - name: Check out the source (no credentials are kept)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -120,59 +111,11 @@ jobs:
           "### Setup`n| File | Size | SHA-256 |`n|---|---|---|`n| KASA-Mirror-Setup.exe | $($setup.Length) | ``$hash`` |`n`nNot signed. Nothing was published." | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
 
       - name: Keep the UNSIGNED Setup of this run for 7 days (an artifact of this run only; nothing is published)
-        id: unsigned
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: KASA-Mirror-Setup-unsigned
           path: |
             build/installer/KASA-Mirror-Setup.exe
             build/installer/SHA256SUMS.txt
-          retention-days: 7
-          if-no-files-found: error
-
-  sign:
-    name: Sign the Setup (SignPath Foundation, manual approval)
-    if: ${{ inputs.sign }}
-    needs: setup
-    runs-on: ubuntu-latest        # a GitHub-hosted runner, as the free SignPath service requires for every job before the signing request
-    timeout-minutes: 90
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - name: Check the signing settings (nothing is signed when one is missing)
-        shell: bash
-        env:
-          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
-        run: |
-          missing=""
-          for name in SIGNPATH_ORGANIZATION_ID SIGNPATH_PROJECT_SLUG SIGNPATH_SIGNING_POLICY_SLUG SIGNPATH_API_TOKEN; do
-            if [ -z "${!name}" ]; then missing="$missing $name"; fi
-          done
-          if [ -n "$missing" ]; then
-            echo "::error::Signing is not set up: missing$missing. The project has to be accepted by SignPath Foundation first. Nothing was signed. See BUILDING.md, Signing."
-            exit 1
-          fi
-
-      - name: Submit the signing request (the signing itself waits for manual approval in SignPath)
-        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-          github-artifact-id: ${{ needs.setup.outputs.artifact-id }}
-          wait-for-completion: true
-          wait-for-completion-timeout-in-seconds: 3600
-          output-artifact-directory: signed
-
-      - name: Keep the signed Setup of this run for 7 days (an artifact of this run only; nothing is published)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: KASA-Mirror-Setup-signed
-          path: signed
           retention-days: 7
           if-no-files-found: error

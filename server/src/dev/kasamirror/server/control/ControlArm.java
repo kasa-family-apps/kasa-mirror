@@ -4,11 +4,14 @@ package dev.kasamirror.server.control;
 
 import android.net.LocalSocket;
 
+import dev.kasamirror.server.ports.AppsControl;
 import dev.kasamirror.server.ports.AudioSwitch;
+import dev.kasamirror.server.ports.ClipboardControl;
 import dev.kasamirror.server.ports.KeyFrames;
 import dev.kasamirror.server.ports.RotationControl;
 import dev.kasamirror.server.ports.ScreenTimeoutControl;
 import dev.kasamirror.server.ports.ScreenshotControl;
+import dev.kasamirror.server.ports.TreeControl;
 
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
@@ -26,6 +29,9 @@ import java.io.IOException;
  *   7 rotation  : u32 request, u8 op, u8 key, u8 value, i64 expected revision -> handed to the rotation control
  *   8 screenshot: u32 request                          -> handed to the screenshot control
  *   9 timeout   : u32 request, u8 op, i32 value, i32 expected -> handed to the screen-timeout control
+ *  10 clipboard : u32 request, u8 op, i32 length, utf-8 bytes  -> handed to the clipboard control
+ *  11 tree      : u32 request                                   -> handed to the tree control
+ *  12 apps      : u32 request                                   -> handed to the apps control
  */
 public final class ControlArm {
     private ControlArm() {
@@ -33,16 +39,17 @@ public final class ControlArm {
 
     /** Starts listening on a background thread. */
     public static void start(LocalSocket client, int displayId, AudioSwitch audio, RotationControl rotation, ScreenshotControl screenshot,
-                             ScreenTimeoutControl timeout) {
+                             ScreenTimeoutControl timeout, ClipboardControl clipboard, TreeControl tree, AppsControl apps) {
         InputInjector injector = new InputInjector(displayId);
         TextInput text = new TextInput(injector);
-        Thread thread = new Thread(() -> loop(client, injector, text, audio, rotation, screenshot, timeout), "control");
+        Thread thread = new Thread(() -> loop(client, injector, text, audio, rotation, screenshot, timeout, clipboard, tree, apps), "control");
         thread.setDaemon(true);
         thread.start();
     }
 
     private static void loop(LocalSocket client, InputInjector injector, TextInput text, AudioSwitch audio, RotationControl rotation,
-                             ScreenshotControl screenshot, ScreenTimeoutControl timeout) {
+                             ScreenshotControl screenshot, ScreenTimeoutControl timeout, ClipboardControl clipboard,
+                             TreeControl tree, AppsControl apps) {
         try {
             DataInputStream in = new DataInputStream(new BufferedInputStream(client.getInputStream()));
             while (true) {
@@ -100,6 +107,24 @@ public final class ControlArm {
                         timeout.request(id, op, value, in.readInt());
                         break;
                     }
+                    case 10: {
+                        int id = in.readInt();
+                        int op = in.readUnsignedByte();
+                        int length = in.readInt();
+                        if (length < 0 || length > 1 << 20) {
+                            return;
+                        }
+                        byte[] bytes = new byte[length];
+                        in.readFully(bytes);
+                        clipboard.request(id, op, bytes);
+                        break;
+                    }
+                    case 11:
+                        tree.request(in.readInt());
+                        break;
+                    case 12:
+                        apps.request(in.readInt());
+                        break;
                     default:
                         return;
                 }

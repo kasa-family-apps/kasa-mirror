@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem (private report)
+    url: https://github.com/kasa-family-apps/kasa-mirror/security/advisories/new
+    about: Never as a public issue. If this page is not offered, e-mail kasafamilyapps@gmail.com with the subject "KASA Mirror security".
+  - name: Security problem (by e-mail)
+    url: https://github.com/kasa-family-apps/kasa-mirror/blob/main/SECURITY.md
+    about: How to report by e-mail to kasafamilyapps@gmail.com and what to include.
+  - name: Questions and help
+    url: https://github.com/kasa-family-apps/kasa-mirror/blob/main/SUPPORT.md
+    about: Read the support page first; it also gives the support e-mail address.

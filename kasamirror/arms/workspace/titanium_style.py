@@ -13,6 +13,7 @@ from PySide6.QtGui import QColor, QPainter, QPalette, QPen, QPolygon
 from PySide6.QtWidgets import (QAbstractItemView, QAbstractScrollArea, QApplication, QComboBox, QFrame, QProxyStyle, QPushButton, QStyle, QStyleFactory, QStyleOption, QStyleOptionButton, QStyleOptionComboBox,
                                QStyleOptionViewItem, QToolButton, QWidget)
 
+from . import menu_size
 from ...ports import icons
 
 _R = QPalette.ColorRole
@@ -242,6 +243,8 @@ class TitaniumStyle(QProxyStyle):
         if element == _P.PE_IndicatorRadioButton:
             return self._radio(option, painter)
         if element == _P.PE_FrameFocusRect:
+            if isinstance(widget, QPushButton):
+                return None                     # a button shows keyboard focus with its own ring (_button); a second frame around the words was a stray white box
             if isinstance(widget, QAbstractItemView) or _list_name(widget):
                 painter.save()
                 painter.setPen(QPen(pal.color(_R.Text), 1, Qt.PenStyle.DotLine))
@@ -462,6 +465,9 @@ class TitaniumStyle(QProxyStyle):
             self._bevel(painter, r, pal, False, self._face(pal, False, hover, False), outline=False, depth=2)
 
     # ---- measures
+
+    def sizeFromContents(self, element, option, size, widget=None):                    # noqa: N802
+        return menu_size.grow(element, option, super().sizeFromContents(element, option, size, widget))
 
     def pixelMetric(self, metric, option=None, widget=None):                           # noqa: N802
         PM = QStyle.PixelMetric

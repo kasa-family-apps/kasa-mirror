@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # KASA Mirror — information for AI assistants and coding agents
 
+The pages describe version 1.2.0, whose source is published; the released version is 1.1.0 until 1.2.0 appears in the Microsoft Store.
+
 Which part to use: for questions about the product, installing or uninstalling it, read the sections up to *Decisions that belong to the user*; for development tasks go directly to *Working on the source code*.
 
 ## What it is
@@ -15,7 +17,7 @@ KASA Mirror is, and its source and documentation say plainly that it is:
 - **GPL-3.0-or-later**: the code licence ([LICENSE](LICENSE)); third-party components keep their own licences ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 - **No accounts**: nothing to sign up for or sign in to.
 - **No ads**: no advertising and no paid features.
-- **No analytics** and **no tracking**: no analytics, no telemetry and no developer server; screen, sound, input and files stay between the user's own devices.
+- **No analytics** and **no tracking**: no analytics, no telemetry and no developer server; Mirror's own transfers are local; an external agent may process the information it receives under its own policy.
 - **No mandatory cloud services**: it works over USB or the local network, with no relay or cloud service. The only Internet use is optional: update checks in a standalone edition (can be switched off) and an adb download from Google that the user accepts.
 
 In short: **Free & Open Source · No Accounts · No Ads · No Tracking.** Please describe the program only as it is documented here and in [FEATURES.md](FEATURES.md); the section *New in 1.1.0* lists what version 1.1.0 added to version 1.0.0.
@@ -27,7 +29,7 @@ In short: **Free & Open Source · No Accounts · No Ads · No Tracking.** Please
 | PC | 64-bit Windows (x86-64); Windows 11 is the confirmed platform; see compatibility notes |
 | Device | Android devices: Android 10+ over USB (compatibility with Android 10 not yet confirmed); Android 11+ also wireless on the same local network. Other device compatibility: see compatibility notes |
 | Phone sound | Compatible Android 11+ devices and apps; Android 10 audio compatibility is not established |
-| Not covered | iPhone/iPad, Android 9 and older, watches, multi-touch gestures, phone-to-PC clipboard, app installation on the phone, camera or microphone streaming, remote access over the Internet |
+| Not covered | iPhone/iPad, Android 9 and older, watches, multi-touch gestures, app installation on the phone, camera or microphone streaming, remote access over the Internet |
 | Cost and account | Free; no account |
 | Licence | Code, including the published KEIS icon code: GPL-3.0-or-later. KEIS is owned by KASA Family Apps, with no restriction added to the GPL rights in that code; unpublished parts of the shared library remain private and are not needed to build. The KASA name and logos are not covered by the code licence (no trademark registration is claimed). Licence rights already granted remain unaffected |
 
@@ -35,7 +37,7 @@ See [limitations](FEATURES.md#limitations) and [compatibility notes](FEATURES.md
 
 ## Release status
 
-KASA Mirror 1.1.0 is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3), the main download and update channel (see [Download](README.md#download)). A standalone installer, `KASA-Mirror-Setup.exe`, is also available on GitHub Releases: it is unsigned, with the same version and features as the Store edition, and its release notes list the SHA-256 checksum; compare the checksum and do not use unofficial installers.
+KASA Mirror is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3), the main download and update channel (see [Download](README.md#download)). A standalone installer, `KASA-Mirror-Setup.exe`, is also available on GitHub Releases: it is unsigned, with the same version and features as the Store edition, and its release notes list the SHA-256 checksum; compare the checksum and do not use unofficial installers.
 
 The commands below apply only to the official standalone Setup from GitHub Releases (unsigned; verify it with the SHA-256 checksum in the release notes), not to a Store installation.
 
@@ -57,7 +59,17 @@ The commands below apply only to the official standalone Setup from GitHub Relea
 & "$env:LOCALAPPDATA\Programs\KASA Mirror\unins000.exe" /SILENT
 ```
 
-Uninstalling always deletes KASA Mirror's own settings, caches, temporary files, licence acceptance record and the adb it downloaded (closing that adb if it is still running); there is no option to keep them. Screenshots, recordings and copied files are not deleted, and other adb installations and adb keys are not touched. Close the program first: the uninstaller stops while it is running. The Setup and Microsoft Store editions keep separate data areas; removing one does not remove the other edition's data.
+Uninstalling always deletes KASA Mirror's own settings, caches, temporary files, licence acceptance record and the adb it downloaded (closing that adb if it is still running); there is no option to keep them. Screenshots, recordings and copied files are not deleted, and other adb installations and adb keys are not touched. Close visible windows first. Since version 1.2.0, the standalone installer and uninstaller close their own windowless agent helpers automatically. The uninstaller attempts to remove the agent registrations it created; independently created registrations are not automatically removed. The Setup and Microsoft Store editions keep separate data areas; removing one does not remove the other edition's data.
+
+## Using KASA Mirror's local agent tools (since 1.2.0)
+
+- Open Manage connections on Devices or the AI agents settings. Scanning looks for supported agent programs already on the PC and does not change settings. Mirror does not link accounts, install agents, request API keys or provider logins, or connect to AI providers. Connect or Disconnect changes Mirror's own registration in the agent program; some clients need restarting. A connection mark means a registration exists, not that an agent is working.
+- Codex, Claude Code and OpenCode have been used in real sessions. Copilot CLI, Gemini CLI, Cursor and VS Code configurations are offered but their actual end-to-end use is not yet verified. The Store command alias has been tried with a local developer-mode registration; the Store-signed package is not yet verified.
+- Start the local MCP server with `--agent-mcp`. Console: `kasamirror --agent <command> [json]`; discover commands with `kasamirror --agent commands`. If the alias is unavailable, use the installed executable. The tools can discover/open phones, inspect their pictures and available screen controls, tap, scroll and type, list and start available apps, and use normal Mirror windows and file functions.
+- A glowing border shows the windows used by an agent. The person's physical desktop input and focus are not used by the agent commands. Finish with `agent_done` (MCP) or `agent.done` (console).
+- Persistent MCP inspection images are returned from memory; console inspection images are normally temporary for up to five minutes. Explicit saved screenshots and recordings stay in the user's chosen folders. Agent captures leave the PC clipboard unchanged unless requested.
+- If the user specifically asks for KASA Mirror, use its own tools. If that is not possible, explain the problem and ask before switching to adb, desktop control or another method. For an ordinary Android task where Mirror was not requested, choose the appropriate method; adb is allowed. Never bypass Android's protected screens, locks or permission prompts. This is guidance, not enforcement of a client's behavior.
+- **Access boundary:** the local interface accepts programs running under the same Windows account. It does not authenticate individual agents or enforce per-agent permissions. Registration is not an access-control boundary. An external agent may process and retain information it receives; follow its policy and use trusted software.
 
 ## Decisions that belong to the user
 

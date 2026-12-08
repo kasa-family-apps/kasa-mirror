@@ -9,7 +9,7 @@ from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import QMainWindow, QMenu, QTabBar, QTabWidget
 
 from ... import APP_NAME
-from ...ports import Device, texts, tr
+from ...ports import Device, texts, textsize, tr
 from .app_icon import app_icon
 from .aspect_lock import AspectWindowMixin
 from .elide import ElidedLabel, shorten
@@ -24,7 +24,7 @@ from .multi_layout import wanted_size
 from .multi_view import MultiView
 from .phone_tab import PhoneTab
 from .picker import DevicePicker
-from .window_layout import MARGIN, centred, clamp_into, start_size
+from .window_layout import MARGIN, centred, clamp_into, list_minimum, start_size
 from .window_memory import WindowMemory, screen_named
 from .window_place import preferred_size, watch_windows
 
@@ -33,6 +33,7 @@ LOST_GRACE_MS = 3000         # a phone missing from the list this long (not just
 
 class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
     open_requested = Signal(object)      # Device the user wants to mirror
+    front_changed = Signal()             # another phone (or none) is the one the user works with
     open_changed = Signal(object)        # the set of serials that are mirrored now (the Settings window's phone cards follow it)
     phone_closed = Signal(str)           # serial of a phone whose tab or window was closed
     closed = Signal()                    # the main window was closed: the program ends with it
@@ -89,6 +90,7 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
         self.picker.refresh_requested.connect(self.device_refresh_requested)
         self.picker.open_multi_requested.connect(lambda: self._multi_from_user(True))
         self.picker.open_all_requested.connect(self._open_all_from_user)
+        self.picker.agents_requested.connect(lambda: self.settings_requested.emit("agents", ""))
         self.picker.wireless_requested.connect(lambda part: self.settings_requested.emit("connection", part))      # the existing pairing sections of Settings > Bağlantı
         self.tabs.addTab(self.picker, tr("tab.devices"))
         self.tabs.tabBar().setTabButton(0, QTabBar.ButtonPosition.RightSide, None)
@@ -123,8 +125,24 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
         picker_front = self.tabs.currentWidget() is self.picker
         WindowMemory.save_main(self.frameGeometry().topLeft(), self.screen().name(), preferred_size(self) if picker_front else None, self.isMaximized())
 
+    def _keep_smallest(self):
+        """While the device list is in front the window is not made so small that the menus, a phone's card or the agents field are cut. A phone's tab and the grid
+        keep their own free sizing (a phone's window is narrower than the list needs)."""
+        if not hasattr(self, "picker"):
+            return
+        if self.tabs.currentWidget() is not self.picker:
+            self.setMinimumSize(0, 0)
+            return
+        bar = self.menuBar()
+        wide = sum(bar.fontMetrics().horizontalAdvance(a.text().replace("&", "")) + 24 for a in bar.actions())
+        height = 0                                        # what is around the list, and one whole card in it
+        if self.picker.isVisible() and self.picker.list.viewport().height() > 0:
+            height = self.height() - self.picker.list.viewport().height() + self.picker.card_room()
+        self.setMinimumSize(list_minimum(self.screen().availableGeometry(), wide, height))
+
     def showEvent(self, event):
         super().showEvent(event)
+        self._keep_smallest()
         if self.magnet is None:                                # the main window is one of the magnetic windows (phone windows join it, it moves with its group)
             self.magnet = self._magnet
             self._magnet.register(self)
@@ -143,11 +161,13 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
     def moveEvent(self, event):
         super().moveEvent(event)
         if self._shown_once:
+            self._keep_smallest()                          # (another screen may have less room)
             self._place_timer.start()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if self._shown_once:
+            self._settle_smallest()                          # (what is around the list changes with the width)
             self._place_timer.start()
 
     def aspect_tab(self):
@@ -178,16 +198,35 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
                 act.setChecked(on)
 
     def _build_menu(self):
-        self._menus = ActionMenus(self.menuBar(), self, detach=self._detach_current, files=self.files_requested.emit, settings=self.settings_requested.emit,
-                                  multi={"toggle": self._multi_from_user, "focus": self._multi_focus_toggle, "reset": self._multi_reset})
-        # Ctrl+W closes the phone tab in front. It is a window shortcut with no menu entry (the tab's x button and its right-click
-        # menu do the same): the entry list of the menus lives in menus.py
+        # Ctrl+W closes the phone tab in front; the Cihaz menu lists the same action
         self._close_act = QAction(tr("tab.close"), self)
+        self._close_act.setObjectName("tab.close")
         self._close_act.setShortcut(QKeySequence("Ctrl+W"))
         self._close_act.triggered.connect(lambda: self._close_tab(self.tabs.currentIndex()))
         self.addAction(self._close_act)
+        self._menus = ActionMenus(self.menuBar(), self, detach=self._detach_current, files=self.files_requested.emit, settings=self.settings_requested.emit,
+                                  multi={"toggle": self._multi_from_user, "focus": self._multi_focus_toggle, "reset": self._multi_reset},
+                                  devices={"show": lambda: self.tabs.setCurrentWidget(self.picker), "refresh": self.device_refresh_requested.emit, "close": self._close_act})
         self._menus.set_tab(None)
         texts.changed.connect(self.retranslate)
+        texts.changed.connect(self.changed_look)
+        textsize.changed.connect(self.changed_look)
+
+    def _settle_smallest(self):
+        """The minimum is worked out again once the layout has settled (several reasons in a row count once)."""
+        timer = getattr(self, "_smallest_timer", None)
+        if timer is None:
+            timer = self._smallest_timer = QTimer(self)
+            timer.setSingleShot(True)
+            timer.setInterval(120)
+            timer.timeout.connect(self._keep_smallest)
+        timer.start()
+
+    def changed_look(self):
+        self._settle_smallest()                            # new words or a new text size: the titles and the cards may need other room
+
+    def refresh_menus(self):
+        self._menus.set_tab(self.current_phone_tab())
 
     def retranslate(self):
         """The language changed: the tab names and the Ctrl+W entry (menus, picker and tabs follow themselves)."""
@@ -216,6 +255,7 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
 
     def set_devices(self, devices: list[Device]):
         self.picker.set_devices(devices)
+        self._settle_smallest()
         self._present = {d.serial for d in devices if d.online}
         for serial in list(self._tabs_by_serial):
             if serial in self._present:
@@ -340,7 +380,9 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
     def _on_tab_changed(self, index: int):
         tab = self.tabs.widget(index)
         in_multi = self.multi is not None and tab is self.multi
+        self._keep_smallest()
         self._menus.set_tab(self.current_phone_tab())
+        self.front_changed.emit()
         self.statusBar().setVisible(not isinstance(tab, PhoneTab) and not in_multi)      # the phone's own status line is the only one under the picture
         if isinstance(tab, PhoneTab):
             QTimer.singleShot(0, tab.fit.fit_to_aspect)
@@ -485,7 +527,7 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
 
     def _build_multi(self) -> MultiView:
         multi = MultiView()
-        multi.selected_changed.connect(lambda tab: self._menus.set_tab(tab) if self.tabs.currentWidget() is multi else None)
+        multi.selected_changed.connect(lambda tab: (self._menus.set_tab(tab), self.front_changed.emit()) if self.tabs.currentWidget() is multi else None)
         multi.close_requested.connect(self._close_in_multi)
         multi.tear_requested.connect(self._tear_cell)
         multi.layout_changed.connect(self._multi_menu_state)

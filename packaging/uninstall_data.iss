@@ -58,6 +58,43 @@ begin
   end;
 end;
 
+// An agent program (Claude Code, Codex, ...) keeps a copy of the app running without any window, only to talk to it ("--agent-mcp", or a one-off "--agent" command).
+// The person cannot see or close it, so it never counts as "the app is open": Setup and the uninstaller close it themselves. Stop ends them. Returns how many were found.
+function AgentHelpers(const Folder: String; const Stop: Boolean): Integer;
+var
+  Locator, Service, List, Item: Variant;
+  I: Integer;
+  Path, Line: String;
+begin
+  Result := 0;
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\cimv2');
+    List := Service.ExecQuery('SELECT * FROM Win32_Process WHERE Name = ''KASA Mirror.exe''');
+    for I := 0 to List.Count - 1 do
+    begin
+      try
+        Item := List.ItemIndex(I);
+        if not VarIsNull(Item.ExecutablePath) and not VarIsNull(Item.CommandLine) then
+        begin
+          Path := Item.ExecutablePath;
+          Line := Item.CommandLine;
+          Line := Line + ' ';
+          if (CompareText(Path, AddBackslash(Folder) + 'KASA Mirror.exe') = 0) and ((Pos(' --agent-mcp ', Line) > 0) or (Pos(' --agent ', Line) > 0)) then
+          begin
+            Result := Result + 1;
+            if Stop then Item.Terminate();
+          end;
+        end;
+      except
+        Log('KASA Mirror could not look at or close one agent helper.');
+      end;
+    end;
+  except
+    Log('KASA Mirror could not list the agent helpers.');
+  end;
+end;
+
 // The adb server the app's own copy started stays running after the app is closed and would keep its files locked: only that one is closed.
 procedure CloseOwnAdb(const Folder: String);
 var
@@ -207,13 +244,15 @@ begin
       if Pos(Lowercase(Copy(Text, I, 1)), '0123456789abcdef') = 0 then Result := False;
 end;
 
-// The names the app's own pictures (Kind 1), Qt's shader cache (2) and Qt's pipeline cache (3) use.
+// The names the app's own pictures (Kind 1), Qt's shader cache (2), Qt's pipeline cache (3) the short-lived pictures an agent looked at (4) and the agent help folder (5) use.
 function IsCacheName(const Name: String; const Kind: Integer): Boolean;
 begin
   case Kind of
     1: Result := (Pos('-r', Name) > 0) and (Pos('-qt', Name) > 0) and (EndsWith(Name, '.png') or EndsWith(Name, '.partial'));
     2: Result := IsHexName(Name);
     3: Result := StartsWith(Name, 'qqpc_');
+    5: Result := (CompareText(Name, 'KASA-MIRROR.md') = 0) or (CompareText(Name, 'agent-links.json') = 0);
+    4: Result := (StartsWith(Name, 'phone_') or (StartsWith(Name, 'w') and (Pos(Copy(Name, 2, 1), '0123456789') > 0))) and (EndsWith(Name, '.jpg') or EndsWith(Name, '.png'));
   else
     Result := False;
   end;
@@ -343,6 +382,8 @@ begin
   if not IsOrdinaryDirectory(Folder) then Exit;
   RemoveSettings(Folder);
   RemoveCaches(AddBackslash(Folder) + 'cache');
+  RemoveCacheFolder(AddBackslash(Folder) + 'agent-pictures', 4);
+  RemoveCacheFolder(AddBackslash(Folder) + 'agent-help', 5);
   RemoveManagedAdb(AddBackslash(Folder) + 'platform-tools');
   RemoveAdbLeftovers(Folder);
   if not RemoveDir(Folder) then  // only if empty

@@ -34,6 +34,7 @@ class InfoRow(QWidget):
         self.mark.setPixmap(icons.glyph_pixmap("info", 16, "text", self.devicePixelRatioF()))
         self.text = QLabel()
         self.text.setWordWrap(True)
+        self.text.setFont(QApplication.font("QMenu"))
         self._dress()
         row = QHBoxLayout(self)
         row.setContentsMargins(12, 6, 12, 6)

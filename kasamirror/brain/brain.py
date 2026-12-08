@@ -8,10 +8,15 @@ input, screenshots, windows) is done by the arms.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QTimer
+import sys
+from dataclasses import replace
+from pathlib import Path
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QApplication
 
 from .. import APP_NAME
+from ..arms.agent import AgentArm, describe as describe_agent_commands
+from ..arms.integrations import IntegrationsArm, help_text as agent_help_text
 from ..arms.audio import AudioArm
 from ..arms.capture import CaptureArm
 from ..arms.controls import ControlsArm
@@ -27,8 +32,8 @@ from ..arms.updates import UpdatesArm
 from ..arms.viewer import ViewerArm
 from ..arms.wireless import WirelessArm
 from ..arms.workspace import WorkspaceArm
-from ..host import save_places, windows
-from ..ports import Device, SettingsHooks, texts, tr
+from ..host import command_path as host_command_path, package, save_places, windows
+from ..ports import AgentHost, Device, SettingsHooks, texts, tr
 from .instance_guard import InstanceGuard
 
 
@@ -57,13 +62,23 @@ class Brain:
         self.wireless = WirelessArm()
         self.updates = UpdatesArm(lambda: self.workspace.window)
         self.awake = self.controls.awake_keeper()
-        self.settings = SettingsArm(self._settings_hooks(), lambda: self.workspace.window)
+        self.agent = AgentArm(self._agent_host())
+        self.integrations = IntegrationsArm()
+        hooks = self._announcing(self._settings_hooks())
+        self.settings = SettingsArm(hooks, lambda: self.workspace.window)
+        self.workspace.set_menu_hooks(hooks, self.settings.refresh, self.settings.ask_reset)
         self.workspace.settings_requested.connect(self.settings.open)
         self.updates.checked.connect(self.settings.refresh)
+        self._announce = QTimer(self.app)                     # one setting changed, from anywhere: everything that shows it reads again
+        self._announce.setSingleShot(True)
+        self._announce.setInterval(0)
+        self._announce.timeout.connect(self._show_current_values)
+        self.workspace.preferences_changed.connect(self._announce.start)       # (a switch of the whole program, or another phone came to the front)
         self.devices.devices_changed.connect(self.awake.set_devices)
         self.awake.message.connect(lambda text, _ms: self.workspace.show_problem(text))
-        self.audio.changed.connect(lambda _serial: self.settings.refresh())                  # (the toolbar's speaker button and Settings stay in step)
-        self.transfer.folder_changes().connect(lambda _key: self.settings.refresh())
+        self.audio.changed.connect(lambda serial: self._phone_setting_changed("sound_phone", serial))      # (the toolbar's speaker button, the menu and Settings stay in step)
+        self.viewer.phone_choice_changes().connect(lambda serial: self._phone_setting_changed("quality_phone", serial))
+        self.transfer.folder_changes().connect(lambda key: self._phone_setting_changed("folder_phone", key))
         self._phones: dict[str, tuple] = {}       # serial -> (link, features): kept alive while the phone is open
         self._media: dict[str, tuple] = {}        # serial -> (audio, recorder) of that phone
 
@@ -82,8 +97,64 @@ class Brain:
         self.workspace.set_close_question(self.transfer.close_window)         # the main window closes only when a copy under way may be stopped
         self.workspace.main_closed.connect(self._quit_with_main_window)
 
+    SETTERS = ("theme_set", "text_size_set", "aspect_lock_set", "scroll_hint_set", "monitor_diag_set", "phone_diag_set", "quality_set", "phone_quality_set", "pc_folder_set", "update_auto_set",
+               "update_schedule_set", "awake_set", "audio_set", "reset")
+
+    def _announcing(self, hooks: SettingsHooks) -> SettingsHooks:
+        """The one set of hooks the menus and the Settings window share: every setter says afterwards that a value changed, whoever called it."""
+        def told(setter):
+            def run(*args):
+                out = setter(*args)
+                self._announce.start()
+                return out
+            return run
+
+        return replace(hooks, **{name: told(getattr(hooks, name)) for name in self.SETTERS if getattr(hooks, name) is not None})
+
+    def _show_current_values(self):
+        self.workspace.sync_switches()
+        self.settings.refresh()
+
+    def _phone_setting_changed(self, row: str, serial: str):
+        """A setting of one phone was changed: the Settings row of that setting shows that phone. ("pc" is the computer's own folder.)"""
+        if serial != "pc":
+            self.settings.show_phone(row, serial)
+        self._announce.start()
+
+    def _agent_host(self) -> AgentHost:
+        """What the agent arm may ask for: the phones seen and open (their links and the widgets that show them), their names, the main window, and starting or stopping a mirror."""
+        ws = self.workspace
+
+        def surface(serial: str):
+            tab = ws.tab(serial)
+            return getattr(tab, "canvas", None) if tab is not None else None
+
+        def serial_of(widget):
+            w = widget
+            while w is not None:
+                for serial in self._phones:
+                    if w is surface(serial):
+                        return serial
+                w = w.parentWidget()
+            return None
+
+        def title_of(serial: str) -> str:
+            tab = ws.tab(serial)
+            return tab.device.title if tab is not None else serial
+
+        def capture_area(serial: str, area, copy: bool):
+            self._phones[serial][2].take_area(area, copy)
+
+        def capture_last(serial: str):
+            c = self._phones[serial][2]
+            return c.finished_count, c.last_path
+
+        return AgentHost(phones=lambda: {s: p[0] for s, p in self._phones.items()}, phone_surface=surface, serial_of=serial_of, title_of=title_of, main_window=lambda: ws.window,
+                         capture_area=capture_area, capture_last=capture_last, devices=ws.known_devices, open_device=ws.open_device, close_device=ws.close_view)
+
     def _quit_with_main_window(self):
         """The main window is the program: with it every other window of ours (Settings, files, dialogs, notices) closes and the program ends."""
+        self.agent.shutdown()
         self.settings.shutdown()
         QTimer.singleShot(0, self.app.quit)
 
@@ -123,12 +194,15 @@ class Brain:
 
         return SettingsHooks(
             language=self.language, legal=self.legal,
+            agents_list=lambda: self.integrations.list(),
+            agents_set=lambda agent_id, on: self.integrations.connect(agent_id) if on else self.integrations.disconnect(agent_id),
             theme_choices=ws.theme_choices(), theme_get=ws.theme_mode, theme_set=ws.set_theme,
             text_size_choices=ws.text_size_choices(), text_size_get=ws.text_size, text_size_set=ws.set_text_size,
             aspect_lock_get=ws.aspect_lock, aspect_lock_set=ws.set_aspect_lock,
             scroll_hint_get=ws.scroll_hint, scroll_hint_set=ws.set_scroll_hint,
             screen_sizes=ws.screen_sizes, monitor_diag_set=ws.set_monitor_diag, phone_diag_set=ws.set_phone_diag,
             quality_choices=viewer.level_choices(), quality_get=viewer.default_level, quality_set=viewer.set_default_level,
+            phone_quality_get=viewer.phone_choice, phone_quality_set=viewer.set_phone_choice,
             pc_folder_get=transfer.pc_folder, pc_folder_set=transfer.set_pc_folder,
             update_auto_get=updates.auto_enabled if own else None, update_auto_set=updates.set_auto if own else None, update_check=updates.check_now,
             phones=ws.connected_phones, audio_get=audio.wanted, audio_set=audio_set,
@@ -139,11 +213,15 @@ class Brain:
             reset=self._reset_preferences)
 
     def run(self) -> int:
-        if self._guard is not None and self._guard.hand_over_to_running_instance():
+        if self._guard is not None and self._guard.hand_over_to_running_instance(raise_it="--agent-start" not in sys.argv):
             return 0
         self.workspace.apply_look(self.app)
         self.viewer.anchor_window(self.workspace.window)      # before the window is first shown: no white flash when the first picture comes
+        if "--agent-start" in sys.argv:                       # an agent started the program: the person keeps the keyboard
+            self.workspace.window.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.workspace.show()
+        self.agent.start()
+        self.integrations.write_help()
         if self._guard is not None:
             self._guard.listen(self.workspace.bring_to_front)
         self.devices.ensure_adb(self.workspace.window)
@@ -169,7 +247,7 @@ class Brain:
         actions = controls.actions() + capture.actions() + self.viewer.actions(canvas, link) + audio.actions() + recorder.actions()
         tab = self.workspace.add_phone(device, link, canvas, actions)
         front.append(tab)
-        for feature in (capture, audio, recorder):
+        for feature in (controls, capture, audio, recorder):
             feature.message.connect(tab.flash)
         recorder.indicator.connect(tab.set_indicator)
         recorder.saved.connect(lambda path, c=capture: c.announce_file(tr("rec.notice"), tr("capture.short_saved"), path))     # the screenshot's own clickable notice, for the saved video (single and multi view)
@@ -190,6 +268,7 @@ class Brain:
         self.devices.set_busy(self._phones)
 
     def shutdown(self):
+        self.agent.shutdown()
         self.transfer.shutdown()
         self.settings.shutdown()
         self.wireless.stop()
@@ -199,6 +278,27 @@ class Brain:
             self.close_phone(serial)
         self.workspace.dispose_pictures()                  # with Qt and the graphics driver still alive
         self.workspace.release_watchers()                  # last: Qt must not call back into Python while the process ends
+
+
+def agent_help() -> str:
+    return agent_help_text()
+
+
+def disconnect_agents() -> None:
+    """The uninstaller's step: what the program added to agent programs is taken out again."""
+    IntegrationsArm().disconnect_all()
+
+
+def command_path(add: bool) -> None:
+    """Setup installations only: the `kasamirror` command beside the installed program."""
+    if getattr(sys, "frozen", False) and not package.packaged():
+        folder = Path(sys.executable).parent
+        host_command_path.add(folder) if add else host_command_path.remove(folder)
+
+
+def agent_commands() -> list:
+    """What an agent may ask the program to do (for the MCP server, which runs without a brain and also while the program is closed)."""
+    return describe_agent_commands()
 
 
 def run_adb_setup(argv: list[str]) -> int:

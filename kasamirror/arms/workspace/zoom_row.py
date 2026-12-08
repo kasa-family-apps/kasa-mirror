@@ -7,7 +7,7 @@ steps can be pressed one after another). Each step is 25 %, from 25 % to 200 %, 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QWidget
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QToolButton, QWidget
 
 from ...ports import tr
 
@@ -34,7 +34,9 @@ class ZoomRow(QWidget):
         row.addWidget(self.plus)
         row.addSpacing(4)
         row.addWidget(self.reset)
-        font = self.value.font()
+        for w in (self.label, self.minus, self.plus, self.reset):
+            w.setFont(QApplication.font("QMenu"))
+        font = QApplication.font("QMenu")
         font.setBold(True)
         self.value.setFont(font)
         self.value.setMinimumWidth(self.value.fontMetrics().horizontalAdvance("200%") + 14)
@@ -46,7 +48,7 @@ class ZoomRow(QWidget):
         b.setText(text)
         b.setAutoRaise(True)
         b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        b.setMinimumSize(30, 26)
+        b.setMinimumSize(34, 28)
         b.clicked.connect(lambda _c=False: on_click())
         return b
 

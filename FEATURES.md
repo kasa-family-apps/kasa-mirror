@@ -5,7 +5,7 @@ KASA Mirror shows the screen of an Android device in a window on a Windows PC an
 
 **Free & Open Source · No Accounts · No Ads · No Tracking**
 
-Features and usage guide for **KASA Mirror 1.1.0**. See [compatibility notes](#compatibility-notes) for device and platform limits.
+Features and usage guide for **KASA Mirror 1.2.0**. The pages describe version 1.2.0, whose source is published; the released version is 1.1.0 until 1.2.0 appears in the Microsoft Store. See [compatibility notes](#compatibility-notes) for device and platform limits.
 
 ## Contents
 
@@ -14,6 +14,7 @@ Features and usage guide for **KASA Mirror 1.1.0**. See [compatibility notes](#c
 - [Picture](#picture)
 - [Mouse and keyboard](#mouse-and-keyboard)
 - [Phone controls](#phone-controls)
+- [AI agents](#ai-agents)
 - [Several phones](#several-phones)
 - [Windows and view](#windows-and-view)
 - [Phone sound](#phone-sound)
@@ -90,7 +91,7 @@ More animations: [Wireless pairing screens](ANIMATIONS.md#wireless-pairing-scree
 - H.264 video. The program requests up to 60 frames per second at about 16 Mbit/s; the rate actually reached depends on the phone, the PC and the connection. If a phone's encoder refuses a size, a smaller one is tried.
 - Video is decoded by the graphics hardware (Direct3D 11) when it passes the program's own check, otherwise by the processor.
 - Drawn by the graphics card (OpenGL 3.3) with Lanczos scaling, with a processor path as fallback.
-- **Picture quality** per phone: **Automatic** (recommended, default for new installations), **Full**, **High** (longest side 1920), **Medium** (1280), **Low** (960). Automatic lowers the size when the window cannot show the detail or the PC cannot keep up, and raises it again when there is room. Changing quality reconnects only that phone.
+- **Picture quality:** general quality or a per-phone override: Automatic, Full, High (longest side 1920), Medium (1280), Low (960). A phone can follow the general setting again. General changes apply to connected phones that follow it; only the connection whose stream size changes restarts. Automatic adapts to the displayed picture and available performance.
 - The status line shows resolution, frames per second and latency.
 
 ## Mouse and keyboard
@@ -103,11 +104,14 @@ More animations: [Wireless pairing screens](ANIMATIONS.md#wireless-pairing-scree
 | Mouse wheel (vertical and horizontal) | Scroll |
 | Typing | Text input |
 | Ctrl+V | Paste the PC clipboard text into the phone |
+| Ctrl+C / Ctrl+X | Copy or cut selected text in a phone app and bring new clipboard text to the PC, if supported |
 | Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+Y, Ctrl+Z | The same editing commands on the phone |
 | Enter, Backspace, Delete, Tab, Insert, arrows, Home, End, Page Up, Page Down | The same keys on the phone |
 
 - Long text and characters that cannot be typed as key presses are sent through the phone's clipboard and pasted; **this replaces what was on the phone's clipboard**.
 - Alt key combinations are shortcuts of the program and are not sent to the phone.
+
+- The Device menu can bring the phone's clipboard text to the PC on demand. No automatic clipboard synchronization.
 
 ## Phone controls
 
@@ -115,6 +119,12 @@ More animations: [Wireless pairing screens](ANIMATIONS.md#wireless-pairing-scree
 - Rotate the phone's screen left or right. This changes the phone's rotation settings; the earlier values are restored when the connection permits, and **Turn auto-rotate back on** restores them by hand.
 - Rotate only the picture on the PC, without rotating the phone.
 - **Keep the phone's screen on** (all connected phones; not offered for TV, car and watch devices): lengthens the screen timeout and restores the earlier value afterwards. Values you change yourself are respected, and you are told if a phone refuses. The lock screen is not changed.
+
+## AI agents
+
+- Use the Devices page or Settings to detect supported agent programs already on the PC and add or remove Mirror's local tool registration. No account link, provider login, API key or agent installation is required by Mirror. Agents can inspect and control phones and Mirror windows, list and open available apps, and use normal file and capture functions without taking over physical desktop input. Active windows have a glowing border.
+- Protected screens are not returned by the screen tree; password field text is omitted from tree results. This does not hide all visible or clipboard information.
+- The local interface accepts programs under the same Windows account; client registration is not a permission system. An external agent may process the information it receives through its own service. See [AGENTS.md](AGENTS.md) for verified clients and data handling.
 
 ## Several phones
 
@@ -135,7 +145,7 @@ More animations: [Drag a tab into its own window](ANIMATIONS.md#drag-a-tab-into-
 
 ## Windows and view
 
-- Zoom from 25 % to 200 % in steps of 25 %. **100 % aims to match the phone's physical screen size on your monitor**, using the display dimensions reported by Windows and the phone or entered by hand. If a reported size is wrong or missing, type the diagonals in inches to calibrate. Each new session starts at 100 %.
+- Zoom from 25 % to 200 % in steps of 25 %. **100 % aims to match the phone's physical screen size on your monitor**, using the display dimensions reported by Windows and the phone or entered by hand. If a reported size is wrong or missing, type the diagonals in inches to calibrate. With the ratio locked, the phone picture fits the remembered window; screen size and window limits can still leave space.
 - **Fit to screen** and **full screen** (F11; leave with Esc, F11 or the on-screen button).
 - **Lock window ratio** keeps the phone's shape while resizing (on by default).
 - A picture larger than the window is moved with **Space + drag** or **Space + wheel** (Shift for sideways). A small on-screen helper explains this and can be switched off.
@@ -169,7 +179,7 @@ More animations: [Zoom and fit](ANIMATIONS.md#zoom-and-fit) · [Space + drag to 
 
 - **Whole screen** (Alt+P) or **region** (Alt+S), taken at the phone's full resolution.
 - Region selection happens over the picture: drag to select, Enter for the whole screen, Esc or right click to cancel; the selected size is shown. A rotated view is respected.
-- Each capture is copied to the PC clipboard **and** saved as a PNG file named with the device name, date and time. Default folder: `Pictures\Screenshots`; changeable.
+- Manual captures are copied to the PC clipboard **and** saved as PNG. Requested agent captures leave the PC clipboard alone unless requested. Saved captures use a PNG file named with the device name, date and time. Default folder: `Pictures\Screenshots`; changeable.
 - A notice says what actually succeeded; click it to show the file in File Explorer.
 
 <p align="center"><img src="docs/media/animations/kasa-mirror-capture-screen-region.webp" width="300" alt="Capture a region" /></p>
@@ -194,7 +204,7 @@ More animations: [Record to MP4](ANIMATIONS.md#record-to-mp4)
 - Several files and whole folders; a queue; progress, speed, time left and cancel.
 - Name conflicts: **Keep both** (default), **Replace** or **Skip**, optionally for all following conflicts.
 - Free space is checked first; each file is copied to a temporary name and verified with SHA-256 before it takes its final name.
-- **Copy only**: the transfer window never deletes your source files.
+- Copy leaves the source in place. Cut removes the original only after successful verified transfer; Delete asks for confirmation.
 - Drives of the PC and the phone's internal storage; access refused by Android is reported.
 - Address bar with clickable path, up and refresh buttons; item and selection counts with size.
 - Eight views per panel, remembered: extra large, large, medium and small icons, list, details (default), tiles, content. Details columns: name, date modified, type, size (plus date created and accessed on the PC), sortable with folders first.
@@ -219,10 +229,13 @@ More animations: [Drag files: phone to PC](ANIMATIONS.md#drag-files-phone-to-pc)
 
 **Menus**
 
-- **View**: fit to screen, zoom controls, full screen, rotation, picture quality, multi view, focus selected phone, reset layout, open in separate window, magnetic window tip.
-- **Capture**: screenshot, region screenshot, start and stop recording.
-- **Files**: file transfer, pick files, send files.
-- **Settings**: settings window.
+- **View:** fit, full screen, zoom, current phone quality, picture rotation, multi view, focus, layout reset, separate window, ratio lock and physical size.
+- **Device:** devices, wireless pairing, refresh, audio and volume, phone screen and rotation, phone clipboard, keep screen on, connection settings and close tab.
+- **Capture:** screenshots, region capture, recording and capture folders.
+- **Files:** transfer, send files, PC and phone folder choices.
+- **Settings:** language, theme, text size, general picture quality, AI agents, updates, reset preferences and About.
+
+Shared settings stay in step with Settings; per-phone choices remain separate.
 
 **Toolbar** (on each phone): screen on/off, volume down, volume up, rotate left, rotate right, screenshot, region screenshot, phone sound, record/stop. In a very narrow window the remaining buttons move into a **More** button.
 
@@ -248,7 +261,8 @@ More animations: [Drag files: phone to PC](ANIMATIONS.md#drag-files-phone-to-pc)
 - **Files and recordings**: screenshot folder, video folder, computer folder for the transfer window, drop folder for each phone.
 - **Connection**: keep phone screens on; connected device cards with mirror, show, mirror all, multi view, remove and refresh; wireless pairing by QR code or code and the network list.
 - **Updates**: automatic checks on or off, daily or weekly at a chosen time, last result, **Check now**.
-- **About**: version, developer, licence, contact, privacy policy, third-party licences.
+- **AI agents:** manage client registrations and rescan without changing settings.
+- **About**: version, developer, licence, contact, privacy policy, third-party licences and release notes.
 
 ## Themes and languages
 
@@ -270,7 +284,7 @@ More animations: [Drag files: phone to PC](ANIMATIONS.md#drag-files-phone-to-pc)
 
 ## Installing, updating and uninstalling
 
-- **Download:** the Microsoft Store is the main distribution and update channel (KASA Mirror 1.1.0 is available there). A standalone installer (`KASA-Mirror-Setup.exe`, unsigned, with the same version and features) is also available on GitHub Releases. See [Download](README.md#download).
+- **Download:** the Microsoft Store is the main distribution and update channel (KASA Mirror is available there). A standalone installer (`KASA-Mirror-Setup.exe`, unsigned, with the same version and features) is also available on GitHub Releases. See [Download](README.md#download).
 - The Setup, `KASA-Mirror-Setup.exe`, is one file. Designed for per-user installation without administrator elevation; see [compatibility notes](#compatibility-notes). Setup offers 15 languages, an optional desktop shortcut and an optional adb download step.
 - If a copy installed for all users already exists, Setup asks before installing beside it.
 - Scripted installation is possible; it downloads nothing unless you explicitly request the adb download.
@@ -281,7 +295,7 @@ More animations: [Drag files: phone to PC](ANIMATIONS.md#drag-files-phone-to-pc)
 ## Privacy and connection protection
 
 - No account, no advertising, no analytics or telemetry, and no developer server or cloud service.
-- Screen, sound, input and files travel between your own devices, over USB or your local network.
+- Mirror's own transfers are local. External AI agents may receive and process information, including through their own remote services. The same Windows account is the local access boundary; connection management is not a separate permission system.
 - The application's only Internet connections are GitHub update checks in the standalone edition and optional adb downloads from Google with your consent. Store-managed updates are separate.
 - For each mirroring session the PC and the phone helper prove to each other that they know a new random secret (HMAC-SHA256); the secret is not placed on a command line.
 - Wireless connections stay on your local network and use Android's encrypted wireless debugging; unencrypted network adb is not used.
@@ -296,11 +310,11 @@ More animations: [Drag files: phone to PC](ANIMATIONS.md#drag-files-phone-to-pc)
 
 ## New in 1.1.0
 
-These changes are part of version 1.1.0, in the Microsoft Store edition and the standalone installer; the source is the tag `v1.1.0`. Everything else on this page is unchanged from version 1.0.0.
+These changes are part of version 1.1.0, in the Microsoft Store edition and the standalone installer; the source is the tag `v1.1.0`. Later changes of version 1.2.0 are described in the sections above.
 
 - **Text size:** Settings > General offers 100, 105, 110, 115 or 120 % on top of Windows' own text size setting. It is applied at once, saved, and does not touch the phone picture. The program also follows a change of Windows' text size (and of screen resolution and scaling) while it runs.
 - **File transfer right-click menu:** Open, Open with, Cut, Copy, Paste, Rename, Delete, New folder and Properties, for the PC and for phones. A phone's file is opened from a read-only temporary copy on the PC. **Cut** removes an original only after every file of it was written and verified in the destination (a cancelled, failed or partly skipped copy keeps the original). **Delete** always asks first: on the PC it goes to the Recycle Bin, on a phone it cannot be undone. Nothing is replaced silently. Copying itself still never deletes anything.
-- **Magnetic windows:** the main window can join the group of phone windows. Resizing follows Windows' own behaviour: the dragged edge or corner moves, the opposite one stays, and windows joined to the moving edge are carried along (the animations on the animations page show the 1.0.0 behaviour). The coloured join line follows Windows' window stacking, so windows above the group cover it.
+- **Magnetic windows:** the main window can join the group of phone windows. With **Lock window ratio** on, a joined group is resized as one piece, in proportion; with the lock off, resizing follows Windows' own behaviour: the dragged edge or corner moves, the opposite one stays, and windows joined to the moving edge are carried along (the animations on the animations page show the 1.0.0 behaviour). The coloured join line follows Windows' window stacking, so windows above the group cover it.
 - **Lock window ratio** is also in the View menu, and stays in Settings; both show the same setting.
 
 ## Limitations
@@ -308,7 +322,6 @@ These changes are part of version 1.1.0, in the Microsoft Store edition and the 
 - 64-bit Windows (x86-64) and Android devices only; iPhone and iPad are not supported.
 - Android 9 and older and watches are not supported. Wireless needs Android 11 or newer.
 - One pointer only: no pinch or other multi-finger gestures.
-- Clipboard text goes from the PC to the phone only.
 - No app installation to the phone, no phone camera or microphone streaming, no game controller support.
 - No option to keep mirroring with the phone's screen switched off, and no selection of a secondary or virtual display.
 - Video is H.264 only; there are no settings for bit rate or frame rate.

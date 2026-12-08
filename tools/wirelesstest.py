@@ -453,7 +453,7 @@ check("the new offline text exists in all 15 languages and says nothing about a 
 
 # ================= the window and the menus (the real brain, no phone)
 bar = {a.text().replace("&", ""): a.menu() for a in win.menuBar().actions()}
-check("there is no Kablosuz menu any more: wireless connecting lives in Settings > Bağlantı", list(bar) == ["Görünüm", "Yakalama", "Dosyalar", "Ayarlar"], str(list(bar)))
+check("there is no Kablosuz menu any more: wireless connecting lives in Settings > Bağlantı", list(bar) == ["Görünüm", "Cihaz", "Yakalama", "Dosyalar", "Ayarlar"], str(list(bar)))
 
 # the window itself with made-up adb
 sent = {"services": "", "pair": []}

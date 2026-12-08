@@ -10,7 +10,7 @@ param(
     [string]$IdentityName = 'KASAFamilyApps.KASAMirror',
     [string]$Publisher = 'CN=EA6303B0-32F6-4FC0-932E-3AA5526E0B9C',
     [string]$PublisherDisplayName = 'KASA Family Apps',
-    [string]$Version = '1.1.0.0'
+    [string]$Version = '1.2.0.0'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot)

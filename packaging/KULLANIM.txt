@@ -1,4 +1,4 @@
-﻿KASA Mirror 1.1.0
+﻿KASA Mirror 1.2.0
 Yayıncı: KASA Family Apps
 
 KASA Mirror, Android cihazların (telefon, tablet, katlanabilir) ekranını USB üzerinden bilgisayara yansıtır ve fare/klavyeyle kontrol etmenizi sağlar.

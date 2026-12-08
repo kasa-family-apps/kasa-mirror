@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # KASA Mirror in motion
 
-25 short animations, one feature each. This page loads about 47 MB. [Back to the main page](README.md) · [All features](FEATURES.md)
+25 short animations, one feature each. This page loads about 47 MB. These existing recordings demonstrate earlier interfaces; menu positions, logos and some window behavior may differ in version 1.2.0. No new agent demonstration is claimed. [Back to the main page](README.md) · [All features](FEATURES.md)
 
 Phones named KASA Phone A–D are simulated demo devices; **Test Phone**, **Test Phone 1** and **Test Phone 2** are real phones.
 

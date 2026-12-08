@@ -2,7 +2,7 @@
 # Copyright (C) 2026 KASA Family Apps (Emre Doğan)
 """KASA Mirror: mirror Android phones to the PC."""
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 APP_NAME = "KASA Mirror"
 DEVELOPER = "Emre Doğan"                          # the only personal details the owner allows to be shown: the developer's name and the KASA Family Apps contact address
 PUBLISHER = "KASA Family Apps"

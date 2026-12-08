@@ -1,0 +1,87 @@
+name: Bug report
+description: Something does not work as expected
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. **Do not attach screenshots, recordings or logs that show private content, passwords, device serial numbers or personal paths.**
+        Security problems: do not use this form. Report them privately, or e-mail kasafamilyapps@gmail.com with the subject "KASA Mirror security" (see SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: KASA Mirror version
+      description: Settings > About
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2, 64-bit
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Android device model and Android version
+      placeholder: Phone model, Android 15
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options:
+        - Not sure, or not about a connection
+        - USB cable
+        - Wireless (Wi-Fi)
+        - Both
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How was it installed?
+      options:
+        - Not sure, or another way
+        - Microsoft Store
+        - Signed Setup from GitHub
+        - Built from source
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. ...\n2. ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - Only once
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else (language of the interface, several phones, USB hub, ...)
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: I searched the existing issues.
+          required: true
+        - label: This report contains no private content, passwords, serial numbers or personal paths.
+          required: true

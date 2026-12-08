@@ -34,15 +34,15 @@ def check(name, ok, detail=""):
 
 KEYS = ("menu.privacy", "privacy.title", "privacy.close", "privacy.fallback_note", "privacy.show_english", "privacy.show_mine")
 
-# SHA-256 of the approved text (V3.2, accepted on 1 December 2026), with Markdown headings and LF line endings.
+# SHA-256 of the accepted V3.3 text (effective with the publication of 1.2.0), with Markdown headings and LF line endings.
 APPROVED = {
-    "en": "c1cbbdf15647a59d1f897ec1fbc51c023cbfdab909012124d0211fa26b390284",
-    "tr": "5eaca7aa4db0019d460c4c5f2837f822881d2e84e1e04418deae731de5938464",
+    "en": "7da75b9c2257fcaeee7dd1ea8c0568872ea756c25caca5fabe882623e17ce9cc",
+    "tr": "a9082b6e0904d8d13377122d0a369e1120d83f69a1dd90be70de6fd6aceaa9e4",
 }
 check("English primary and Turkish policy assets exist", policy.available() == ["en", "tr"])
 for code, digest in APPROVED.items():
     text, used = policy.load(code)
-    check(f"[{code}] the shipped text is exactly the approved V3.2", used == code and sha256(text.encode("utf-8")).hexdigest() == digest)
+    check(f"[{code}] the shipped text is exactly the accepted V3.3", used == code and sha256(text.encode("utf-8")).hexdigest() == digest)
     check(f"[{code}] seven sections in order", re.findall(r"^## (\d+)\. ", text, re.M) == list("1234567"))
     check(f"[{code}] no unpublished policy URL", not re.search(r"https?://", text))
     check(f"[{code}] only the approved support address", set(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text)) == {"kasafamilyapps@gmail.com"})

@@ -5,7 +5,7 @@
 
 **Free & Open Source · No Accounts · No Ads · No Tracking**
 
-**Development preview:** The appearance and features shown may differ from Microsoft Store version 1.0.0. Some phone screens are simulated demo devices.
+**Earlier interface examples:** These existing captures show earlier versions of KASA Mirror. Version 1.2.0 changes the menus, quality settings and app icon and adds an AI agents page. Updated captures will be added only after visual approval. Some phone screens are simulated demo devices.
 
 ## Themes
 
