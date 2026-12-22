@@ -61,14 +61,25 @@ def launch(serial: str, max_size: int, bit_rate: int, max_fps: int, log: collect
     return server
 
 
-def _start(serial, max_size, bit_rate, max_fps, server: RunningServer):
+def launch_light(serial: str, log: collections.deque) -> RunningServer:
+    """A session without a picture: the server only serves the control connection (the keep-active signals of a phone that is not mirrored). It ends when the connection does."""
+    server = RunningServer(log=log)
+    try:
+        _start(serial, 0, 0, 0, server, video=False)
+    except Exception:
+        shutdown(server, serial)
+        raise
+    return server
+
+
+def _start(serial, max_size, bit_rate, max_fps, server: RunningServer, video: bool = True):
     jar = server_jar()
     # first the file already on the phone, checked; only a phone without exactly this file is sent it (and then simply starts what was just sent)
-    if not _run_server(serial, [max_size, bit_rate, max_fps], server, _digest(jar)):
+    if not _run_server(serial, [max_size, bit_rate, max_fps], server, _digest(jar), video):
         pushed = adb.run(["push", str(jar), REMOTE_JAR], serial)
         if pushed.returncode != 0:
             raise RuntimeError(tr("err.push_failed", detail=(pushed.stderr or pushed.stdout).strip()))
-        _run_server(serial, [max_size, bit_rate, max_fps], server, "")
+        _run_server(serial, [max_size, bit_rate, max_fps], server, "", video)
 
 
 def _forward(serial: str, name: str, server: RunningServer):
@@ -78,12 +89,14 @@ def _forward(serial: str, name: str, server: RunningServer):
         server.port = None
 
 
-def _run_server(serial, limits, server: RunningServer, digest: str) -> bool:
+def _run_server(serial, limits, server: RunningServer, digest: str, video: bool = True) -> bool:
     """Start and connect. False: nothing was started because the file on the phone is not the one named by `digest`."""
     max_size, bit_rate, max_fps = limits
     name = "km_" + secrets.token_hex(8)
     token = secrets.token_bytes(32)                       # a new secret for every session
     options = [f"socket={name}", f"max_size={max_size}", f"bit_rate={bit_rate}", f"max_fps={max_fps}", "bitrate_mode=1"]     # 1 = variable bit rate (used only where the encoder supports it)
+    if not video:
+        options.append("video=0")
     server.proc = adb.popen(["shell", launch_command(options, digest)], serial, stdin=True)
     # The token goes to the server's standard input, never onto the command line where other
     # programs could read it with `ps`.

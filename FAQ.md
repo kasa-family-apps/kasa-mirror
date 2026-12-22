@@ -3,7 +3,7 @@
 
 **Free & Open Source · No Accounts · No Ads · No Tracking**
 
-Answers for KASA Mirror 1.2.0. Version 1.2.0 is available as the [standalone Setup on GitHub](https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.2.0). Version 1.2.0 is also available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3). For detailed capabilities and compatibility, see [FEATURES.md](FEATURES.md).
+Answers for KASA Mirror 1.3.0. For detailed capabilities and compatibility, see [FEATURES.md](FEATURES.md).
 
 ## Getting started
 
@@ -78,7 +78,10 @@ Right click (or Esc) is Back. Middle click is Home. The phone's own navigation b
 Yes, left or right with the toolbar buttons. The earlier rotation settings are restored when the connection permits; **View > Rotation > Turn auto-rotate back on** restores them by hand. You can also rotate only the picture on the PC.
 
 ### Can I turn the phone's screen off while mirroring?
-The screen on/off button works like the phone's power button. There is no option to keep mirroring with the phone's screen switched off. **Keep the phone's screen on** stops it from switching off by itself.
+Yes, on phones that support it. **Dark phone screen** (Device menu or Control Center) darkens the phone's own screen while mirroring goes on. You can turn it back on at any time. When mirroring ends normally, KASA Mirror asks the phone to do this as well; if the screen stays dark, use the phone's power button. If a phone does not support this, the program tells you. The separate screen on/off button works like the phone's power button.
+
+### Can the phone's screen stay on by itself?
+Yes, if you switch on **Keep the phone's screen on**. It works for connected phones over USB or Wi-Fi, mirrored or not, and does not change the phone's settings. When the connection ends or KASA Mirror closes, the phone follows its own screen timeout again. It does not wake or unlock a sleeping phone.
 
 ### Can I hear the phone on my PC?
 Yes. It is on by default and can be switched off per phone. Audio is available on compatible Android 11 and newer devices and apps. Android 10 audio compatibility is not established. Some devices and apps do not allow sound capture. The microphone is never used.
@@ -89,11 +92,17 @@ Android or the app may protect that content, for example in some banking or vide
 ### Can I record the phone screen with sound?
 Yes. **Capture > Start recording** saves an MP4 file, with sound when the phone provides it. The limits described for phone sound also apply.
 
+### Can I capture several phones at once?
+Yes. Choose **All devices** in the Control Center: all mirrored phones are saved side by side in one picture or one MP4 video. Group videos have no sound.
+
 ### Where are screenshots and recordings saved?
-By default in `Pictures\Screenshots` and `Videos`. You can change both in Settings. Click the notice after saving to show the file.
+By default in `Pictures\Screenshots` and `Videos`. You can change both in Settings. Click the notice after saving to show the file, or open the folders from the Control Center.
 
 ### How do I copy files?
 Open **Files > File transfer…** and choose the PC or a phone in each panel, or drag files onto a phone's picture. Copying from one phone to another passes through the PC.
+
+### Can I install an app from my PC?
+Yes. Drop an APK file onto the phone's picture, check the details and choose **Install**. The phone may ask for confirmation or refuse. Install only files from sources you trust.
 
 ### Does file transfer delete or overwrite anything?
 Copying never deletes anything, and a name that already exists is never replaced silently: you are asked, and the default keeps both. (Version 1.1.0 adds a right-click menu with Cut and Delete; both are careful: see [New in 1.1.0](FEATURES.md#new-in-110).)
@@ -101,7 +110,15 @@ Copying never deletes anything, and a name that already exists is never replaced
 ### Can I join several phone windows together?
 Yes. Open phones in separate windows and drag them next to each other: they snap together, move and resize as a group, and a coloured line shows the linked edge. Hold **Shift** while dragging to detach one. In version 1.0.0 the main window was not part of the group; since version 1.1.0 it can join.
 
-*KASA Phone A–D in the demonstrations are simulated demo devices.*
+*Pixel 9 Pro, Xiaomi 15, OnePlus 13 and Galaxy S25 in the pictures are simulated demo devices; Galaxy S22 Ultra is a real phone.*
+
+They also snap to monitor edges and to other programs' windows, which are never moved. The snapping targets and the visual and sound effects can be switched off separately in Settings or the Control Center.
+
+### What is the KASA Control Center?
+A permanent tab for managing mirrored phones, one by one or all together. See [KASA Control Center](FEATURES.md#kasa-control-center).
+
+### Can I hide the window frame around the phone?
+Yes, for a phone in a separate window: press **Alt+B** for the frameless view, and again for the normal frame.
 
 ### Can I display my phone at its physical size?
 At **100 %** zoom the program aims to match the phone's physical screen size, using the sizes reported by Windows and the phone. If the result is off, type the diagonals of your monitor and phone in **Settings > General**.

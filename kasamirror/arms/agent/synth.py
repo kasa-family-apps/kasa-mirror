@@ -15,6 +15,18 @@ def key_click(widget: QWidget, key: int, mods=Qt.KeyboardModifier.NoModifier, te
         QApplication.sendEvent(widget, QKeyEvent(kind, key, mods, text))
 
 
+def key_text(key: int, mods) -> str:
+    """The character a key writes, as a real key press carries it. None for a key with Ctrl or Alt, for a key that writes nothing, and for a digit or a sign with Shift (which sign that is
+    depends on the keyboard's language)."""
+    code, shift = int(key), bool(mods & Qt.KeyboardModifier.ShiftModifier)
+    if not 0x20 <= code < 0x7F or mods & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier):
+        return ""
+    char = chr(code)
+    if char.isalpha():
+        return char if shift else char.lower()
+    return "" if shift and char != " " else char
+
+
 def type_text(widget: QWidget, text: str) -> None:
     for ch in text:
         key_click(widget, ord(ch.upper()) if ch.isalnum() else Qt.Key.Key_unknown, Qt.KeyboardModifier.NoModifier, ch)

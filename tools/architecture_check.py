@@ -88,6 +88,15 @@ for f in JAVA.rglob("*.java"):
         elif mine in ARMS | LOW and target == "Server":
             problems.append(f"java imports the brain: {f.name}:{n}")
 
+# balloons have ONE centre: the words go in through ports.balloons, and only arms/balloons draws them
+for f in PKG.rglob("*.py"):
+    rel = f.relative_to(PKG).as_posix()
+    if rel == "ports.py" or rel.startswith("arms/balloons/"):
+        continue
+    for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+        if re.search(r"\.setToolTip\(|\.setTabToolTip\(|\bQToolTip\.", line):
+            problems.append(f"balloon outside ports.balloons: {rel}:{n} {line.strip()[:90]}")
+
 if problems:
     print("\n".join(problems))
     print(f"\n{len(problems)} violation(s)")

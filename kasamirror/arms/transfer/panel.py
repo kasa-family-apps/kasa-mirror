@@ -16,7 +16,7 @@ from PySide6.QtGui import QAction, QActionGroup, QIcon, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QHBoxLayout, QLabel, QListWidgetItem, QMenu, QPushButton, QStackedWidget, QToolButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
-from ...ports import icons, tr
+from ...ports import balloons, icons, tr
 from . import look, rows as rowdata, thumbs, viewmodes
 from .addressbar import AddressBar
 from .defaults import changes, default_folder, set_default_folder
@@ -482,17 +482,17 @@ class FilePane(QWidget):
         self.show_folder(folder or self._endpoint.home())
 
     def retranslate(self):
-        self.up.setToolTip(tr("xfer.up_tip"))
+        balloons.say(self.up, tr("xfer.up_tip"))
         self.up.setAccessibleName(tr("xfer.up"))
-        self.refresh_btn.setToolTip(tr("xfer.refresh"))
+        balloons.say(self.refresh_btn, tr("xfer.refresh"))
         self.refresh_btn.setAccessibleName(tr("xfer.refresh"))
         self.view_btn.setText(tr("xfer.view"))
-        self.view_btn.setToolTip(tr("xfer.view_tip"))
+        balloons.say(self.view_btn, tr("xfer.view_tip"))
         self.view_btn.setAccessibleName(tr("xfer.view"))
         for m in viewmodes.MODES:
             self.view_actions[m.key].setText(tr(m.title))
         self._icons()
-        self.default_btn.setToolTip(tr("xfer.set_default_tip"))
+        balloons.say(self.default_btn, tr("xfer.set_default_tip"))
         self._default_label()
         self.tree.set_titles([tr(COLUMN_TITLE[k]) for k in self.tree.cols])
         self._fill_combo()

@@ -135,4 +135,6 @@ for m in viewmodes.MODES:
 for p in (w.left, w.right):
     p.release()
 print("\nALL OK" if not fails else f"\n{len(fails)} FAILED: {fails}", flush=True)
-os._exit(1 if fails else 0)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _leave import leave  # noqa: E402
+leave(1 if fails else 0)

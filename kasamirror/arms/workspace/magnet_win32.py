@@ -7,6 +7,7 @@ monitor (without the task bar) and a window's scale. Nothing else: no state, no 
 from __future__ import annotations
 
 import ctypes
+import functools
 import sys
 from ctypes import wintypes
 
@@ -25,6 +26,18 @@ def window_rect(hwnd: int) -> tuple:
     r = wintypes.RECT()
     _user32().GetWindowRect(hwnd, ctypes.byref(r))
     return (r.left, r.top, r.right, r.bottom)
+
+
+def client_origin(hwnd: int) -> tuple:
+    """Where the inside of the window (below its title bar, within its borders) starts on the screen."""
+    p = wintypes.POINT(0, 0)
+    _user32().ClientToScreen(hwnd, ctypes.byref(p))
+    return (p.x, p.y)
+
+
+def set_window_rect(hwnd: int, rect: tuple) -> None:
+    """Move and size a window (its whole rectangle), taking a change of its style into account, without activating it or changing its stacking."""
+    _user32().SetWindowPos(hwnd, 0, rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1], SWP_NOZORDER | SWP_NOACTIVATE | 0x0020)          # SWP_FRAMECHANGED
 
 
 def visible_rect(hwnd: int) -> tuple:
@@ -134,6 +147,41 @@ def scale_of(hwnd: int) -> float:
         return 1.0
 
 
+def window_stack(ignore: set) -> list:
+    """Every window that can be seen, from the top one down: [(visible rectangle, belongs to another program)]. Only looked at, nothing is changed. Left out: hidden, minimised and cloaked
+    windows, the desktop and the task bar (the free area of a monitor stands for those), click-through or tool overlays, and the windows in `ignore` (the ones being dragged)."""
+    user = _user32()
+    mine = ctypes.windll.kernel32.GetCurrentProcessId()
+    out: list = []
+    enum_proc = ctypes.WINFUNCTYPE(ctypes.c_int, wintypes.HWND, wintypes.LPARAM)
+
+    def seen(hwnd, _lp):
+        hwnd = int(hwnd or 0)
+        if not hwnd or hwnd in ignore or not user.IsWindowVisible(hwnd) or user.IsIconic(hwnd):
+            return 1
+        ex = user.GetWindowLongW(hwnd, GWL_EXSTYLE)
+        if ex & (0x00000080 | 0x00000020 | 0x08000000):          # WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_EX_NOACTIVATE
+            return 1
+        cloaked = ctypes.c_int(0)
+        ctypes.windll.dwmapi.DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, ctypes.byref(cloaked), ctypes.sizeof(cloaked))
+        if cloaked.value:
+            return 1
+        name = ctypes.create_unicode_buffer(64)
+        user.GetClassNameW(hwnd, name, 64)
+        if name.value in ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"):
+            return 1
+        r = visible_rect(hwnd)
+        if r[2] - r[0] < 80 or r[3] - r[1] < 80:
+            return 1
+        pid = wintypes.DWORD(0)
+        user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        out.append((r, pid.value != mine))
+        return 1
+
+    user.EnumWindows(enum_proc(seen), 0)
+    return out
+
+
 def work_areas() -> list:
     """The free area (without the task bar) of every monitor, physical pixels."""
     out = []
@@ -186,6 +234,16 @@ def put_above(line: int, ref: int) -> None:
     if not after:
         after = HWND_TOPMOST if ex & WS_EX_TOPMOST else HWND_TOP
     _user32().SetWindowPos(line, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
+
+
+def raise_group(active: int, others: list) -> None:
+    """The windows of a magnetic group come to the front together (MANYETIK-ODAK-01): `others` are stacked one under the other directly below `active`, keeping the order they had, none of them
+    activated and none made always-on-top (the stacking stays Windows' own: a window of another program that is clicked later goes above them as always)."""
+    ordered = sorted(others, key=functools.cmp_to_key(lambda a, b: -1 if stacking(a, b)[0] == a else 1))
+    prev = active
+    for h in ordered:
+        _user32().SetWindowPos(h, prev, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
+        prev = h
 
 
 def covering(low: int, high: int, ignore: set) -> list:

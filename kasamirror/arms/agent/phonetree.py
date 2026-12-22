@@ -31,6 +31,16 @@ def secure_window(dump: str) -> bool:
     return False
 
 
+def screen_size(answer: str, picture: "tuple[int, int]") -> "tuple[int, int] | None":
+    """The size of the phone's screen in its own pixels, the way it is held now, from `wm size` (a size the person chose counts before the panel's own). The controls are given in
+    these pixels; the picture may be smaller (picture quality), so its size only says which way the phone is held."""
+    found = {kind: (int(w), int(h)) for kind, w, h in re.findall(r"(Physical|Override) size: (\d+)x(\d+)", answer)}
+    size = found.get("Override") or found.get("Physical")
+    if not size or not all(size):
+        return None
+    return (max(size), min(size)) if picture[0] > picture[1] else (min(size), max(size))
+
+
 def elements(text: str, width: int, height: int) -> list[dict]:
     """The phone's list with each control's middle as 0..1 of the screen (what phone.tap takes)."""
     out = []
@@ -48,21 +58,22 @@ def elements(text: str, width: int, height: int) -> list[dict]:
          {"serial": "string", "offset": "integer?"}, gui=False)
 def phone_tree(call, a):
     link = call.phone(str(a["serial"]))
-    width, height = link.native_size
-    if not width or not height:
+    picture = link.native_size
+    if not all(picture):
         raise KeyError("no_picture_yet")
     try:
+        size = screen_size(link.shell_result(["wm", "size"], timeout=10), picture)
         dump = link.shell_result(["dumpsys", "window", "windows"], timeout=10)
     except Exception:                                                       # noqa: BLE001
-        dump = ""
-    if "Window #" not in dump:
-        raise KeyError("tree_unavailable")                                  # it cannot be told whether the screen is protected: not read
+        size, dump = None, ""
+    if size is None or "Window #" not in dump:
+        raise KeyError("tree_unavailable")                                  # it cannot be told whether the screen is protected (or how big it is): not read
     if secure_window(dump):
         raise PermissionError("protected_screen")
     text = link.screen_tree()
     if text is None:
         raise KeyError("tree_unavailable")
-    found = elements(text, int(width), int(height))
+    found = elements(text, *size)
     start = max(0, int(a.get("offset", 0) or 0))
     out = {"elements": found[start:start + 100], "total": len(found)}
     if start + 100 < len(found):

@@ -613,6 +613,8 @@ odd = mdns.tail("ab\x1b[31m<b>XYZ9</b>")
 check("mDNS: names from the network are shown only as plain letters and digits (no markup, no control characters)", odd.isalnum() and odd.isascii() and len(odd) <= 4, odd)
 
 # the finished attempt leaves no dead code on the screen
+real_av, real_ms = adb.mdns_available, adb.mdns_services          # the pairing must really be waiting when it is cancelled (an adb that answers "no network search" at once would end it first)
+adb.mdns_available, adb.mdns_services = (lambda: True), (lambda: "")
 dlg3 = wdialog.WirelessPanel()
 dlg3.show()
 dlg3.start_qr()
@@ -620,6 +622,7 @@ app.processEvents()
 dlg3.qr_cancel.click()
 app.processEvents()
 check("Cancel ends a waiting pairing at once: no code on screen, secret forgotten, the user is told", dlg3._pairing is None and dlg3._cancel.is_set() and dlg3.qr_image.isHidden() and "İptal" in dlg3.qr_status.text(), dlg3.qr_status.text())
+adb.mdns_available, adb.mdns_services = real_av, real_ms
 dlg3.start_qr()
 app.processEvents()
 dlg3._on_outcome("qr", flows.Outcome("expired"))

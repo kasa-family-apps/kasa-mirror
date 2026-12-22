@@ -63,12 +63,11 @@ pump(0.6)
 
 # ---- the header
 check("the logo, the heading and the count stay at the left", picker.title.isVisible() and picker.count.isVisible() and picker.title.x() < picker.right.x())
-check("on the right, in this order: USB / Otomatik algılama, Kablosuz bağla, Yenile",
-      picker.usb_info.x() < picker.wireless.x() < picker.refresh.x() and picker.tools.isVisible())
-check("USB / Otomatik algılama is an information mark, not a button (a label, no key, no focus, no click)", not isinstance(picker.usb_info, QAbstractButton)
-      and isinstance(picker.usb_info.text, QLabel) and picker.usb_info.focusPolicy() == 0 and not picker.usb_info.findChildren(QAbstractButton))
-check("USB / Otomatik algılama shows its whole words (not \"USB /...\") when the window has the room", picker.usb_info.text.text() == picker.usb_info.text.full_text(), picker.usb_info.text.text())
-check("Kablosuz bağla is still the drop-down with its two choices, now with the KEIS Wi-Fi symbol", picker.wireless.menu() is not None and len(picker.wireless.menu().actions()) == 2 and not picker.wireless.icon().isNull())
+check("on the right: the two-or-more keys, then connect without a cable and refresh", picker.open_all.x() < picker.open_windows.x() < picker.open_multi.x() and picker.wireless.x() < picker.refresh.x() and picker.tools.isVisible())
+check("the USB / automatic note is gone (phones are still found by themselves)", not hasattr(picker, "usb_info"))
+keys = (picker.open_all, picker.open_windows, picker.open_multi, picker.wireless, picker.refresh)
+check("the header's actions are KEIS keys alone, each with a name and a short balloon", len({k.width() for k in keys}) == 1 and all(k.accessibleName() and k.toolTip() and len(k.toolTip()) < 60 for k in keys), str([k.toolTip() for k in keys]))
+check("Kablosuz bağla is still the drop-down with its two choices", picker.wireless.menu() is not None and len(picker.wireless.menu().actions()) == 2)
 check("Yenile is a KEIS key with a name, a balloon and a Tab stop", picker.refresh.accessibleName() and picker.refresh.toolTip() and picker.refresh.focusPolicy() != 0)
 asked = []
 picker.wireless_requested.connect(asked.append)
@@ -164,14 +163,10 @@ for code in catalog.CODES:
     for width in (299, 420, 640):
         win.resize(width, 640)
         pump(0.12)
-        for w in (picker.right, picker.tools, picker.usb_info, picker.wireless, picker.refresh):
+        for w in (picker.right, picker.tools, picker.wireless, picker.refresh):
             top = w.mapTo(picker, w.rect().topLeft())
             if top.x() < -1 or top.x() + w.width() > picker.width() + 1:
                 bad.append((code, width, type(w).__name__, top.x(), w.width(), picker.width()))
-        room = picker.width() - 40
-        wrapped_ok = picker.usb_info.text.isVisible() and picker.usb_info.text.width() > 20          # (a long text is shortened with ... and kept whole in the balloon)
-        if not (picker.wireless.width() >= min(picker.wireless.sizeHint().width(), room) - 2 and wrapped_ok):
-            bad.append((code, width, "cut", picker.wireless.width(), picker.usb_info.width()))
         for c in picker._cards.values():
             r, b = c.remove.geometry(), c.button.geometry()          # (right to left languages mirror the card: only 'inside' and 'apart' are asked)
             if r.left() < 0 or r.right() > c.width() or r.intersects(b):                      # (the action button at 299 px was 3 px wide of the card before this change too: not asked here)
@@ -186,22 +181,13 @@ for mode in ("light", "dark"):
     ws.set_theme(mode)
     pump(0.4)
     pal = app.palette()
-    glyph = picker.usb_info.icon.pixmap().toImage()
-    ink = [glyph.pixelColor(x, y) for x in range(glyph.width()) for y in range(glyph.height()) if glyph.pixelColor(x, y).alpha() > 200]
-    lum = lambda c: 0.2126 * c.redF() + 0.7152 * c.greenF() + 0.0722 * c.blueF()      # noqa: E731
-    bg = pal.color(QPalette.ColorRole.Window)
-    check(f"[{mode}] the USB mark and the Wi-Fi icon were drawn again in the new colours", bool(ink) and abs(lum(ink[0]) - lum(bg)) > 0.3
-          and not picker.wireless.icon().isNull(), f"{lum(ink[0]) if ink else None}")
+    face = picker.wireless.grab().toImage()
+    shades = [face.pixelColor(x, y).lightness() for x in range(face.width()) for y in range(face.height())]
+    check(f"[{mode}] the header keys are drawn", max(shades) - min(shades) > 60)
     c = next(iter(picker._cards.values()))
     img = c.remove.grab().toImage()
     inner = [img.pixelColor(x, y).lightness() for x in range(img.width()) for y in range(img.height())]
     check(f"[{mode}] the × key is drawn", max(inner) - min(inner) > 60)
-
-import json  # noqa: E402
-langs = ["ar", "de", "en", "es", "fr", "id", "it", "ja", "ko", "nl", "pl", "pt-BR", "ru", "tr", "zh-Hans"]
-loc = Path(__file__).resolve().parent.parent / "kasamirror" / "arms" / "language" / "locales"
-miss = [l for l in langs if not json.loads((loc / f"{l}.json").read_text(encoding="utf-8")).get("picker.usb_auto", "").strip()]
-check("the new text exists in all 15 languages", not miss, str(miss))
 
 print()
 print("ALL OK" if not fails else f"{len(fails)} FAILED: {fails}")

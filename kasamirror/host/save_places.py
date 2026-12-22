@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QStandardPaths
@@ -19,6 +20,7 @@ from . import userdata
 SHOTS, VIDEOS = "shots", "videos"
 _KEY = {SHOTS: "capture/folder", VIDEOS: "recording/folder"}          # (the video key is the one earlier versions already used)
 _last: dict[str, Path] = {}
+_newest: "tuple | None" = None                                           # (path, when) of the newest file saved, whichever place
 
 
 def _known(location) -> Path:
@@ -67,7 +69,14 @@ def unique_file(directory: Path, stem: str, suffix: str) -> Path:
 
 def saved(kind: str, path: Path) -> None:
     """A file was really written: remember it as the one `open_folder` shows."""
+    global _newest
     _last[kind] = path
+    _newest = (path, time.monotonic_ns())
+
+
+def newest() -> "tuple | None":
+    """(path, stamp) of the newest file saved in this session, when it is still there."""
+    return _newest if _newest is not None and _newest[0].is_file() else None
 
 
 def last_file(kind: str) -> Path | None:

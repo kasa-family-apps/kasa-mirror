@@ -13,6 +13,7 @@ from __future__ import annotations
 import ctypes
 import json
 import os
+import re
 import sys
 import time
 from ctypes import wintypes
@@ -122,6 +123,26 @@ class Client:
             return wire.error("connection_closed")
 
 
+def json_argument(given: str, line: str) -> dict:
+    """The JSON of a command. PowerShell hands a program's quotes over unprotected and Windows then takes them away ({serial: x}); the command line as it was written still has them."""
+    try:
+        return json.loads(given)
+    except ValueError:
+        tail = re.search(r'--agent"?\s+"?[\w.]+"?\s+(.+?)\s*$', line, re.S)
+        if tail is None:
+            raise
+        text = tail.group(1)
+        if text.startswith('"') and text.endswith('"'):            # an argument with a space in it was put in quotes as a whole
+            text = text[1:-1]
+        return json.loads(text)
+
+
+def command_line() -> str:
+    k32 = ctypes.WinDLL("kernel32")
+    k32.GetCommandLineW.restype = ctypes.c_wchar_p
+    return k32.GetCommandLineW()
+
+
 def not_reachable(reason: str) -> dict:
     return {"ok": False, "error": reason, "hint": "KASA Mirror could not be reached or started. " + wire.ASK}
 
@@ -135,7 +156,7 @@ def cli(argv: list[str]) -> int:
     else:
         c = Client()
         try:
-            res = c.call("agent.hello") if args[0] == "commands" else c.call(args[0], json.loads(args[1]) if len(args) > 1 else {})
+            res = c.call("agent.hello") if args[0] == "commands" else c.call(args[0], json_argument(args[1], command_line()) if len(args) > 1 else {})
             code = 0 if res.get("ok") else 1
         except ConnectionError as e:
             res, code = not_reachable(str(e)), 2

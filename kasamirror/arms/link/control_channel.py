@@ -44,8 +44,15 @@ class ControlChannel:
     def apps(self, request: int) -> bool:
         return self._send(wire.pack_apps(request))
 
+    def display_power(self, request: int, op: int) -> bool:
+        return self._send(wire.pack_display(request, op))
+
     def screen_timeout(self, request: int, op: int, value: int, expected: int) -> bool:
         return self._send(wire.pack_timeout(request, op, value, expected))
+
+    def keep_active(self, request: int) -> bool:
+        """One "the phone is in use" signal (see awake_keeper); False when there is no connection to send it on."""
+        return self._send(wire.pack_keep_active(request))
 
     def touch(self, action: int, x: int, y: int, frame_w: int, frame_h: int):
         """action: 0 down, 1 up, 2 move. x, y are pixels of the decoded frame."""
@@ -61,6 +68,10 @@ class ControlChannel:
 
     def text(self, text: str):
         self._send(wire.pack_text(text))
+
+    def picture_size(self, longest_side: int) -> bool:
+        """Another picture size without reconnecting; False when there is no connection to send it on."""
+        return self._send(wire.pack_picture_size(longest_side))
 
     def key_frame(self):
         """Ask the phone's encoder for a key frame now (a recording starts on one)."""

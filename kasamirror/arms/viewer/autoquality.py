@@ -7,15 +7,15 @@
   * when the computer has room again (low delay, low load, for a good while) the quality goes up again, one step at a time; a step that overloaded it is
     not tried again for three minutes;
   * a bigger picture (zoom, bigger window) that would otherwise be stretched is served at once;
-  * a change needs patience (going down for the size 8 s, for the load 6 s, going up for the load 30 s), is never more often than every 10 s, and the
-    connection of that one phone is the only thing that restarts (a short pause of the picture); the last cap that worked is remembered per phone.
+  * short swings change nothing: a smaller size is wanted for 8 s and with room to spare (a window sized near a step does not flip), an overload lasts 5 fresh samples,
+    spare capacity 30 moving samples, with 10 s between normal changes; a level that overloaded again after it was raised waits twice as long each time (up to half an hour);
+  * only the picture's size changes: the phone restarts its capture on the same connection (a very short pause); the last cap that worked is remembered per phone.
 
 The sizes are the same four the menu offers (960, 1280, 1920 or the phone's own size). It does nothing until the user chooses Otomatik for the phone, and a
 fixed choice switches it off."""
 from __future__ import annotations
 
 import time
-from collections import deque
 
 from PySide6.QtCore import QObject, QTimer
 
@@ -31,7 +31,12 @@ LAG_OK_MS = 30.0
 CPU_BUSY = 0.90                    # the whole computer
 CPU_OK = 0.65
 DOWN_SIZE_AFTER = 8                # polls (1 s each) a smaller size must be wanted before the switch
-DOWN_LOAD_AFTER = 6
+DOWN_LOAD_AFTER = 5                # a few seconds of real strain: a short burst (the live queue drops its backlog anyway) changes nothing
+SIZE_SPARE = 1.04                  # a smaller size only when it still serves a picture this much bigger than the one shown
+RELAPSE_S = 600.0                  # strain this soon after a raise means the raise was wrong: the next hold is twice as long
+HOLD_MOST_S = 1800.0
+FRESH_S = 2.5                   # allow for the phase difference between the stats and GUI timers
+MOVING_FPS = 8.0                # only distinct pictures can demonstrate spare decoding capacity
 UP_LOAD_AFTER = 30
 MIN_GAP_S = 10.0                   # no two switches closer than this (a size need that grew is the one exception)
 SETTLE_S = 5.0                     # after a switch the numbers of the reconnection are not counted
@@ -72,10 +77,14 @@ class AutoQuality(QObject):
         self._pending = TOP
         self._count = 0
         self._true = 0                       # the phone's own longest side, once seen (a downscaled stream does not tell it)
-        self._lags: deque[float] = deque(maxlen=8)
-        self._cpu: deque[float] = deque(maxlen=8)
-        self._calm = 0                       # consecutive polls that were comfortable
+        self._metrics = getattr(link, "video_metrics", None)
+        self._sample = (0.0, 0.0, 0.0)
+        self._consumed = self._last_reset = -1e9
+        self._hot = 0
+        self._calm = 0                       # equivalent moving samples since the last strain
         self._hold_until = 0.0
+        self._raised_at = -1e9               # when a higher cap was last allowed
+        self._relapses = 0
         self._last_switch = -1e9
         self._settle_until = 0.0
         self.log: list[tuple[float, str, int]] = []        # (time, why, the max_size asked for): what it decided, for the tests and for diagnosis
@@ -83,7 +92,7 @@ class AutoQuality(QObject):
         self._timer.setInterval(POLL_MS)
         self._timer.timeout.connect(self.poll)
         stats = getattr(link, "stats", None)
-        if stats is not None:
+        if stats is not None and self._metrics is None:
             stats.connect(self._on_stats)
 
     @property
@@ -100,8 +109,7 @@ class AutoQuality(QObject):
         saved = device_prefs.get(getattr(self._link, "serial", ""), PREF_CAP, "")
         self._cap = int(saved) if saved.isdigit() and 0 <= int(saved) <= TOP else TOP
         self._count = self._calm = 0
-        self._lags.clear()
-        self._cpu.clear()
+        self._hot = 0
         self._settle_until = self._clock() + SETTLE_S
         self._link.set_max_size(STEPS[self._cur])
         self._load()                          # the first reading only sets the reference
@@ -110,9 +118,9 @@ class AutoQuality(QObject):
     def deactivate(self):
         self._timer.stop()
 
-    def _on_stats(self, _fps: float, lag_ms: float):
-        if self._timer.isActive() and self._clock() >= self._settle_until:
-            self._lags.append(float(lag_ms))
+    def _on_stats(self, fps: float, lag_ms: float):
+        if self._timer.isActive():
+            self._sample = self._clock(), lag_ms, fps
 
     def _switch(self, level: int, why: str):
         now = self._clock()
@@ -120,52 +128,63 @@ class AutoQuality(QObject):
         self._count = 0
         self._last_switch = now
         self._settle_until = now + SETTLE_S
-        self._lags.clear()
-        self._cpu.clear()
+        self._hot = 0
         self._calm = 0
         self.log.append((now, why, STEPS[level]))
-        self._link.set_max_size(STEPS[level])            # only this phone's connection restarts
+        self._link.set_max_size(STEPS[level])            # only this phone's capture restarts (its connection stays)
 
     def poll(self):
         c = self._canvas
-        if not c.isVisible():
+        if not self.active or not c.isVisible():
+            self._calm = self._hot = 0
             return
         now = self._clock()
         cpu = self._load()
-        if cpu is not None and now >= self._settle_until:
-            self._cpu.append(cpu)
         pw, ph = c.picture_size()
         nw, nh = c.native_size()
         if not (pw and nw):
             return
         stream = max(nw, nh)
-        if self._cur == TOP or stream < STEPS[self._cur]:
+        if now >= self._settle_until and (self._cur == TOP or stream < STEPS[self._cur]):      # (just after a change the old picture is still shown: it says nothing about the phone)
             self._true = stream                  # the stream is the phone's own size (or the phone is smaller than what was asked for)
         shown = max(pw, ph) * c.devicePixelRatioF()
         cap_size = level_for(shown, self._true, USEFUL_OVERSAMPLE)     # more than this cannot be seen
         need = level_for(shown, self._true, MIN_OVERSAMPLE)            # less than this would be stretched
         # --- the computer: struggling, or comfortable?
-        recent = list(self._lags)[-6:]
-        lag = sum(recent) / len(recent) if len(recent) >= 6 else None
-        busy = sum(self._cpu) / len(self._cpu) if len(self._cpu) >= 6 else None
-        struggling = lag is not None and (lag > LAG_HIGH_MS or (busy is not None and busy > CPU_BUSY and lag > LAG_HIGH_MS / 2))
-        comfortable = lag is not None and len(self._lags) >= 8 and lag < LAG_OK_MS and (busy is None or busy < CPU_OK)
-        if struggling:
-            self._calm = 0
-            if self._cur > 0:
-                lower = self._cur - 1
-                self._count_toward(lower, DOWN_LOAD_AFTER, "the computer is struggling")
-                if self._cur == lower:                    # the switch has happened: this is the most the computer carries for now
-                    self._cap = min(self._cap, lower)
-                    self._hold_until = now + HOLD_S
-                    self._remember()
+        at, lag, movement = self._sample
+        reset = 0.0
+        if self._metrics is not None:
+            m = self._metrics()
+            at, lag, movement = m["sampled_at"], m["lag_ms"], m["changed_fps"]
+            reset = max(m["last_reset"], m.get("last_late", 0.0))
+        if now - max(self._consumed, self._last_reset) > FRESH_S:
+            self._hot = 0
+        # A transport burst can also force resynchronisation. Without a local
+        # timing sample, only count an incident if the host is actually busy.
+        incident = reset > self._last_reset and reset >= self._settle_until and now - reset <= FRESH_S
+        fresh = at > self._consumed and at >= max(self._settle_until, reset) and now - at <= FRESH_S
+        if incident or fresh:
+            self._last_reset = max(self._last_reset, reset)
+            self._consumed = max(self._consumed, at)
+            busy = cpu is not None and cpu > CPU_BUSY
+            hot = (lag > LAG_HIGH_MS or (busy and lag > LAG_HIGH_MS / 2)) if fresh else busy
+            self._hot = self._hot + 1 if hot else 0
+            if hot or (fresh and (lag >= LAG_OK_MS or (cpu is not None and cpu >= CPU_OK))):
+                self._calm = 0
+            elif fresh and not incident and movement > 0 and self._cap < cap_size:
+                # Quiet gaps neither prove nor disprove capacity. Short bursts and
+                # slow scrolling contribute proportionally, each sample only once.
+                self._calm += min(1.0, movement / MOVING_FPS)
+            if self._hot >= DOWN_LOAD_AFTER and self._cur > 0 and now - self._last_switch >= MIN_GAP_S:
+                self._switch(self._cur - 1, "the computer is struggling")
+                self._cap = min(self._cap, self._cur)
+                self._relapses = self._relapses + 1 if now - self._raised_at < RELAPSE_S else 0
+                self._hold_until = now + min(HOLD_MOST_S, HOLD_S * 2 ** self._relapses)
+                self._remember()
                 return
-        elif comfortable:
-            self._calm += 1
-        else:
-            self._calm = 0
-        if comfortable and self._calm >= UP_LOAD_AFTER and self._cap < TOP and now >= self._hold_until:
+        if fresh and not incident and movement > 0 and self._calm >= UP_LOAD_AFTER and self._cap < cap_size and now >= self._hold_until:
             self._cap += 1                       # the computer has had room for a good while: allow a bigger stream again
+            self._raised_at = now
             self._calm = 0
             self._remember()
         # --- what is wanted now: the useful size, held back by what the computer carries; never a stretched picture while the computer allows it
@@ -178,8 +197,11 @@ class AutoQuality(QObject):
         if target > self._cur:
             if target <= need:
                 self._switch(target, "the picture is bigger: a stretched picture is not wanted")
-            else:
+            elif not self._hot:  # already within the known cap; the hold applies only to learning a higher cap
                 self._count_toward(target, 1, "the computer has room")
+            return
+        if self._cap >= self._cur and level_for(shown * SIZE_SPARE, self._true, USEFUL_OVERSAMPLE) >= self._cur:
+            self._pending, self._count = self._cur, 0      # (right at the edge of a step: stay)
             return
         self._count_toward(target, DOWN_SIZE_AFTER, "the size shown needs less")
 

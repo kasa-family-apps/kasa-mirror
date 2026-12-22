@@ -7,10 +7,14 @@ import android.net.LocalSocket;
 import dev.kasamirror.server.ports.AppsControl;
 import dev.kasamirror.server.ports.AudioSwitch;
 import dev.kasamirror.server.ports.ClipboardControl;
+import dev.kasamirror.server.ports.DisplayPowerControl;
+import dev.kasamirror.server.ports.Idle;
+import dev.kasamirror.server.ports.KeepActiveControl;
 import dev.kasamirror.server.ports.KeyFrames;
 import dev.kasamirror.server.ports.RotationControl;
 import dev.kasamirror.server.ports.ScreenTimeoutControl;
 import dev.kasamirror.server.ports.ScreenshotControl;
+import dev.kasamirror.server.ports.SizeRequest;
 import dev.kasamirror.server.ports.TreeControl;
 
 import java.io.BufferedInputStream;
@@ -32,28 +36,35 @@ import java.io.IOException;
  *  10 clipboard : u32 request, u8 op, i32 length, utf-8 bytes  -> handed to the clipboard control
  *  11 tree      : u32 request                                   -> handed to the tree control
  *  12 apps      : u32 request                                   -> handed to the apps control
+ *  13 display power : u32 request, u8 op (0 read, 1 dark, 2 lit)  -> handed to the display-power control
+ *  14 picture size  : i32 longest side (0 = the phone's own)      -> the capture restarts with it, the connection stays
+ *  15 keep active   : u32 request                                  -> handed to the keep-active control (one "the phone is in use" signal)
  */
 public final class ControlArm {
     private ControlArm() {
     }
 
-    /** Starts listening on a background thread. */
-    public static void start(LocalSocket client, int displayId, AudioSwitch audio, RotationControl rotation, ScreenshotControl screenshot,
-                             ScreenTimeoutControl timeout, ClipboardControl clipboard, TreeControl tree, AppsControl apps) {
+    /** Starts listening on a background thread (returned: it ends when the PC goes away). */
+    public static Thread start(LocalSocket client, int displayId, AudioSwitch audio, RotationControl rotation, ScreenshotControl screenshot,
+                               ScreenTimeoutControl timeout, ClipboardControl clipboard, TreeControl tree, AppsControl apps, DisplayPowerControl power,
+                               KeepActiveControl keepActive) {
         InputInjector injector = new InputInjector(displayId);
         TextInput text = new TextInput(injector);
-        Thread thread = new Thread(() -> loop(client, injector, text, audio, rotation, screenshot, timeout, clipboard, tree, apps), "control");
+        Thread thread = new Thread(() -> loop(client, injector, text, audio, rotation, screenshot, timeout, clipboard, tree, apps, power, keepActive), "control");
         thread.setDaemon(true);
         thread.start();
+        return thread;
     }
 
     private static void loop(LocalSocket client, InputInjector injector, TextInput text, AudioSwitch audio, RotationControl rotation,
                              ScreenshotControl screenshot, ScreenTimeoutControl timeout, ClipboardControl clipboard,
-                             TreeControl tree, AppsControl apps) {
+                             TreeControl tree, AppsControl apps, DisplayPowerControl power, KeepActiveControl keepActive) {
         try {
             DataInputStream in = new DataInputStream(new BufferedInputStream(client.getInputStream()));
             while (true) {
-                switch (in.readUnsignedByte()) {
+                int kind = in.readUnsignedByte();
+                Idle.heard();
+                switch (kind) {
                     case 1: {
                         int action = in.readUnsignedByte();
                         int x = in.readInt();
@@ -125,12 +136,25 @@ public final class ControlArm {
                     case 12:
                         apps.request(in.readInt());
                         break;
+                    case 13: {
+                        int id = in.readInt();
+                        power.request(id, in.readUnsignedByte());
+                        break;
+                    }
+                    case 14:
+                        SizeRequest.request(in.readInt());
+                        break;
+                    case 15:
+                        keepActive.request(in.readInt());
+                        break;
                     default:
                         return;
                 }
             }
         } catch (IOException e) {
             // the PC went away
+        } finally {
+            power.shutdown();                                        // (a darkened screen is given back whatever ended the connection)
         }
     }
 }

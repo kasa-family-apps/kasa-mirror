@@ -14,6 +14,7 @@ These steps use the build scripts in the repository. Independent reproduction of
 | Packaging | `py -m pip install -r requirements-build.txt` (PyInstaller) | PyPI |
 | FFmpeg libraries | MSYS2; in an MSYS2 UCRT64 shell: `pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-nasm make diffutils gnupg tar xz` | https://www.msys2.org/ |
 | Phone helper | A JDK with `javac`, and an Android SDK with a platform (`android.jar`) and build-tools (`d8`) | https://developer.android.com/studio |
+| `kasamirror` command | the C# compiler that is part of Windows (.NET Framework 4); nothing to install | |
 | Setup | Inno Setup 6 | https://jrsoftware.org/isinfo.php |
 | Microsoft Store package (MSIX) | Windows 10/11 SDK (`makeappx.exe` and `makepri.exe`) | https://developer.microsoft.com/windows/downloads/windows-sdk/ |
 | Optional measurement tools | `py -m pip install -r requirements-dev.txt` | PyPI |

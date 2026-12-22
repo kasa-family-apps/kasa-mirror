@@ -116,12 +116,17 @@ def value():
         return winreg.QueryValueEx(k, "Path")
 
 
+shipped = folder / command_path.SHIPPED
+shipped.parent.mkdir(parents=True)
+shipped.write_bytes(b"the command")
+(folder / "bin").mkdir()
+(folder / "bin/kasamirror.cmd").write_text("the earlier command file")
 try:
     command_path.add(folder, KEY)
     command_path.add(folder, KEY)
-    check("the command folder is added once; the rest of PATH and its kind stay", value() == (original + str(folder / "bin"), winreg.REG_EXPAND_SZ) and (folder / "bin/kasamirror.cmd").is_file(), str(value()))
+    check("the command folder is added once; the rest of PATH and its kind stay", value() == (original + str(folder / "bin"), winreg.REG_EXPAND_SZ) and [p.name for p in (folder / "bin").iterdir()] == ["kasamirror.exe"], str(value()))
     command_path.remove(folder, KEY)
-    check("removed: PATH as it was (but for the closing separator), the command file gone", value()[0].rstrip(";") == original.rstrip(";") and not (folder / "bin").exists(), str(value()))
+    check("removed: PATH as it was (but for the closing separator), the command gone", value()[0].rstrip(";") == original.rstrip(";") and not (folder / "bin").exists(), str(value()))
 finally:
     winreg.DeleteKey(winreg.HKEY_CURRENT_USER, KEY)
 

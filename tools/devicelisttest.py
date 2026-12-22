@@ -14,6 +14,11 @@ from pathlib import Path
 LARGE = "--large" in sys.argv
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="kasa-dlt-")
+import socket as _socket
+_s = _socket.socket()
+_s.bind(("127.0.0.1", 0))
+os.environ["ANDROID_ADB_SERVER_PORT"] = str(_s.getsockname()[1])          # a port nobody listens on: this test never looks at the real adb server
+_s.close()
 if LARGE:
     os.environ["QT_SCALE_FACTOR"] = "1.25"
     from kasamirror.host import windows
@@ -253,6 +258,8 @@ pause(0.2)
 check("the reading that follows Yenile is cleaned the same way and the devices arm was asked once", len(refreshed) == refreshed_before + 1 and sorted(cards.cards) == ["BBB222", "RRR111", "UUU333"], str(sorted(cards.cards)))
 
 # ---- the tracker: Yenile reads at once and reports, restarts nothing
+tracker_module.adb.server_listening = lambda timeout=0.25: True          # (the server is made ready before the readers start: here it always is)
+tracker_module.adb.start_server = lambda wait=4.0: True
 calls = {"list": 0}
 
 

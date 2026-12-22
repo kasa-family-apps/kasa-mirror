@@ -14,7 +14,7 @@ from PySide6.QtCore import QRect, QElapsedTimer, QEvent, QObject, QPointF, QRect
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
-from ...ports import looks, icons, Action, texts, tr
+from ...ports import balloons, looks, icons, Action, texts, tr
 from .scale import notifier as text_size, px
 from .window_memory import load_scroll_hint, save_scroll_hint
 
@@ -81,7 +81,7 @@ class _CloseButton(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)                # clicking it never takes the keyboard from the picture
         self.setMouseTracking(True)
         self.setAccessibleName(tr("scrollhint.close"))
-        self.setToolTip(tr("scrollhint.close"))
+        balloons.say(self, tr("scrollhint.close"))
         self.hide()
         text_size.changed.connect(self._rescale)
 
@@ -90,7 +90,7 @@ class _CloseButton(QWidget):
 
     def retranslate(self):
         self.setAccessibleName(tr("scrollhint.close"))
-        self.setToolTip(tr("scrollhint.close"))
+        balloons.say(self, tr("scrollhint.close"))
 
     def set_opacity(self, value: float):
         self._opacity = value

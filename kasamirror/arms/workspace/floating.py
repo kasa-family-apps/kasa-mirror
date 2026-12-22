@@ -9,13 +9,14 @@ from PySide6.QtWidgets import QMainWindow
 from ... import APP_NAME
 from .app_icon import app_icon
 from .aspect_lock import AspectWindowMixin
+from .frameless import ACTION as BARE, BareWindowMixin
 from .magnet_window import MagnetWindowMixin
 from .menus import ActionMenus
 from .phone_tab import PhoneTab
 from .window_place import keep_on_screen, watch_windows
 
 
-class FloatingWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
+class FloatingWindow(BareWindowMixin, MagnetWindowMixin, AspectWindowMixin, QMainWindow):
     def __init__(self, tab: PhoneTab, on_closed, picture=None, files=None, settings=None, at: QPoint | None = None, origin: str = "tab"):
         """`picture`: (the picture area, the picture size) the phone had in the tab (tab.fit.snapshot()); the window is built around the same. `at`: where the pointer
         let go when the phone was dragged out (the window's title bar comes under it). `origin`: "tab" or "multi" (where it goes back to)."""
@@ -34,6 +35,9 @@ class FloatingWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
         watch_windows()
         self._menus = ActionMenus(self.menuBar(), self, files=files, settings=settings)      # the same menus, for this window's device
         self._menus.set_tab(tab)
+        act = tab.action_map().get(BARE)
+        if act is not None:
+            act.setEnabled(True)                # the frameless look is offered in a window of its own
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -56,6 +60,10 @@ class FloatingWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
     def release_tab(self) -> PhoneTab:
         """The phone goes back to the main window: the very same PhoneTab widget is taken out (nothing about its connection is touched) and this window closes quietly."""
         self._released = True
+        self.set_bare(False)                     # in the main window it has its bars again
+        act = self.tab.action_map().get(BARE)
+        if act is not None:
+            act.setEnabled(False)
         tab = self.takeCentralWidget()
         self.close()
         return tab

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMenu, QSizePolicy, QToolButton
-from ...ports import looks
+from ...ports import balloons, looks
 
 
 class AddressBar(QFrame):
@@ -43,7 +43,7 @@ class AddressBar(QFrame):
             current = up
         chain.reverse()
         self._steps = ([(root_label, "")] if root_label else []) + [(endpoint.name_of(path) or path, path) for path in chain]
-        self.setToolTip(folder)
+        balloons.say(self, folder)
         self._rebuild()
 
     def resizeEvent(self, event):
@@ -116,7 +116,7 @@ class AddressBar(QFrame):
             button = QToolButton()
             last = index == len(visible) - 1
             button.setText(last_text if last else label)
-            button.setToolTip(path)
+            balloons.say(button, path)
             if last:
                 font = button.font()
                 font.setWeight(font.Weight.DemiBold)

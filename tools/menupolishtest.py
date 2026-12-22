@@ -235,9 +235,9 @@ def sub_of(key, name):
 
 
 expected = {
-    "view": ["Ekrana sığdır", "Tam ekran", "Yakınlaştırma", "Görüntü kalitesi", "Görüntüyü döndür", "Çoklu görünüm", "Seçili cihaza odaklan", "Yerleşimi otomatiğe sıfırla", "Ayrı pencerede aç", "Pencere oranını kilitle", "Kaydırma yardımını göster", "Gerçek ekran ölçüsü"],
-    "device": ["Cihazlar", "Kablosuz bağla", "Cihaz listesini yenile", "Telefon sesi bu bilgisayarda", "Ses seviyesi", "Ekranı aç/kapat", "Cihazı döndür", "Telefon panosunu bilgisayara kopyala", "Telefon ekranını uyanık tut", "Cihaz bağlantı ayarları…", "Sekmeyi kapat"],
-    "capture": ["Ekran görüntüsü al", "Bölge görüntüsü al", "Kaydı başlat", "Kaydı durdur", "Ekran görüntüleri", "Video kayıtları"],
+    "view": ["Ekrana sığdır", "Tam ekran", "Yakınlaştırma", "Görüntü kalitesi", "Görüntüyü döndür", "Çoklu görünüm", "Seçili cihaza odaklan", "Yerleşimi otomatiğe sıfırla", "Çoklu görünüm düzeni", "KASA Kontrol Merkezi'ni otomatik göster", "Ayrı pencerede aç", "Tümünü ayrı pencerelerde yansıt", "Çerçevesiz görünüm", "Pencere oranını kilitle", "Kaydırma yardımını göster", "Manyetik yapışma", "Manyetik pencere efektleri", "Gerçek ekran ölçüsü"],
+    "device": ["Cihazlar", "Kablosuz bağla", "Cihaz listesini yenile", "Telefon sesi bu bilgisayarda", "Ses seviyesi", "Ekranı aç/kapat", "Telefon ekranı karanlık", "Cihazı döndür", "Telefon panosunu bilgisayara kopyala", "Telefon ekranını uyanık tut", "Cihaz bağlantı ayarları…", "Sekmeyi kapat"],
+    "capture": ["Ekran görüntüsü al", "Bölge görüntüsü al", "Kaydı başlat", "Kaydı durdur", "Tüm telefonların ekran görüntüsü", "Tüm telefonları kaydet", "Ekran görüntüleri", "Video kayıtları"],
     "files": ["Dosya aktarımı…", "Bu telefondan dosya seç…", "Bu telefona dosya gönder…", "Bu bilgisayardaki klasör", "Telefondaki bırakma klasörü"],
     "settings": ["Tüm ayarlar…", "Dil", "Tema", "Yazı boyutu", "Genel görüntü kalitesi", "Yapay zekâ ajanları…", "Güncellemeler", "Tercihleri varsayılana döndür…", "Hakkında"],
 }
@@ -431,4 +431,6 @@ check("the new texts are in all 15 languages", all(catalog.load(c).get(k) for c 
 brain.shutdown()
 print("ALL OK" if not fails else f"{len(fails)} FAILED: {fails}", flush=True)
 time.sleep(0.4)
-os._exit(1 if fails else 0)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _leave import leave  # noqa: E402
+leave(1 if fails else 0)

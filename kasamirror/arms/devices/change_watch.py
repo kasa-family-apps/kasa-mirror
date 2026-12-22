@@ -39,6 +39,9 @@ class ChangeWatch:
     def _loop(self):
         while not self._stop.is_set():
             try:
+                if not adb.server_listening():                 # no server (yet): `track-devices` would start one of its own; the tracker starts the server, from one place, and this waits
+                    self._stop.wait(RETRY)
+                    continue
                 self._proc = adb.popen_raw(["track-devices"], stdout=True)
                 if self._stop.is_set():                        # stopped while it was being started
                     self._end()

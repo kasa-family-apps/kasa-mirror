@@ -96,7 +96,9 @@ if CHILD:
     out["overflow_button_visible"] = bool(ext is not None and ext.isVisible())
     out["glyph_px"] = ks.symbol_size(keys[0].device_size())
     print("RESULT " + json.dumps(out), flush=True)
-    os._exit(0)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from _leave import leave  # noqa: E402
+    leave(0)
 
 # ======================================================================== the parent: the checks
 os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="kasa-keis-main-")
@@ -266,4 +268,6 @@ for theme in ("light", "dark"):
 check("all symbols draw in all five states and both looks", not bad, str(bad[:3]))
 
 print("\nALL OK" if not fails else f"\n{len(fails)} FAILED: {fails}", flush=True)
-os._exit(1 if fails else 0)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _leave import leave  # noqa: E402
+leave(1 if fails else 0)

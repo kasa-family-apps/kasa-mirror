@@ -8,6 +8,8 @@ from __future__ import annotations
 import sys
 from ctypes import wintypes
 
+from PySide6.QtCore import QEvent, QTimer
+
 from ...ports import resizing
 from . import magnet_win32 as w32
 
@@ -17,6 +19,13 @@ WM_SIZING, WM_MOVING, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE = 0x0214, 0x0216, 0x0231
 
 class MagnetWindowMixin:
     magnet = None                                   # the MagnetManager (set when the window is registered)
+
+    placing = False                                 # the program itself is moving this window: not a drag of the user (never a drop onto the main window)
+
+    def place_quietly(self):
+        """Said just before the program moves or reshapes this window, maybe while the mouse button is still held (the button that asked for it)."""
+        self.placing = True
+        QTimer.singleShot(200, lambda: setattr(self, "placing", False))
 
     magnet_can_rejoin = True                        # a phone's window can go back into the main window by being dropped on it (the main window itself cannot)
 
@@ -33,6 +42,11 @@ class MagnetWindowMixin:
             frame, client = self.frameGeometry(), self.geometry()
             around = (round((frame.width() - client.width()) * dpr), round((frame.height() - client.height()) * dpr))
         return (round(hint.width() * dpr) + around[0], round(hint.height() * dpr) + around[1])
+
+    def changeEvent(self, event):                                    # noqa: N802 (Qt name)
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.ActivationChange and self.magnet is not None and self.isActiveWindow():
+            self.magnet.activated(self)                               # clicked: its whole group comes to the front with it
 
     def nativeEvent(self, event_type, message):                      # noqa: N802 (Qt name)
         if sys.platform == "win32" and self.magnet is not None and event_type == b"windows_generic_MSG":

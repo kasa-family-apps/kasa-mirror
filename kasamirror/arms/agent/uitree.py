@@ -238,7 +238,7 @@ def key(call, a):
     guards.refuse_if_paused(w)
     _phone_free(call, w.focusWidget() or w)
     call.touch(w)
-    guards.deferred(lambda: synth.key_click(w.focusWidget() or w, qk, mod))
+    guards.deferred(lambda: synth.key_click(w.focusWidget() or w, qk, mod, synth.key_text(qk, mod)))
     return {"dispatched": True}
 
 

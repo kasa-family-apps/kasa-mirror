@@ -130,6 +130,8 @@ class AgentArm(QObject):
         except PermissionError as e:
             return wire.error(str(e) or wire.REFUSED, rid)
         except Exception as e:                                             # noqa: BLE001
+            if isinstance(e, KeyError) and e.args and e.args[0] in wire.MISSING:
+                return wire.error(e.args[0], rid)
             return wire.error(wire.ERROR, rid, detail=f"{type(e).__name__}: {e}")
         out = {"ok": True, "id": rid, "ms": round((time.monotonic() - t0) * 1000, 1)}
         out.update(res if isinstance(res, dict) else {"result": res})

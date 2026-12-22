@@ -38,6 +38,8 @@ def sheet(c: dict, accent_words: str = "highlighted-text", overlay_words: "str |
     raised = f"border-style: solid; border-width: 1px; border-color: {c['hi']} {c['sh']} {c['sh']} {c['hi']};"
     pressed = f"border-style: solid; border-width: 1px; border-color: {c['sh']} {c['hi']} {c['hi']} {c['sh']};"
     return f"""
+/* the balloons: the look's own panel, words and edge (one place for every balloon of the program) */
+QToolTip {{ background: {c['panel']}; color: {c['text']}; {raised} padding: 4px 7px; }}
 QComboBox {{ color: palette(text); }}
 QComboBox QAbstractItemView {{ selection-background-color: palette(highlight); selection-color: palette(highlighted-text); }}
 QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selected {{ background: palette(highlight); color: palette(highlighted-text); }}

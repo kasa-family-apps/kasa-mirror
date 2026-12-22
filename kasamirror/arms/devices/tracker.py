@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 KASA Family Apps (Emre Doğan)
-"""Watches for phones being plugged in or removed."""
+"""Watches for phones being plugged in or removed.
+
+Start-up order (USB-ILK-ALGILAMA-01): the adb server is made ready FROM ONE PLACE first (a bare look at its port; `adb start-server` only when nobody listens), and only then do
+the two readers start (the regular list and `track-devices`). Two clients that find no server both start one, one dies on the busy port and, while it dies, may hold a phone's
+USB interface. A failed question is never an empty list: the list the user sees is kept and the question is asked again soon (quick retries, then the normal pace)."""
 from __future__ import annotations
 
 import dataclasses
@@ -15,6 +19,10 @@ from . import capability, identity
 from .change_watch import ChangeWatch
 
 
+START_STEPS = (0.3, 0.6, 1.2)                      # seconds between the first four tries to make the server ready (three gaps)
+WAIT_STEPS = (2.0, 4.0, 8.0, 10.0)                 # after four failed tries the server is waited for at these growing gaps (the last repeats): the readers are NOT started meanwhile
+RETRY_STEPS = (0.4, 0.8, 1.6)                      # seconds before asking again after a failed question (then the normal interval)
+RESTART_GAP = 20.0                                 # a server that is gone is started again no oftener than this
 HOST_RETRY = 10.0                                  # seconds between two looks for the address of a ready connection that was not in the mDNS list
 
 
@@ -40,15 +48,45 @@ class DeviceTracker(QObject):
         self._host_tried: dict[str, float] = {}      # when that was last asked and not found (not asked again every second)
         self._busy: frozenset = frozenset()          # serials a tab is open on: such a connection is kept (the tab must not jump to the other one)
         self._thread = threading.Thread(target=self._loop, name="device-tracker", daemon=True)
+        self._retry_now = threading.Event()          # Yenile (or stop) ends the wait for the server at once
+        self._failure = ""                           # the last failure that was reported (reported again only when it changes)
+        self._server_started = -1e9                  # when the loop last started a server that was gone
 
     def start(self):
+        """Returns at once: the server is made ready on a thread of its own (the window is never kept waiting), then the readers start."""
+        threading.Thread(target=self._bootstrap, name="device-start", daemon=True).start()
+
+    def _bootstrap(self):
+        """The readers start ONLY when the adb server is ready. Four quick tries, then the server is waited for at growing gaps (2, 4, 8, then every 10 s) for as long as it takes: never a
+        fast loop, and never readers that would start a server of their own."""
+        failed = 0
+        while not self._stop.is_set():
+            try:
+                if adb.start_server():                   # (a server that already runs is only looked at)
+                    break
+                self._report("adb server is not ready")
+            except Exception as e:                       # no adb file, no permission: said once, tried again
+                self._report(str(e))
+            gap = START_STEPS[failed] if failed < len(START_STEPS) else WAIT_STEPS[min(failed - len(START_STEPS), len(WAIT_STEPS) - 1)]
+            failed += 1
+            self._retry_now.wait(gap)
+            self._retry_now.clear()
+        if self._stop.is_set():
+            return
+        self._failure = ""
         self._thread.start()
         self._watch.start()
+
+    def _report(self, text: str):
+        if text != self._failure:
+            self._failure = text
+            self.failed.emit(text)
 
     def stop(self):
         self._stop.set()
         self._watch.stop()
         self._wake.set()
+        self._retry_now.set()
 
     def _wake_up(self):
         self._wake.set()
@@ -62,11 +100,14 @@ class DeviceTracker(QObject):
         self._host_tried.clear()
         self._force = True
         self._wake.set()
+        self._retry_now.set()                            # (also ends the wait for a server that was not ready)
 
     def _loop(self):
         last = None
+        failures = 0
         while not self._stop.is_set():
             self._wake.clear()                           # whatever happens from here on is read in the next turn
+            delay = self._interval
             try:
                 if self._force:
                     try:
@@ -76,13 +117,29 @@ class DeviceTracker(QObject):
                 devices = self._with_facts(adb.list_devices())
                 devices = self._one_entry_per_phone(devices)
                 devices = self._without_stale(devices)
+                failures, self._failure = 0, ""
                 if devices != last or self._force:
                     self._force = False
                     last = devices
                     self.changed.emit(devices)
-            except Exception as e:  # adb missing or server restarting
-                self.failed.emit(str(e))
-            self._wake.wait(self._interval)
+            except Exception as e:  # adb missing, server not reachable, a question that failed: the list the user sees stays as it is
+                failures += 1
+                self._report(str(e))
+                self._start_gone_server(failures)
+                delay = min(self._interval, RETRY_STEPS[min(failures - 1, len(RETRY_STEPS) - 1)])
+            self._wake.wait(delay)
+
+    def _start_gone_server(self, failures: int):
+        """Two failed questions in a row and nobody listens any more (the server died or was never there): start it again, from here only, and no oftener than RESTART_GAP.
+        A server that listens is never touched."""
+        if failures < 2 or time.monotonic() - self._server_started < RESTART_GAP:
+            return
+        try:
+            if not adb.server_listening():
+                self._server_started = time.monotonic()
+                adb.start_server()
+        except Exception:
+            pass
 
     def _with_facts(self, listed):
         """Each connection with what is known about its phone. A ready phone that was not asked yet is asked on a thread of its own and is on the list meanwhile as

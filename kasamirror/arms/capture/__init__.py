@@ -17,6 +17,7 @@ from ...host import save_places
 from ...ports import Action, PhoneLinkPort, agent_acting, tr
 from .delivery import deliver
 from .feedback import show_feedback
+from .group import GroupShot
 from .overlay import SnipOverlay
 from .screencap import ScreenGrabber
 
@@ -40,6 +41,8 @@ class CaptureFeature(QObject):
         self._feedback = ()                         # the flash and the notice that are showing (kept only so they are not collected early)
         self._copy = True                           # to the clipboard too (not for a capture an agent made unasked)
         self._area = None                           # (x, y, w, h) as 0..1 of the picture, set by take_area: the part to cut without the mouse
+        self._session = None
+        self._area_session = None
         self.finished_count = 0                     # how many captures were completed (an agent waits for this to grow)
         self.last_path = ""                         # the file of the last completed capture ("" when it was only copied)
 
@@ -56,14 +59,23 @@ class CaptureFeature(QObject):
     def take_area(self, area: "tuple | None", copy: bool = True) -> None:
         """The same as the person's screenshot or snip, with the part given as numbers instead of dragged with the mouse (None: the whole screen)."""
         if self._busy:
-            return
+            raise KeyError("no_picture_yet")
+        if self._session:
+            self._area_session = self._session()
+            if self._area_session is None:
+                raise KeyError("no_picture_yet")
         self._area = area
         self.take(area is not None)
         self._copy = copy
 
     def _on_grabbed(self, image, error, png=None):
         self._busy = False
+        expected, self._area_session = self._area_session, None
+        if expected is not None and self._session() is not expected:
+            self._area = None
+            return
         if image is None or image.isNull():
+            self._area = None
             self.message.emit(tr("capture.failed", error=error), 3500)
             return
         rotation = self._rotation()
@@ -130,9 +142,15 @@ class CaptureFeature(QObject):
 
 
 class CaptureArm:
+    def group(self) -> GroupShot:
+        """The screenshot of all phones in one picture."""
+        return GroupShot()
+
     def attach(self, link: PhoneLinkPort, device_title: str, anchor, rotation_provider) -> CaptureFeature:
         """Screenshots for one phone. `anchor` is a widget on the monitor to use, `rotation_provider` returns the view rotation in degrees."""
-        return CaptureFeature(link.serial, device_title, anchor, rotation_provider, getattr(link, "screenshot", None))
+        capture = CaptureFeature(link.serial, device_title, anchor, rotation_provider, getattr(link, "screenshot", None))
+        capture._session = lambda: link.video_session
+        return capture
 
 
 __all__ = ["CaptureArm", "CaptureFeature"]

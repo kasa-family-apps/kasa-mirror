@@ -3,14 +3,15 @@
 """First tab: the connected devices, one card each (name, kind and model, status, and its own Yansıt button)."""
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QFont, QFontMetrics, QPainter, QPalette, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QFrame, QHBoxLayout, QLabel, QListView, QListWidget,
-                               QListWidgetItem, QMenu, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QFont, QFontMetrics, QPalette, QPixmap
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFrame, QHBoxLayout, QLabel, QListView, QListWidget,
+                               QListWidgetItem, QMenu, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 from .agents_bar import AgentsBar
 from ...host.resources import asset
-from ...ports import looks, Device, icons, texts, tr
+from ...ports import balloons, looks, Device, icons, texts, tr
+from .card_drag import CardDrag
 from .card_list import CardList
 from .elide import ElidedLabel, WrapLabel
 from .scale import notifier as text_size, px, sized
@@ -83,7 +84,7 @@ class DeviceCard(QFrame):
         self.button.clicked.connect(lambda: self.open_clicked.emit(self.device))
         self.remove = icons.key_button("close", key=REMOVE_KEY, focusable=True)        # KEIS ×, top right of every card (ready and offline)
         self.remove.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self.remove.setToolTip(tr("devices.remove"))
+        balloons.say(self.remove, tr("devices.remove"))
         self.remove.setAccessibleName(f"{tr('devices.remove')}: {device.title}")
         self.remove.clicked.connect(lambda: self.remove_clicked.emit(self.device))
         for label in (self.icon, self.name, self.detail, self.status, self.note):
@@ -161,7 +162,6 @@ class DeviceCard(QFrame):
         self._place_note(self.width())
         self.button.setText(tr("picker.show") if is_open else tr("picker.mirror"))
         self.button.setEnabled(device.usable)
-        self.setToolTip(tr("picker.card_tip", title=device.title, detail=self._detail_text(), serial=device.serial))
         self.name.set_full_text(device.title)
         self._refresh_icon()
 
@@ -231,103 +231,34 @@ QPushButton#secondary { background: transparent; color: palette(window-text); bo
 QPushButton#secondary:hover { background: palette(button); }
 QPushButton#secondary:focus { border: 2px solid palette(link); padding: 5px 13px; }   /* keyboard focus must be visible */
 QPushButton#secondary:disabled { color: palette(placeholder-text); border-color: palette(mid); }
-QPushButton#secondary[menuKey="true"] { padding-right: 34px; }
-QPushButton#secondary::menu-indicator { image: none; width: 0px; }    /* the arrow is drawn by MenuKey: Qt's own was hardly visible */
 """
 
 
 LOGO_SIZE = 68       # the header shield, logical px (was 48, then 57; now about 20 % larger than 57: MANYETIK-ANA-PENCERE-01)
 TITLE_ROW = 57       # the height the words beside the shield always had: they keep it (and stay centred on the shield) while the shield grows
+HEADER_KEY = 34      # the engraved keys of the header (logical px at 100 %)
 REMOVE_KEY = 24      # the × key of a card and the Yenile key of the header (logical px at 100 %)
+SLACK = 6            # a few pixels over what the keys need before they go under the title
 REFRESH_MS = 900     # the Yenile key rests this long after a click
-ARROW = 16           # the arrow of a button that opens a list (logical px)
-
-
-class _InfoText(ElidedLabel):
-    """An elided label that asks for the width of its whole text (the plain one asks for almost nothing and so was always shortened)."""
-
-    def __init__(self, text: str):
-        super().__init__(text)
-        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
-
-    def sizeHint(self) -> QSize:                                    # noqa: N802 (Qt name)
-        fm = QFontMetrics(self.font())
-        return QSize(fm.horizontalAdvance(self._full) + 2, fm.height())
-
-    def changeEvent(self, event):                                 # noqa: N802 (Qt name)
-        if event.type() == QEvent.Type.FontChange:
-            self.updateGeometry()                                   # another font (a language can bring one): the words need another width
-        super().changeEvent(event)
-
-    def showEvent(self, event):                                   # noqa: N802 (Qt name)
-        self._elide()                                               # shown again after the header moved it: the words are cut for the width it has NOW
-        super().showEvent(event)
-
-    def paintEvent(self, event):                                  # noqa: N802 (Qt name)
-        want = QFontMetrics(self.font()).elidedText(self._full, Qt.TextElideMode.ElideRight, max(self.contentsRect().width(), 40))
-        if want != self.text():
-            self._elide()
-        super().paintEvent(event)
-
-    def set_full_text(self, text: str):
-        super().set_full_text(text)
-        self.updateGeometry()                                       # the layout asks again for the width of the new words (another language)
-
-
-class MenuKey(QPushButton):
-    """A button that opens a list: its arrow is the KEIS down chevron, large and in the colour of the words (at the other end in a right-to-left language)."""
-
-    def paintEvent(self, event):                                  # noqa: N802 (Qt name)
-        super().paintEvent(event)
-        side, gap = px(ARROW), px(10)
-        left = gap if self.layoutDirection() == Qt.LayoutDirection.RightToLeft else self.width() - side - gap
-        painter = QPainter(self)
-        painter.drawPixmap(left, (self.height() - side) // 2, icons.glyph_pixmap("chevron_down", side, "button", self.devicePixelRatioF()))
-        painter.end()
-
-
-class UsbInfo(QWidget):
-    """"USB / Otomatik algılama": a plain information mark (a bare KEIS symbol and words, no key face, no hover, no click): the cable needs no button, the phone is found by itself."""
-
-    def __init__(self):
-        super().__init__()
-        self.icon = QLabel()
-        self.text = _InfoText(tr("picker.usb_auto"))        # wants its whole width; only when there is really no room it is shortened with "..." (the whole text is in the balloon)
-        looks.sheet(self.text, "color: palette(placeholder-text);"); self.text.setObjectName("muted")
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(6)
-        lay.addWidget(self.icon)
-        lay.addWidget(self.text)
-        self.refresh_icon()
-
-    def refresh_icon(self):
-        size = px(18)
-        self.icon.setFixedSize(size, size)
-        self.icon.setPixmap(icons.glyph_pixmap("usb", size, "muted", self.devicePixelRatioF()))
-
-    def wanted_width(self) -> int:
-        """The width the mark and its whole words need, measured with the font it has now (a language can bring a bigger font; a cached size hint would be too small)."""
-        return self.icon.width() + self.layout().spacing() + QFontMetrics(self.text.font()).horizontalAdvance(self.text.full_text()) + 4
-
-    def retranslate(self):
-        self.text.set_full_text(tr("picker.usb_auto"))
 
 
 class DevicePicker(QWidget):
     open_requested = Signal(object)      # Device
     open_multi_requested = Signal()      # "Çoklu görünüm": every ready phone, opened straight into the shared grid
     open_all_requested = Signal()        # "Hepsini yansıt": every ready phone, each in a tab of its own
+    open_windows_requested = Signal()    # every ready phone, each in a window of its own (a mirrored one moves out, its connection untouched)
     wireless_requested = Signal(str)     # "Kablosuz bağla": which pairing the user wants, "qr" or "code" (the Settings > Bağlantı section of that name)
     remove_requested = Signal(object)    # Device: the × of one card (the phone leaves the list; nothing is forgotten)
     refresh_requested = Signal()         # the Yenile key: read the devices and their states again
     agents_requested = Signal()          # "Bağlantıları yönet" of the field at the foot: Settings > AI agents
+    drop_requested = Signal(object, QPoint)   # DRAG-MIRROR-01: a ready card dragged out of the main window and let go there (the Device, the global position)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._devices: list[Device] = []
         self._open: set[str] = set()
         self._cards: dict[str, DeviceCard] = {}
+        self._drag: CardDrag | None = None
         self.setObjectName("picker")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         looks.sheet(self, CARD_STYLE)
@@ -347,58 +278,45 @@ class DevicePicker(QWidget):
         titles.setSpacing(0)
         titles.addWidget(title)
         titles.addWidget(self.count)
-        self.open_all = QPushButton(tr("picker.open_all"))
-        self.open_all.setObjectName("secondary")
-        self.open_all.setMinimumHeight(max(px(34), QFontMetrics(self.open_all.font()).height() + 18))
-        self.open_all.setToolTip(tr("picker.open_all_tip"))
+        # the header's actions are engraved KEIS keys alone (their names are in the balloons): compact, the same in every language
+        def key(symbol):
+            return icons.key_button(symbol, key=HEADER_KEY, focusable=True)
+
+        self.open_all = key("open_all")
         self.open_all.clicked.connect(self.open_all_requested)
-        self.wireless = MenuKey(tr("picker.wireless"))                 # always there: connecting a phone by Wi-Fi is how a first phone gets onto the list
-        self.wireless.setObjectName("secondary")
-        self.wireless.setProperty("menuKey", True)
-        self.wireless.setMinimumHeight(self.open_all.minimumHeight())
-        self.wireless.setToolTip(tr("picker.wireless_tip"))
-        self.wireless.setIcon(icons.glyph_icon("wifi", px(16), "button", self.devicePixelRatioF()))
-        self.wireless.setIconSize(QSize(px(16), px(16)))
+        self.open_windows = key("open_windows")
+        self.open_windows.clicked.connect(self.open_windows_requested)
+        self.open_multi = key("grid")
+        self.open_multi.clicked.connect(self.open_multi_requested)
+        self.wireless = key("wifi")                            # always there: connecting a phone by Wi-Fi is how a first phone gets onto the list
         self._wireless_menu = QMenu(self.wireless)
         self._wireless_qr = self._wireless_menu.addAction(tr("picker.wireless_qr"))
         self._wireless_code = self._wireless_menu.addAction(tr("picker.wireless_code"))
         self._wireless_qr.triggered.connect(lambda: self.wireless_requested.emit("qr"))
         self._wireless_code.triggered.connect(lambda: self.wireless_requested.emit("code"))
         self.wireless.setMenu(self._wireless_menu)
-        self.open_multi = QPushButton(tr("multi.menu"))
-        self.open_multi.setObjectName("secondary")
-        self.open_multi.setMinimumHeight(self.open_all.minimumHeight())
-        self.open_multi.setToolTip(tr("picker.multi_tip"))
-        self.open_multi.setIcon(icons.glyph_icon("grid", px(16), "button", self.devicePixelRatioF()))
-        self.open_multi.setIconSize(QSize(px(16), px(16)))
-        self.open_multi.clicked.connect(self.open_multi_requested)
-        self.buttons = QWidget()                              # the two buttons side by side, the same size and the same look
+        self.wireless.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.refresh = key("refresh")
+        self.refresh.clicked.connect(self._refresh_clicked)
+        self._name_keys()
+        self.buttons = QWidget()                              # what needs two or more phones
         self._buttons_layout = QHBoxLayout(self.buttons)
         self._buttons_layout.setContentsMargins(0, 0, 0, 0)
-        self._buttons_layout.setSpacing(8)
-        self._buttons_layout.addWidget(self.open_all)
-        self._buttons_layout.addWidget(self.open_multi)
-
-        self.usb_info = UsbInfo()
-        self.refresh = icons.key_button("refresh", key=REMOVE_KEY + 4, focusable=True)       # KEIS Yenile, the last of the header's right side
-        self.refresh.setToolTip(tr("tip.refresh"))
-        self.refresh.setAccessibleName(tr("devices.refresh"))
-        self.refresh.clicked.connect(self._refresh_clicked)
-        self.wireless.installEventFilter(self)               # Yenile stands as tall as "Kablosuz bağla" beside it, at every text size
-        self.tools = QWidget()                               # USB / Otomatik algılama · Kablosuz bağla · Yenile
-        self._tools_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight, self.tools)
+        self._buttons_layout.setSpacing(6)
+        for b in (self.open_all, self.open_windows, self.open_multi):
+            self._buttons_layout.addWidget(b)
+        self.tools = QWidget()                               # connect without a cable, refresh
+        self._tools_layout = QHBoxLayout(self.tools)
         self._tools_layout.setContentsMargins(0, 0, 0, 0)
-        self._tools_layout.setSpacing(10)
-        self._tools_layout.addWidget(self.usb_info, 0, Qt.AlignmentFlag.AlignVCenter)
-        self._tools_layout.addWidget(self.wireless, 0, Qt.AlignmentFlag.AlignVCenter)
-        self._tools_layout.addWidget(self.refresh, 0, Qt.AlignmentFlag.AlignVCenter)
-        self.right = QWidget()                               # the header's right side: the three tools, and under them the two buttons that need two or more phones
-        right = QVBoxLayout(self.right)
+        self._tools_layout.setSpacing(6)
+        self._tools_layout.addWidget(self.wireless)
+        self._tools_layout.addWidget(self.refresh)
+        self.right = QWidget()
+        right = QHBoxLayout(self.right)
         right.setContentsMargins(0, 0, 0, 0)
-        right.setSpacing(8)
-        right.addWidget(self.tools, 0, Qt.AlignmentFlag.AlignRight)
-        right.addWidget(self.buttons, 0, Qt.AlignmentFlag.AlignRight)
-        self._right_layout = right
+        right.setSpacing(16)
+        right.addWidget(self.buttons)
+        right.addWidget(self.tools)
         header = QHBoxLayout()
         header.setSpacing(12)
         header.addWidget(logo)
@@ -410,9 +328,6 @@ class DevicePicker(QWidget):
         header.addWidget(words, 1, Qt.AlignmentFlag.AlignVCenter)
         header.addWidget(self.right, 0, Qt.AlignmentFlag.AlignVCenter)
         self._header = header
-        self.hint = QLabel("")
-        self.hint.setWordWrap(True)
-        looks.sheet(self.hint, "color: palette(placeholder-text);"); self.hint.setObjectName("muted")
 
         self.list = CardList()
         self.list.setSpacing(6)
@@ -430,43 +345,44 @@ class DevicePicker(QWidget):
         layout.addLayout(header)
         self._layout = layout
         self._buttons_below = False
-        layout.addWidget(self.hint)
         layout.addWidget(self.list, 1)
         self.agents = AgentsBar()                             # fixed at the foot: the list scrolls above it
         self.agents.manage_requested.connect(self.agents_requested)
         layout.addWidget(self.agents)
-        for key in (self.open_all, self.open_multi, self.wireless, self.refresh):      # keyboard focus (and its frame) only by the Tab key, never from a mouse click
+        for key in (self.open_all, self.open_windows, self.open_multi, self.wireless, self.refresh):      # keyboard focus (and its frame) only by the Tab key, never from a mouse click
             key.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self._update_buttons()
         texts.changed.connect(self.retranslate)
         text_size.changed.connect(self.rescale)
 
+    def _name_keys(self) -> None:
+        """Each key's short balloon and its whole name (screen readers, and a program that drives the window)."""
+        for key, name, tip in ((self.open_all, "picker.open_all", "picker.open_all"), (self.open_windows, "picker.open_windows", "picker.open_windows"),
+                               (self.open_multi, "multi.menu", "multi.menu"), (self.wireless, "picker.wireless", "picker.wireless"), (self.refresh, "devices.refresh", "tip.refresh")):
+            key.setText(tr(name))
+            key.setAccessibleName(tr(name))
+            balloons.say(key, tr(tip))
+
     def rescale(self):
-        """The text size changed: the buttons, their icons and the title row are sized again, then the header and the cards are placed again."""
-        height = max(px(34), QFontMetrics(self.open_all.font()).height() + 18)
-        for b in (self.open_all, self.wireless, self.open_multi):
-            b.setMinimumHeight(height)
-        for b in (self.wireless, self.open_multi):
-            b.setIconSize(QSize(px(16), px(16)))
+        """The text size changed: the title row is sized again (the keys size themselves), then the header and the cards are placed again."""
         self._words.setMinimumHeight(px(TITLE_ROW))
-        self.restyle()                                        # the icons at the new size (and the cards' sheets, the engraved logo)
+        self.restyle()
         self._place_buttons()
         self._fit_cards()
         self.updateGeometry()
 
+    def enable_drag(self, window, can_drag, preview_of=None) -> None:
+        """KASA Drag & Mirror: a ready card can be dragged out of `window`; `can_drag(device)` says which one may go now (see card_drag.py)."""
+        self._drag = CardDrag(window, can_drag, preview_of, self)
+        self._drag.drop_requested.connect(self.drop_requested)
+        for card in self._cards.values():
+            self._drag.attach(card)
+
     def retranslate(self):
         """The language changed: titles, buttons, cards, counts and hints are written again."""
         self.title.setText(tr("picker.title"))
-        self.open_all.setText(tr("picker.open_all"))
-        self.open_all.setToolTip(tr("picker.open_all_tip"))
-        self.open_multi.setText(tr("multi.menu"))
-        self.open_multi.setToolTip(tr("picker.multi_tip"))
-        self.wireless.setText(tr("picker.wireless"))
-        self.wireless.setToolTip(tr("picker.wireless_tip"))
-        self.usb_info.retranslate()
+        self._name_keys()
         self.agents.retranslate()
-        self.refresh.setToolTip(tr("tip.refresh"))
-        self.refresh.setAccessibleName(tr("devices.refresh"))
         self._wireless_qr.setText(tr("picker.wireless_qr"))
         self._wireless_code.setText(tr("picker.wireless_code"))
         self.set_devices(self._devices)
@@ -487,9 +403,8 @@ class DevicePicker(QWidget):
     def restyle(self):
         """Style sheets freeze the palette they were applied with: apply them again after a theme change."""
         looks.sheet(self, CARD_STYLE)
-        self.open_multi.setIcon(icons.glyph_icon("grid", px(16), "button", self.devicePixelRatioF()))
-        self.wireless.setIcon(icons.glyph_icon("wifi", px(16), "button", self.devicePixelRatioF()))
-        self.usb_info.refresh_icon()
+        for key in (self.open_all, self.open_windows, self.open_multi, self.wireless, self.refresh):
+            key.update()
         self.agents.restyle()
         for card in self._cards.values():
             card.restyle()
@@ -516,39 +431,19 @@ class DevicePicker(QWidget):
             self._fit_cards()
 
     def _place_buttons(self, words_changed: bool = True):
-        """The two buttons sit on the title line when it has the room (the title and the count keep what they need), else on a line of their own under it
-        (and, if even that is too narrow for two, one above the other): nothing is cut off in any language."""
-        if words_changed:
-            self.usb_info.updateGeometry()                      # (its words may have changed with the language or the font: the row asks for the width again)
-            self._tools_layout.invalidate()
-        need_buttons = self.open_all.sizeHint().width() + self.open_multi.sizeHint().width() + self._buttons_layout.spacing()
-        need_tools = (self.usb_info.wanted_width() + self.wireless.sizeHint().width() + self.refresh.sizeHint().width() + 2 * self._tools_layout.spacing())
-        need = max(need_tools + px(24), need_buttons if self.buttons.isVisibleTo(self) else 0)          # (a little room over: the words stay whole)
+        """The keys sit on the title line when it has the room (the title and the count keep what they need), else on a line of their own under it."""
+        self.right.layout().invalidate()
+        need = self.right.sizeHint().width() + px(SLACK)
         header_free = self.width() - 40 - px(LOGO_SIZE) - 12 - 12 - max(self.title.sizeHint().width(), self.count.sizeHint().width(), 120)
         below = header_free < need
         if below != self._buttons_below:
             self._buttons_below = below
             if below:
                 self._header.removeWidget(self.right)
-                self._layout.insertWidget(1, self.right)
+                self._layout.insertWidget(1, self.right, 0, Qt.AlignmentFlag.AlignLeft)
             else:
                 self._layout.removeWidget(self.right)
                 self._header.addWidget(self.right, 0, Qt.AlignmentFlag.AlignVCenter)
-        room = self.width() - 40
-        self._buttons_layout.setDirection(QVBoxLayout.Direction.TopToBottom if room < need_buttons else QHBoxLayout.Direction.LeftToRight)
-        self._tools_layout.setDirection(QBoxLayout.Direction.TopToBottom if room < need_tools else QBoxLayout.Direction.LeftToRight)
-        align = Qt.AlignmentFlag.AlignLeft if below else Qt.AlignmentFlag.AlignRight
-        stacked = self._tools_layout.direction() == QBoxLayout.Direction.TopToBottom
-        if getattr(self, "_aligned", None) == (stacked, align):         # setAlignment asks the layout to measure everything again each time it is called: only when something changed
-            return
-        self._aligned = (stacked, align)
-        self._right_layout.setAlignment(self.tools, Qt.AlignmentFlag(0) if stacked else align)          # one above the other: the row has the whole width (the words are not squeezed to the widest button)
-        self._right_layout.setAlignment(self.buttons, align)
-
-    def eventFilter(self, watched, event):                      # noqa: N802 (Qt name)
-        if watched is self.wireless and event.type() == QEvent.Type.Resize:
-            self.refresh.fit_height(self.wireless.height())
-        return super().eventFilter(watched, event)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -573,6 +468,8 @@ class DevicePicker(QWidget):
             card = DeviceCard(d, d.serial in self._open)
             card.open_clicked.connect(self.open_requested)
             card.remove_clicked.connect(self.remove_requested)
+            if self._drag is not None:
+                self._drag.attach(card)
             item = QListWidgetItem()
             item.setData(Qt.ItemDataRole.UserRole, d.serial)
             item.setSizeHint(QSize(100, card.sizeHint().height() + 2))
@@ -585,11 +482,9 @@ class DevicePicker(QWidget):
                 item.setSelected(True)
         if not devices:
             self.count.setText(tr("picker.none"))
-            self.hint.setText(tr("picker.none_hint"))
         else:
             ready = sum(1 for d in devices if d.usable)
             self.count.setText(tr("picker.count", total=len(devices), ready=ready))
-            self.hint.setText(tr("picker.hint"))
         if self.list.count() and not self.list.selectedItems():
             for i in range(self.list.count()):
                 if self.list.item(i).flags() & Qt.ItemFlag.ItemIsEnabled:
@@ -637,7 +532,9 @@ class DevicePicker(QWidget):
         many = len(ready) >= 2                                   # "mirror all" and "multi view" only mean something when there are at least two phones to mirror
         self.buttons.setVisible(many)
         self.open_all.setVisible(many)
+        self.open_windows.setVisible(many)
         self.open_multi.setVisible(many)
         self.open_all.setEnabled(len([d for d in ready if d.serial not in self._open]) > 0)
         self.open_multi.setEnabled(True)                         # (also when they are all open already: it then shows them together)
         self._place_buttons()
+

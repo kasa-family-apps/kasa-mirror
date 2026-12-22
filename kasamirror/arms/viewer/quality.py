@@ -2,7 +2,7 @@
 # Copyright (C) 2026 KASA Family Apps (Emre Doğan)
 """The resolution the user picks for one phone: Full (default), High, Medium, Low, or Otomatik (autoquality.py: it follows the picture size). A lower level asks the phone's server to send a smaller
 picture (its longest side is limited), which older and weaker phones can encode much faster. A phone either has a choice of its own, which it keeps, or follows
-the general setting, also while it is connected. Only the connection of a phone whose size changes restarts."""
+the general setting, also while it is connected. Only the phone whose size changes restarts its capture; its connection stays."""
 from __future__ import annotations
 
 from PySide6.QtCore import QObject, QSettings, Signal
@@ -103,7 +103,7 @@ def _apply(serial: str) -> None:
         return
     if auto is not None:
         auto.deactivate()
-    link.set_max_size(LEVELS[level])                 # only this phone's connection restarts
+    link.set_max_size(LEVELS[level])                 # only this phone's capture restarts
 
 
 def first_guess(serial: str) -> int:

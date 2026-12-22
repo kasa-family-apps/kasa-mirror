@@ -19,6 +19,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from ...host import save_places
 from ...ports import Action, PhoneLinkPort, tr
+from .group import GroupRecorder
 from .session import RecordingSession
 
 
@@ -176,6 +177,10 @@ class RecorderFeature(QObject):
 
 
 class RecorderArm:
+    def group(self) -> GroupRecorder:
+        """The video of all phones in one picture."""
+        return GroupRecorder()
+
     def attach(self, link: PhoneLinkPort, device_title: str, anchor) -> RecorderFeature:
         """Screen recording of one phone. `anchor` is the widget showing the phone (its window parents the folder dialog)."""
         return RecorderFeature(link, device_title, anchor)

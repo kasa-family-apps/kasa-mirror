@@ -4,12 +4,14 @@
 close a phone) through signals and leaves the doing to whoever listens."""
 from __future__ import annotations
 
+import time
+
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import QMainWindow, QMenu, QTabBar, QTabWidget
 
 from ... import APP_NAME
-from ...ports import Device, texts, textsize, tr
+from ...ports import balloons, Device, texts, textsize, tr
 from .app_icon import app_icon
 from .aspect_lock import AspectWindowMixin
 from .elide import ElidedLabel, shorten
@@ -21,12 +23,29 @@ from .magnet_window import MagnetWindowMixin
 from .tearoff import RejoinWatcher, TabTearOff
 from .menus import ActionMenus
 from .multi_layout import wanted_size
+from .multi_setting import setting as multi_setting
 from .multi_view import MultiView
 from .phone_tab import PhoneTab
 from .picker import DevicePicker
 from .window_layout import MARGIN, centred, clamp_into, list_minimum, start_size
 from .window_memory import WindowMemory, screen_named
-from .window_place import preferred_size, watch_windows
+from .window_place import keep_on_screen, preferred_size, watch_windows
+
+class PhoneTabs(QTabWidget):
+    """The tabs, with the cross of each tab named in the language of the program (Qt names it in English)."""
+
+    def tabInserted(self, index: int):                           # noqa: N802 (Qt name)
+        super().tabInserted(index)
+        self.name_close_keys()
+
+    def name_close_keys(self) -> None:
+        for i in range(self.count()):
+            for side in (QTabBar.ButtonPosition.RightSide, QTabBar.ButtonPosition.LeftSide):
+                key = self.tabBar().tabButton(i, side)
+                if key is not None:
+                    key.setAccessibleName(tr("tab.close"))
+                    balloons.say(key, tr("tab.close"))
+
 
 LOST_GRACE_MS = 3000         # a phone missing from the list this long (not just for a flicker of the cable) has its tab closed
 
@@ -34,6 +53,7 @@ LOST_GRACE_MS = 3000         # a phone missing from the list this long (not just
 class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
     open_requested = Signal(object)      # Device the user wants to mirror
     front_changed = Signal()             # another phone (or none) is the one the user works with
+    phones_changed = Signal()            # a phone got a window of its own or lost it (KASA Control Center follows)
     open_changed = Signal(object)        # the set of serials that are mirrored now (the Settings window's phone cards follow it)
     phone_closed = Signal(str)           # serial of a phone whose tab or window was closed
     closed = Signal()                    # the main window was closed: the program ends with it
@@ -61,6 +81,9 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
         self._present: set[str] = set()                    # serials the last device list showed as connected
         self._seen_absent: set[str] = set()                # serials that were missing from the list for a moment
         self._tabs_by_serial: dict[str, PhoneTab] = {}
+        self._center_factory = None                         # builds KASA Control Center (another arm's widget; the brain hands it over) for the multi view
+        self.center_tab = None                              # ... and the one in its own tab
+        self._all_away = False                              # every mirrored phone has a window of its own (see _sync_center)
         self.multi: MultiView | None = None                # the multi view (built the first time it is asked for)
         self._multi_on = False
         self._grid_intent = False                          # true only while "Çoklu görünüm" itself opens phones: those join the grid, every other opening gets a tab of its own
@@ -73,7 +96,10 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
         self._magnet.first_link.connect(self._magnet_hint)
         self._magnet_note = MagnetHint()                    # the one-time note after the first magnetic join
 
-        self.tabs = QTabWidget()
+        self.tabs = PhoneTabs()
+        self._phone_sized = False                           # a phone's tab was in front since the device list was: the window has the phone's size, not the list's
+        self._list_size = None                              # the size the device list had when it was last in front
+        self._front = None                                  # the tab that was in front before the present one
         self.tabs.setTabsClosable(True)
         self.tabs.setMovable(True)
         self.tabs.tabCloseRequested.connect(self._close_tab)
@@ -90,7 +116,11 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
         self.picker.refresh_requested.connect(self.device_refresh_requested)
         self.picker.open_multi_requested.connect(lambda: self._multi_from_user(True))
         self.picker.open_all_requested.connect(self._open_all_from_user)
+        self.picker.open_windows_requested.connect(self.open_all_windowed)
         self.picker.agents_requested.connect(lambda: self.settings_requested.emit("agents", ""))
+        self._drops: dict[str, tuple] = {}                   # DRAG-MIRROR-01: serial -> (where the card was let go, when): the phone is opened there as soon as it is connected
+        self.picker.enable_drag(self, self._can_drag_card, self._card_preview)
+        self.picker.drop_requested.connect(self._open_dropped)
         self.picker.wireless_requested.connect(lambda part: self.settings_requested.emit("connection", part))      # the existing pairing sections of Settings > Bağlantı
         self.tabs.addTab(self.picker, tr("tab.devices"))
         self.tabs.tabBar().setTabButton(0, QTabBar.ButtonPosition.RightSide, None)
@@ -122,7 +152,7 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
         """Position, and the device-list size while the list is in front. Full screen is never saved; maximized only as a yes/no."""
         if self.isFullScreen() or self.isMinimized():
             return
-        picker_front = self.tabs.currentWidget() is self.picker
+        picker_front = self.tabs.currentWidget() is self.picker and not self._phone_sized
         WindowMemory.save_main(self.frameGeometry().topLeft(), self.screen().name(), preferred_size(self) if picker_front else None, self.isMaximized())
 
     def _keep_smallest(self):
@@ -206,7 +236,7 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
         self.addAction(self._close_act)
         self._menus = ActionMenus(self.menuBar(), self, detach=self._detach_current, files=self.files_requested.emit, settings=self.settings_requested.emit,
                                   multi={"toggle": self._multi_from_user, "focus": self._multi_focus_toggle, "reset": self._multi_reset},
-                                  devices={"show": lambda: self.tabs.setCurrentWidget(self.picker), "refresh": self.device_refresh_requested.emit, "close": self._close_act})
+                                  devices={"show": lambda: self.tabs.setCurrentWidget(self.picker), "windows": self.open_all_windowed, "refresh": self.device_refresh_requested.emit, "close": self._close_act})
         self._menus.set_tab(None)
         texts.changed.connect(self.retranslate)
         texts.changed.connect(self.changed_look)
@@ -231,7 +261,10 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
     def retranslate(self):
         """The language changed: the tab names and the Ctrl+W entry (menus, picker and tabs follow themselves)."""
         self._close_act.setText(tr("tab.close"))
-        self.tabs.setTabText(0, tr("tab.devices"))
+        self.tabs.name_close_keys()
+        self.tabs.setTabText(self.tabs.indexOf(self.picker), tr("tab.devices"))
+        if self.center_tab is not None:
+            self.tabs.setTabText(self.tabs.indexOf(self.center_tab), tr("tab.cc"))
         if self.multi is not None:
             if self._multi_on:
                 self.tabs.setTabText(self.tabs.indexOf(self.multi), tr("tab.multi"))
@@ -351,7 +384,10 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
         tab.state_changed.connect(lambda state, t=tab: self._on_state(t, state))
         tab.files_dropped.connect(lambda key, paths, s=tab.device.serial: self.files_dropped.emit(s, key, paths))
         self._tabs_by_serial[tab.device.serial] = tab
-        if self._multi_on and self._grid_intent:
+        drop = self._drops.pop(tab.device.serial, None) if self._drop_pending(tab.device.serial) else None
+        if drop is not None:                                 # a card was dragged out and let go: the phone's window of its own opens where it was let go (DRAG-MIRROR-01)
+            self._open_floating(tab, None, drop[0])
+        elif self._multi_on and self._grid_intent:
             self.multi.add_tab(tab)                          # joins the grid; the others are not touched
             self.tabs.setCurrentWidget(self.multi)
             self.multi.select(tab.device.serial)
@@ -380,17 +416,31 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
     def _on_tab_changed(self, index: int):
         tab = self.tabs.widget(index)
         in_multi = self.multi is not None and tab is self.multi
+        if self._front is self.picker and not self._phone_sized and not self.isFullScreen() and not self.isMaximized():
+            self._list_size = QSize(preferred_size(self))
+        self._front = tab
         self._keep_smallest()
         self._menus.set_tab(self.current_phone_tab())
         self.front_changed.emit()
         self.statusBar().setVisible(not isinstance(tab, PhoneTab) and not in_multi)      # the phone's own status line is the only one under the picture
         if isinstance(tab, PhoneTab):
+            self._phone_sized = True
             QTimer.singleShot(0, tab.fit.fit_to_aspect)
         elif tab is self.picker and not self.isFullScreen() and not self.isMaximized():
             # the picker's content does not fit a phone-narrow window
+            self._give_back_list_size()
             needed = self.picker.fit_width() + (self.width() - self.picker.width())
             if self.width() < needed:
                 self.resize(needed, self.height())
+
+    def _give_back_list_size(self):
+        """The device list comes back in the size the person gave it, not in the narrow one a phone's picture made the window. A window joined to others keeps its size (the group's)."""
+        if not self._phone_sized or self._magnet.group_size(self) > 1:
+            return
+        self._phone_sized = False
+        if self._list_size is not None and self._list_size != self.size():
+            self.resize(self._list_size.boundedTo(self.screen().availableGeometry().size()))
+            keep_on_screen(self)
 
     def _on_state(self, tab: PhoneTab, state: str):
         index = self.tabs.indexOf(tab)
@@ -405,7 +455,7 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
         index = self.tabs.indexOf(tab)
         if index >= 0:
             self.tabs.setTabText(index, tr("tab.lost", name=shorten(tab.device.title, 20)))
-            self.tabs.setTabToolTip(index, tr("tab.lost_tip", name=tab.device.title))
+            balloons.tab(self.tabs, index, tr("tab.lost_tip", name=tab.device.title))
 
     def dispose_pictures(self):
         """The program ends: the graphics objects of every open picture are freed while Qt and the graphics driver are still there."""
@@ -422,13 +472,18 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
             timer.stop()
             timer.deleteLater()
         self._mark_open(tab.device.serial, False)
+        if not any(w.tab is tab for w in self._floating):         # (a window of its own that closes tells it itself, once it has left the list)
+            self._sync_center()
         self.phone_closed.emit(tab.device.serial)
 
     def _close_tab(self, index: int):
         tab = self.tabs.widget(index)
         if not isinstance(tab, PhoneTab):
             return
+        was_front = self.tabs.currentWidget() is tab
         self.tabs.removeTab(index)
+        if was_front and self.center_tab is not None and self.tabs.currentWidget() is self.center_tab:
+            self.tabs.setCurrentWidget(self.picker)             # (as before the Control Center had a tab: a closed phone tab does not jump to it)
         self._release(tab)
         tab.deleteLater()
 
@@ -455,6 +510,8 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
 
     def _detach(self, index: int, at: QPoint | None = None):
         tab = self.tabs.widget(index)
+        if not isinstance(tab, PhoneTab):                  # (the device list, KASA Control Center and the multi view are not moved out)
+            return
         picture = tab.fit.snapshot()                  # the picture keeps the area and the size it had in the tab
         self.tabs.removeTab(index)
         self._open_floating(tab, picture, at)
@@ -520,8 +577,70 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
 
     def _windowed_changed(self):
         """A phone got a window of its own or lost it: the empty multi view tells how many (and offers to bring them here)."""
+        self._sync_center()
+        self.phones_changed.emit()
+
+    def _tab_phones(self) -> int:
+        """How many mirrored phones are in a tab of their own (not in a window of their own, not in the grid)."""
+        return sum(1 for i in range(self.tabs.count()) if isinstance(self.tabs.widget(i), PhoneTab))
+
+    def set_center_tab(self, widget) -> None:
+        """KASA Control Center has a tab of its own, always there, beside the device list."""
+        self.center_tab = widget
+        index = self.tabs.insertTab(1, widget, tr("tab.cc"))
+        self.tabs.tabBar().setTabButton(index, QTabBar.ButtonPosition.RightSide, None)
+
+    def _sync_center(self):
+        """The multi view tells how many phones are elsewhere; and when every mirrored phone has just got a window of its own (and the user has not turned this off), KASA Control Center's
+        tab comes to the front, whichever way they were mirrored."""
         if self.multi is not None:
             self.multi.set_windowed(len(self._floating))
+            self.multi.set_in_tabs(self._tab_phones())
+        away = bool(self._floating) and self._tab_phones() == 0 and (self.multi is None or self.multi.count() == 0)
+        if away and not self._all_away and multi_setting.center and self.center_tab is not None and not self._multi_on:      # (a multi view the person is in shows the console itself)
+            self.tabs.setCurrentWidget(self.center_tab)
+        self._all_away = away
+
+    def open_all_windowed(self) -> None:
+        """"Tümünü ayrı pencerelerde yansıt": every ready phone in a window of its own. A phone that is mirrored already moves out with its connection untouched (nothing is opened twice)."""
+        if self._multi_on:
+            self.set_multi(False)                            # (its phones go back to tabs of their own, then out from there)
+        self.picker.open_all_ready()
+        QTimer.singleShot(0, self._detach_all)
+
+    def _detach_all(self) -> None:
+        for tab in [t for t in (self.tabs.widget(i) for i in range(self.tabs.count())) if isinstance(t, PhoneTab)]:
+            self._detach(self.tabs.indexOf(tab))
+        QTimer.singleShot(700, self._side_by_side)           # (after each window has taken its phone's shape)
+
+    def _side_by_side(self) -> None:
+        """The windows of their own are put next to each other on the main window's screen, so that none hides another."""
+        free = self.screen().availableGeometry()
+        x, y = free.left() + 12, free.top() + 12
+        row = 0
+        for win in self._floating:
+            frame = win.frameGeometry()
+            if x + frame.width() > free.right() and x > free.left() + 12:
+                x, y = free.left() + 12, y + row + 8
+                row = 0
+            win.move(x, min(y, max(free.top(), free.bottom() - frame.height())))
+            x += frame.width() + 8
+            row = max(row, frame.height())
+
+    def open_tabs(self) -> list[PhoneTab]:
+        """Every phone that is mirrored now (in a tab, in the grid or in a window of its own), in the order they were opened."""
+        return list(self._tabs_by_serial.values())
+
+    def raise_phone(self, serial: str):
+        """KASA Control Center: bring that phone to the user (its window to the front, un-minimized; else its tab or cell)."""
+        for win in self._floating:
+            if win.tab.device.serial == serial:
+                if win.isMinimized():
+                    win.showNormal()
+                win.raise_()
+                win.activateWindow()
+                return
+        self.focus_phone(serial)
 
     # --- the multi view: the third way to show phones (next to the tabs and the windows of their own) --------------------------------
 
@@ -532,6 +651,9 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
         multi.tear_requested.connect(self._tear_cell)
         multi.layout_changed.connect(self._multi_menu_state)
         multi.set_windowed(len(self._floating))
+        multi.set_in_tabs(self._tab_phones())
+        if self._center_factory is not None:
+            multi.set_center(self._center_factory(multi))
         return multi
 
     def set_multi(self, on: bool):
@@ -560,13 +682,16 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
             if self.multi.focused:
                 self.multi.focus(None)
             tabs = [self.multi.take_tab(s) for s in self.multi.serials()]
+            was_front = self.tabs.currentWidget() is self.multi
             self.tabs.removeTab(self.tabs.indexOf(self.multi))
+            if was_front and self.center_tab is not None and self.tabs.currentWidget() is self.center_tab:
+                self.tabs.setCurrentWidget(self.picker)         # (back to the device list, as before; a phone's tab below takes the front)
             first = None
             for tab in tabs:
                 if tab is None:
                     continue
                 index = self.tabs.addTab(tab, shorten(tab.device.title))
-                self.tabs.setTabToolTip(index, tab.device.title)
+                balloons.tab(self.tabs, index, tab.device.title)
                 tab.show()
                 if tab.device.serial in self._lost:
                     self._name_lost(tab)
@@ -574,15 +699,17 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
             if first is not None:
                 self.tabs.setCurrentWidget(first)
         self._multi_menu_state()
+        self._sync_center()
 
     def _own_tab(self, tab: PhoneTab):
         """A tab of its own for this phone, brought to the front (the multi view, when it is on, is just another tab and is not touched)."""
         index = self.tabs.addTab(tab, shorten(tab.device.title))
-        self.tabs.setTabToolTip(index, tab.device.title)
+        balloons.tab(self.tabs, index, tab.device.title)
         tab.show()
         if tab.device.serial in self._lost:
             self._name_lost(tab)
         self.tabs.setCurrentIndex(index)
+        self._sync_center()
 
     def _mark_open(self, serial: str, is_open: bool):
         self.picker.mark_open(serial, is_open)
@@ -606,6 +733,49 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
         if serial in self._tabs_by_serial:
             self.focus_phone(serial)
             return
+        self.open_requested.emit(device)
+
+    DROP_WAIT = 30.0                                          # seconds a dropped card waits for its phone to connect; after that the drop is forgotten
+
+    def _mirrored(self, serial: str) -> bool:
+        return serial in self._tabs_by_serial or any(w.tab.device.serial == serial for w in self._floating)
+
+    def _windowed(self, serial: str) -> bool:
+        return any(w.tab.device.serial == serial for w in self._floating)
+
+    def _card_preview(self, device) -> tuple:
+        """The preview of a dragged card: the live picture of a phone that is mirrored already (its canvas's own, no second session), else a plain card with its name."""
+        tab = self._tabs_by_serial.get(device.serial)
+        return self._preview_of(tab) if tab is not None else ((lambda _side: None), device.title)
+
+    def _drop_pending(self, serial: str) -> bool:
+        entry = self._drops.get(serial)
+        if entry is not None and time.monotonic() - entry[1] > self.DROP_WAIT:
+            del self._drops[serial]
+            return False
+        return entry is not None
+
+    def _can_drag_card(self, device) -> bool:
+        """DRAG-MIRROR-01: a ready phone is picked up unless it has a window of its own already or is being opened by an earlier drop. One that is mirrored in a tab or the grid is picked up too:
+        it is pulled out into a window of its own (the way back is a drag of that window onto the main window, and then the card can be dragged out again)."""
+        return bool(device.usable) and not self._windowed(device.serial) and not self._drop_pending(device.serial)
+
+    def _open_dropped(self, device, at: QPoint):
+        """A card was dragged out of this window and let go at `at`: the phone is mirrored in a window of its own there. A phone that is mirrored already (or is being opened by an earlier
+        drop) is never opened a second time: its window or tab is brought forward instead (or nothing happens while it is still connecting)."""
+        serial = device.serial
+        if self._windowed(serial):
+            self.raise_phone(serial)
+            return
+        if serial in self._tabs_by_serial:                    # mirrored in a tab or the grid: the same phone, its connection untouched, moves out into a window of its own
+            if self.multi is not None and self.multi.has(serial):
+                self._tear_cell(serial, at)
+            else:
+                self._tear_tab(self._tabs_by_serial[serial], at)
+            return
+        if self._drop_pending(serial) or not any(d.serial == serial and d.usable for d in self.picker._devices):
+            return                                           # (still connecting from the first drop, or the phone went away meanwhile)
+        self._drops[serial] = (at, time.monotonic())
         self.open_requested.emit(device)
 
     def _open_all_from_user(self):
@@ -650,7 +820,7 @@ class MainWindow(MagnetWindowMixin, AspectWindowMixin, QMainWindow):
         if self.multi is None or not self._multi_on or self.multi.count() == 0 or self.isMaximized() or self.isFullScreen():
             return
         free = self.screen().availableGeometry()
-        w, h = wanted_size(self.multi.count(), self._multi_basis.width(), self._multi_basis.height(), free.width(), free.height(), self.multi._aspect())
+        w, h = wanted_size(self.multi.count(), self._multi_basis.width(), self._multi_basis.height(), free.width(), free.height(), self.multi._aspect(), multi_setting.mode, multi_setting.columns)
         w, h = max(w, self.width()), max(h, self.height()) if self.multi.count() > 1 else self.height()
         w, h = min(w, free.width() - 2 * MARGIN), min(h, free.height() - 2 * MARGIN)
         if (w, h) == (self.width(), self.height()):

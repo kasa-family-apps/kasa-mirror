@@ -16,15 +16,16 @@ import hashlib
 
 from PySide6.QtCore import QEvent, QLine, QPoint, QRect, QSettings, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPalette, QPen
-from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
 from ...host import userdata
-from ...ports import looks, icons, tr
+from ...ports import balloons, looks, icons, tr
 from .tearoff import TearSession
 from .elide import ElidedLabel, shorten
 from .multi_drag import Veil, slide
 from .multi_empty import EmptyState
-from .multi_layout import GAP, PORTRAIT, arrange, merge_order
+from .multi_layout import GAP, PORTRAIT, layout as layout_cells, merge_order
+from .multi_setting import setting as layout_setting
 from .phone_tab import PhoneTab
 from .scale import notifier as text_size, px
 
@@ -119,8 +120,8 @@ class Header(QWidget):
 
     def retranslate(self, focused: bool):
         self._focused = focused
-        self.focus_button.setToolTip(tr("multi.unfocus_tip") if focused else tr("multi.focus_tip"))
-        self.close_button.setToolTip(tr("tab.close_short"))
+        balloons.say(self.focus_button, tr("multi.unfocus_tip") if focused else tr("multi.focus_tip"))
+        balloons.say(self.close_button, tr("tab.close_short"))
         self.focus_button.setAccessibleName(self.focus_button.toolTip())
         self.close_button.setAccessibleName(self.close_button.toolTip())
         self.refresh_icons()
@@ -200,6 +201,24 @@ class Cell(QFrame):
         self._flag("dropping", on)
 
 
+class _Surface(QWidget):
+    """The ground the cells stand on: as big as the room, or bigger when the chosen layout needs more room than there is (then the view scrolls). It draws the thin lines
+    between the phones."""
+
+    def __init__(self, owner):
+        super().__init__()
+        self._owner = owner
+        self.setAutoFillBackground(False)
+
+    def paintEvent(self, event):                                      # noqa: N802 (Qt name)
+        lines = self._owner.separators()
+        if lines:
+            painter = QPainter(self)
+            painter.setPen(QPen(separator_colour(), 1))
+            painter.drawLines(lines)
+            painter.end()
+
+
 class MultiView(QWidget):
     selected_changed = Signal(object)            # the PhoneTab that is selected now (or None)
     close_requested = Signal(str)                # the user closed a phone from its header
@@ -219,7 +238,20 @@ class MultiView(QWidget):
         self._drag: dict | None = None            # the move in progress: {serial, ghost, veil, offset, target}
         self._animating = 0                       # slides still running
         self.setMinimumSize(160, 160)
+        self._scroll = QScrollArea(self)                         # the cells stand on a surface that may be bigger than the room (layouts other than automatic keep a minimum cell size)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setWidgetResizable(False)
+        self._scroll.setStyleSheet("QScrollArea { background: transparent; }")
+        self._scroll.viewport().setAutoFillBackground(False)
+        self._surface = _Surface(self)
+        self._scroll.setWidget(self._surface)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        layout_setting.changed.connect(self.relayout)            # the layout was chosen in the menu or in Settings: the same phones, other places (nothing is reconnected)
         self._note = EmptyState(self)                            # shown while no phone is here (it goes away when the first phone joins; multi_empty.py)
+        self._center = None                                      # KASA Control Center (another arm's widget, given by the workspace): in place of the note while every phone has a window of its own
+        self._windowed = 0
+        self._in_tabs = 0                                        # phones that have a tab of their own
 
     # ---- who is here ----------------------------------------------------------------------------------------------------
 
@@ -244,7 +276,7 @@ class MultiView(QWidget):
         if serial in self._cells:
             return
         cell = Cell(tab)
-        cell.setParent(self)
+        cell.setParent(self._surface)
         cell.header.drag_started.connect(lambda pos, s=serial: self._drag_begin(s, pos))
         cell.header.drag_moved.connect(self._drag_move)
         cell.header.drag_finished.connect(self._drag_end)
@@ -299,6 +331,34 @@ class MultiView(QWidget):
     def set_windowed(self, count: int):
         """How many phones are mirrored in windows of their own (the empty view says so and says they can be brought here)."""
         self._note.set_windowed(count)
+        self._windowed = count
+        self._place_note(not self._cells)
+
+    def set_in_tabs(self, count: int) -> None:
+        if count != self._in_tabs:
+            self._in_tabs = count
+            self._place_note(not self._cells)
+
+    def set_center(self, widget) -> None:
+        """KASA Control Center takes the empty view when every mirrored phone has a window of its own (and the user has not turned that off in Settings)."""
+        self._center = widget
+        widget.setParent(self)
+        widget.hide()
+        self._place_note(not self._cells)
+
+    def center_shown(self) -> bool:
+        return self._center is not None and self._center.isVisibleTo(self)
+
+    def _place_note(self, empty: bool) -> None:
+        """While no phone is in the grid: the Control Center (phones in windows of their own, not turned off) or else the note."""
+        center = self._center is not None and empty and self._windowed > 0 and self._in_tabs == 0 and layout_setting.center
+        self._note.setVisible(empty and not center)
+        self._note.setGeometry(self.rect())
+        if self._center is not None:
+            self._center.setVisible(center)
+            self._center.setGeometry(self.rect())
+            if center:
+                self._center.raise_()
 
     def retranslate(self):
         self._note.retranslate()
@@ -325,6 +385,8 @@ class MultiView(QWidget):
         self._selected = serial if serial in self._cells else None
         for s, cell in self._cells.items():
             cell.set_selected(s == self._selected)
+        if self._selected is not None and self._focused is None:
+            self._scroll.ensureWidgetVisible(self._cells[self._selected], 12, 12)      # a phone selected beyond the room (the layout scrolls) is brought into view
         self.selected_changed.emit(self.selected_tab())
 
     def focus(self, serial: str | None):
@@ -365,7 +427,7 @@ class MultiView(QWidget):
         d = self._drag
         if d is None:
             return
-        local = self.mapFromGlobal(global_pos)
+        local = self._surface.mapFromGlobal(global_pos)
         target = self._cell_at(local)
         if target == d["serial"]:
             target = None
@@ -382,7 +444,7 @@ class MultiView(QWidget):
         d, self._drag = self._drag, None
         if d is None:
             return
-        local = self.mapFromGlobal(global_pos)
+        local = self._surface.mapFromGlobal(global_pos)
         d["tear"].update(global_pos)
         tear = d["tear"].finish()                                       # dropped outside the main window (and not cancelled with Esc); the preview is gone
         cancelled = d["tear"].cancelled
@@ -435,11 +497,11 @@ class MultiView(QWidget):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self._scroll.setGeometry(self.rect())
         self.relayout()
 
     def set_empty_note(self, shown: bool):
-        self._note.setVisible(shown)
-        self._note.setGeometry(self.rect())
+        self._place_note(shown)
 
     def relayout(self):
         if self._animating:
@@ -448,21 +510,31 @@ class MultiView(QWidget):
                 if anim is not None:
                     anim.stop()
             self._animating = 0
-        self._note.setVisible(not self._cells)
-        self._note.setGeometry(self.rect())
+        self._place_note(not self._cells)
         if not self._cells:
             return
+        self._scroll.setGeometry(self.rect())
         if self._focused in self._cells:
             for s, cell in self._cells.items():
                 cell.setVisible(s == self._focused)
-            self._cells[self._focused].setGeometry(self.rect())
+            self._bars(False, False)
+            self._surface.resize(self.size())
+            self._cells[self._focused].setGeometry(self._surface.rect())
             return
         for cell in self._cells.values():
             cell.show()
-        rects = arrange(len(self._order), self.width(), self.height(), GAP, self._aspect())
+        bar = self._scroll.verticalScrollBar().sizeHint().width()
+        rects, width, height, sideways, updown = layout_cells(len(self._order), self.width(), self.height(), layout_setting.mode, layout_setting.columns, bar, GAP, self._aspect())
+        self._bars(sideways, updown)
+        self._surface.resize(width, height)
         for serial, rect in zip(self._order, rects):
             self._cells[serial].setGeometry(rect)
-        self.update()                                                  # the separators follow the cells
+        self._surface.update()                                         # the separators follow the cells
+
+    def _bars(self, sideways: bool, updown: bool):
+        """The scroll bars show only when the chosen layout needs more room than there is."""
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn if sideways else Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn if updown else Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
     def _aspect(self) -> float:
         """The typical picture shape (width / height) of the phones here, from what they really send; a phone that sent nothing yet counts as a portrait phone."""
@@ -498,7 +570,7 @@ class MultiView(QWidget):
 
     def changeEvent(self, event):
         if event.type() in (QEvent.Type.ApplicationPaletteChange, QEvent.Type.PaletteChange):
-            self.update()                                              # the lines follow a change of theme
+            self._surface.update()                                     # the lines follow a change of theme
         super().changeEvent(event)
 
     def _follow_theme(self, *_palette):
@@ -508,16 +580,7 @@ class MultiView(QWidget):
         for cell in self._cells.values():
             cell.header.refresh_icons()
         self._note.refresh_icon()
-        self.update()
-
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        lines = self.separators()
-        if lines:
-            painter = QPainter(self)
-            painter.setPen(QPen(separator_colour(), 1))
-            painter.drawLines(lines)
-            painter.end()
+        self._surface.update()
 
     # ---- who the user is working with -----------------------------------------------------------------------------------
 

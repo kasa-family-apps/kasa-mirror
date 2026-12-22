@@ -32,7 +32,7 @@ DENY_SUFFIX = (".pyc", ".exe", ".dll", ".jar", ".zip", ".msix", ".apk", ".pfx", 
                ".mp4", ".wav", ".aac", ".mp3", ".webm", ".db", ".sqlite")
 # tools/*.png are the owner's real-device screens: never exported even if somebody tracked one
 DENY_TOOLS_IMAGES = re.compile(r"^tools/.*\.(png|jpe?g|bmp|gif)$")
-TEXT_SUFFIX = {".py", ".java", ".ps1", ".iss", ".spec", ".sh", ".md", ".txt", ".json", ".yml", ".yaml", ".xml", ".svg", ".html", ".isl", ".gitignore",
+TEXT_SUFFIX = {".py", ".java", ".cs", ".ps1", ".iss", ".spec", ".sh", ".md", ".txt", ".json", ".yml", ".yaml", ".xml", ".svg", ".html", ".isl", ".gitignore",
                ".gitattributes", ".toml", ".cfg", ".ini", ""}
 ALLOWED_EMAILS = {"kasafamilyapps@gmail.com"}  # the approved public contact; any other address stops the export
 

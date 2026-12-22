@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 KASA Family Apps (Emre Doğan)
-"""The `kasamirror` command of a Setup installation: a small command file in <program>\bin and that one folder on the user's own PATH. Setup asks for it after installing
+"""The `kasamirror` command of a Setup installation: a small program in <program>\bin and that one folder on the user's own PATH. Setup asks for it after installing
 and the uninstaller takes it away; only that one entry is ever added or removed, everything else on the PATH stays exactly as it was. (A Store copy has its command alias
 from the package and does nothing here.)"""
 from __future__ import annotations
@@ -11,7 +11,8 @@ import winreg
 from pathlib import Path
 
 KEY = "Environment"
-COMMAND = '@"%~dp0..\\KASA Mirror.exe" %*\r\n'
+NAME, EARLIER = "kasamirror.exe", "kasamirror.cmd"      # (up to 1.2.0 it was a command file; cmd.exe took & | < > ^ % in a text as its own signs)
+SHIPPED = Path("_internal") / "command" / NAME          # where the packages carry it (packaging/kasamirror.spec)
 
 
 def _same(a: str, b: str) -> bool:
@@ -42,7 +43,10 @@ def _write(key: str, value: str, kind: int) -> None:
 def add(program_folder: Path, key: str = KEY) -> None:
     folder = Path(program_folder) / "bin"
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "kasamirror.cmd").write_text(COMMAND, encoding="ascii", newline="")
+    shipped, there = (Path(program_folder) / SHIPPED).read_bytes(), folder / NAME
+    if not there.is_file() or there.read_bytes() != shipped:          # (the same one may be running)
+        there.write_bytes(shipped)
+    (folder / EARLIER).unlink(missing_ok=True)
     value, kind = _read(key)
     if any(_same(part, str(folder)) for part in value.split(";")):
         return
@@ -56,7 +60,8 @@ def remove(program_folder: Path, key: str = KEY) -> None:
     kept = [p for p in parts if not _same(p, str(folder))]
     if kept != parts:
         _write(key, ";".join(kept), kind)
-    (folder / "kasamirror.cmd").unlink(missing_ok=True)
+    for name in (NAME, EARLIER):
+        (folder / name).unlink(missing_ok=True)
     try:
         folder.rmdir()                                  # only when empty
     except OSError:

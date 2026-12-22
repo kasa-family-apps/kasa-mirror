@@ -11,7 +11,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPalette
 from PySide6.QtWidgets import QWidget
 
-from ...ports import looks, FILES_MIME
+from ...ports import looks, FILES_MIME, tr
 
 
 def dropped_files(md) -> tuple[str, list[str]] | None:
@@ -27,6 +27,15 @@ def dropped_files(md) -> tuple[str, list[str]] | None:
         paths = [u.toLocalFile() for u in md.urls() if u.isLocalFile()]
         return ("pc", paths) if paths else None
     return None
+
+
+def veil_text(md, name: str) -> str:
+    """The line of the highlight while files are held over a phone: for ONE .apk from this computer it says the app would be installed (the window asks first, and offers the plain copy);
+    for everything else it is the ordinary file copy line, unchanged."""
+    got = dropped_files(md)
+    if got is not None and got[0] == "pc" and len(got[1]) == 1 and str(got[1][0]).lower().endswith(".apk"):
+        return tr("apk.drop_here", name=name)
+    return tr("xfer.drop_here", name=name)
 
 
 class DropVeil(QWidget):

@@ -18,15 +18,19 @@ from .. import APP_NAME
 from ..arms.agent import AgentArm, describe as describe_agent_commands
 from ..arms.integrations import IntegrationsArm, help_text as agent_help_text
 from ..arms.audio import AudioArm
+from ..arms.balloons import BalloonsArm
 from ..arms.capture import CaptureArm
+from ..arms.controlcenter import ControlCenterArm
 from ..arms.controls import ControlsArm
 from ..arms.devices import DevicesArm, installer_step
 from ..arms.icons import IconsArm
 from ..arms.language import LanguageArm
 from ..arms.legal import LegalArm
+from ..arms.magnetfx import MagnetFxArm
 from ..arms.link import LinkArm
 from ..arms.recorder import RecorderArm
 from ..arms.settings import SettingsArm
+from ..arms.apkinstall import ApkInstallArm
 from ..arms.transfer import TransferArm
 from ..arms.updates import UpdatesArm
 from ..arms.viewer import ViewerArm
@@ -49,24 +53,36 @@ class Brain:
         self._guard = InstanceGuard() if single_instance else None
 
         self.language = LanguageArm(language_settings)               # first: every other arm asks it for its texts
+        self.balloons = BalloonsArm(self.app)                 # the one place that shows balloons, for every window
         self.devices = DevicesArm()
         self.link = LinkArm()
         self.viewer = ViewerArm()
         self.capture = CaptureArm()
         self.audio = AudioArm()
         self.recorder = RecorderArm()
+        self.group_shot = self.capture.group()
+        self.group_recorder = self.recorder.group()
+        self._pictures: dict = {}                            # serial -> (link, canvas) of each open phone, for the captures of all phones
         self.controls = ControlsArm()
         self.legal = LegalArm(self.language)
         self.workspace = WorkspaceArm(self.language, self.legal)
+        self.workspace.set_group_capture(shot=self._shot_all, record=self._record_all, recording=lambda: self.group_recorder.recording, count=lambda: len(self._pictures))
+        self.group_shot.message.connect(self.workspace.say_group)
+        self.group_recorder.message.connect(self.workspace.say_group)
+        self.group_recorder.changed.connect(self.workspace.group_changed)
+        self.magnetfx = MagnetFxArm()                 # the effects of magnetic windows: the workspace tells it which windows are near (ports.magnet_fx)
         self.transfer = TransferArm()
+        self.apkinstall = ApkInstallArm()
         self.wireless = WirelessArm()
         self.updates = UpdatesArm(lambda: self.workspace.window)
-        self.awake = self.controls.awake_keeper()
+        self.awake = self.controls.awake_keeper(self.link.light_session)
         self.agent = AgentArm(self._agent_host())
         self.integrations = IntegrationsArm()
         hooks = self._announcing(self._settings_hooks())
         self.settings = SettingsArm(hooks, lambda: self.workspace.window)
         self.workspace.set_menu_hooks(hooks, self.settings.refresh, self.settings.ask_reset)
+        self.controlcenter = ControlCenterArm(self.workspace.control, hooks)     # the console of the empty multi view: reaches the phones and the settings only through ports (KONTROL-MERKEZI-01)
+        self.workspace.set_control_center(self.controlcenter.create)
         self.workspace.settings_requested.connect(self.settings.open)
         self.updates.checked.connect(self.settings.refresh)
         self._announce = QTimer(self.app)                     # one setting changed, from anywhere: everything that shows it reads again
@@ -88,7 +104,8 @@ class Brain:
         self.devices.devices_changed.connect(self.transfer.set_devices)
         self.devices.devices_changed.connect(lambda _devices: self.settings.refresh())      # (after the workspace has the new list)
         self.workspace.files_requested.connect(self.transfer.handle)
-        self.workspace.files_dropped.connect(self.transfer.drop_on_phone)
+        self.workspace.files_dropped.connect(self._dropped_on_phone)
+        texts.changed.connect(self.apkinstall.retranslate)
         self.devices.problem.connect(self.workspace.show_problem)
         self.wireless.adb_needed.connect(lambda: self.devices.ensure_adb(self.workspace.window))      # the user wanted a wireless connection and there is no usable adb
         self.workspace.open_requested.connect(self.open_phone)
@@ -98,7 +115,7 @@ class Brain:
         self.workspace.main_closed.connect(self._quit_with_main_window)
 
     SETTERS = ("theme_set", "text_size_set", "aspect_lock_set", "scroll_hint_set", "monitor_diag_set", "phone_diag_set", "quality_set", "phone_quality_set", "pc_folder_set", "update_auto_set",
-               "update_schedule_set", "awake_set", "audio_set", "reset")
+               "update_schedule_set", "awake_set", "audio_set", "fx_set", "multi_layout_set", "multi_columns_set", "control_auto_set", "reset")
 
     def _announcing(self, hooks: SettingsHooks) -> SettingsHooks:
         """The one set of hooks the menus and the Settings window share: every setter says afterwards that a value changed, whoever called it."""
@@ -114,6 +131,7 @@ class Brain:
     def _show_current_values(self):
         self.workspace.sync_switches()
         self.settings.refresh()
+        self.controlcenter.refresh()
 
     def _phone_setting_changed(self, row: str, serial: str):
         """A setting of one phone was changed: the Settings row of that setting shows that phone. ("pc" is the computer's own folder.)"""
@@ -168,6 +186,8 @@ class Brain:
         ws.reset_text_size()
         ws.set_aspect_lock(True)
         ws.set_scroll_hint(True)
+        ws.reset_multi_layout()
+        ws.reset_snap()
         ws.reset_sizes()
         self.viewer.set_default_level("auto")
         save_places.reset(save_places.SHOTS)
@@ -176,6 +196,7 @@ class Brain:
         self.audio.forget_all()
         for serial, _name in ws.connected_phones()[0]:
             ws.set_open_phone_option(serial, "audio.toggle", True)         # an open phone's toolbar button follows at once
+        self.magnetfx.reset()
         self.awake.set_enabled(False)
         self.updates.set_auto(True)
         self.updates.set_schedule("daily", 0, "12:00")
@@ -200,6 +221,11 @@ class Brain:
             text_size_choices=ws.text_size_choices(), text_size_get=ws.text_size, text_size_set=ws.set_text_size,
             aspect_lock_get=ws.aspect_lock, aspect_lock_set=ws.set_aspect_lock,
             scroll_hint_get=ws.scroll_hint, scroll_hint_set=ws.set_scroll_hint,
+            multi_layout_choices=ws.multi_layout_choices(), multi_layout_get=ws.multi_layout, multi_layout_set=ws.set_multi_layout,
+            multi_columns_choices=ws.multi_columns_choices(), multi_columns_get=ws.multi_columns, multi_columns_set=ws.set_multi_columns,
+            control_auto_get=ws.control_auto, control_auto_set=ws.set_control_auto,
+            bare_get=ws.bare_window, bare_set=ws.set_bare_window,
+            snap_get=ws.snap_get, snap_set=ws.snap_set,
             screen_sizes=ws.screen_sizes, monitor_diag_set=ws.set_monitor_diag, phone_diag_set=ws.set_phone_diag,
             quality_choices=viewer.level_choices(), quality_get=viewer.default_level, quality_set=viewer.set_default_level,
             phone_quality_get=viewer.phone_choice, phone_quality_set=viewer.set_phone_choice,
@@ -208,9 +234,18 @@ class Brain:
             phones=ws.connected_phones, audio_get=audio.wanted, audio_set=audio_set,
             phone_folder_get=transfer.phone_folder, phone_folder_choose=transfer.choose_phone_folder,
             awake_get=lambda: self.awake.wanted(), awake_set=lambda on: self.awake.set_enabled(on),
+            fx_get=self.magnetfx.get, fx_set=self.magnetfx.set, fx_choices=self.magnetfx.choices, fx_range=self.magnetfx.range,
             wireless_panel=self.wireless.panel, device_cards=ws.device_cards,
             update_schedule_get=updates.schedule if own else None, update_schedule_set=updates.set_schedule if own else None, update_last=updates.last_result if own else None,
             reset=self._reset_preferences)
+
+    def _dropped_on_phone(self, serial: str, source: str, paths: list):
+        """Files dropped on a phone's picture: one APK from this computer is offered for installation (the window also offers the plain copy); everything else is copied as before."""
+        if ApkInstallArm.is_apk_drop(source, paths):
+            name = next((d.title for d in self.workspace.known_devices() if d.serial == serial), serial)
+            if self.apkinstall.offer(serial, name, paths[0], lambda: self.transfer.drop_on_phone(serial, source, paths)):
+                return
+        self.transfer.drop_on_phone(serial, source, paths)
 
     def run(self) -> int:
         if self._guard is not None and self._guard.hand_over_to_running_instance(raise_it="--agent-start" not in sys.argv):
@@ -252,11 +287,33 @@ class Brain:
         recorder.indicator.connect(tab.set_indicator)
         recorder.saved.connect(lambda path, c=capture: c.announce_file(tr("rec.notice"), tr("capture.short_saved"), path))     # the screenshot's own clickable notice, for the saved video (single and multi view)
         self._phones[device.serial] = (link, controls, capture)
+        self._pictures[device.serial] = (link, canvas)
         self._media[device.serial] = (audio, recorder)
         self.devices.set_busy(self._phones)                # a phone open on Wi-Fi stays on Wi-Fi in the list even when its cable is plugged in
         link.start()
 
+    # ---- the screenshot and the video of all phones -------------------------------------------------------------
+
+    def _shot_all(self):
+        self.group_shot.take([(serial, getattr(link, "screenshot", None), lambda c=canvas: c.view_rotation) for serial, (link, canvas) in self._pictures.items() if link.is_running])
+
+    def _record_all(self):
+        if self.group_recorder.recording:
+            self.group_recorder.stop()
+        else:
+            self.group_recorder.start([lambda h, c=canvas: self._picture_or_none(c, h) for link, canvas in self._pictures.values() if link.is_running])
+
+    @staticmethod
+    def _picture_or_none(canvas, height: int):
+        try:
+            return canvas.group_picture(height)
+        except RuntimeError:                                  # (that phone's view was closed meanwhile: its place stays dark)
+            return None
+
     def close_phone(self, serial: str):
+        self._pictures.pop(serial, None)
+        if not self._pictures:
+            self.group_recorder.stop()                        # the last phone left: the video of all phones is completed
         media = self._media.pop(serial, None)
         if media is not None:
             media[1].close()                              # a recording in progress is completed first
@@ -269,10 +326,13 @@ class Brain:
 
     def shutdown(self):
         self.agent.shutdown()
+        self.group_recorder.close()                        # a video of all phones is completed first
+        self.magnetfx.shutdown()
+        self.balloons.shutdown()
         self.transfer.shutdown()
         self.settings.shutdown()
         self.wireless.stop()
-        self.awake.shutdown()                              # while the phones are still reachable: each gets its own screen timeout back
+        self.awake.shutdown()                              # the signals end (each phone's own timeout is in force at once); a phone still owed an earlier version's value gets it while it is reachable
         self.devices.stop()
         for serial in list(self._phones):
             self.close_phone(serial)

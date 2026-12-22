@@ -6,7 +6,7 @@
   <p><strong>Your Android device on your Windows desktop.</strong></p>
   <p><strong>Free &amp; Open Source · No Accounts · No Ads · No Tracking</strong></p>
   <p>Mirror and control it over USB or encrypted local Wi-Fi, manage several phones together and copy files.</p>
-  <p><sub>Standalone Setup: <a href="https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.2.0">1.2.0 on GitHub</a> · Microsoft Store: 1.2.0. An Android screen mirroring and control app for Windows; it is not related to TP-Link Kasa smart-home products.</sub></p>
+  <p><sub>Latest version: <a href="https://github.com/kasa-family-apps/kasa-mirror/releases/latest">1.3.0</a>. An Android screen mirroring and control app for Windows; it is not related to TP-Link Kasa smart-home products.</sub></p>
   <p>
     <img src="docs/branding/badge-free.svg" width="151" height="28" alt="Free and open source" />
     <img src="docs/branding/badge-license.svg" width="132" height="28" alt="GPL-3.0-or-later" />
@@ -17,9 +17,9 @@
   <a href="AGENTS.md">AI&nbsp;agents</a> · <a href="FAQ.md">FAQ</a> · <a href="https://kasa-family-apps.github.io/kasa-mirror/privacy/">Privacy&nbsp;policy</a> · <a href="#source-code">Source&nbsp;code</a></p>
 </div>
 
-<p align="center"><img src="images/KASA-Mirror-reference-updated-preview.png" alt="KASA Mirror shows an Android phone's screen on a Windows PC, connected over USB or encrypted local Wi-Fi" /></p>
+<p align="center"><img src="images/01-control-center-three-phones.png" width="100%" alt="KASA Control Center beside three mirrored phones" /></p>
 
-*Phones named KASA Phone A–D in the pictures are simulated demo devices.*
+*Galaxy S22 Ultra is a real phone. Pixel 9 Pro, Xiaomi 15, OnePlus 13 and Galaxy S25 are simulated demo devices; the pictures do not show tests on those models.*
 
 ## Free and open source
 
@@ -45,7 +45,7 @@ KASA Mirror is available in the Microsoft Store (64-bit Windows 11). It is free 
 
 **[Download KASA-Mirror-Setup.exe](https://github.com/kasa-family-apps/kasa-mirror/releases/latest/download/KASA-Mirror-Setup.exe)** (unsigned; direct download)
 
-A standalone installer, `KASA-Mirror-Setup.exe`, is also available on [GitHub Releases](https://github.com/kasa-family-apps/kasa-mirror/releases/latest). Both channels currently offer version 1.2.0. The standalone installer is **unsigned**, so Windows may require confirmation; compare its SHA-256 checksum, listed in the release notes, before running it (see [Code signing](#code-signing)).
+A standalone installer, `KASA-Mirror-Setup.exe`, is also available on [GitHub Releases](https://github.com/kasa-family-apps/kasa-mirror/releases/latest), with the same version and features as the Store edition. It is **unsigned**, so Windows cannot confirm who published it and may show a security warning. Read the warning, compare the SHA-256 checksum listed in the release notes, and do not run the file if it differs or if you did not download it from this repository (see [Code signing](#code-signing)).
 
 You do not need Python, Java or the Android SDK.
 
@@ -55,69 +55,54 @@ You do not need Python, Java or the Android SDK.
 
 A tab per phone, a multi view that shows them side by side, or separate windows.
 
-<p align="center">
-  <img src="images/09-multi-view-four-phones.png" width="49%" alt="Multi view with four phone screens" />
-  <img src="images/10-four-separate-phone-windows.png" width="49%" alt="Four phones in four separate windows" />
-</p>
+![Five frameless phone windows joined into one row](images/04-five-phones-frameless-joined.png)
 
 ### Magnetic windows
 
-Separate phone windows snap together and move together. Hold **Shift** while dragging to detach a window.
+Separate phone windows snap to each other, to monitor edges and to other programs' windows. Joined phone windows move together. Hold **Shift** while dragging to detach a window.
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-magnetic-windows-snap-two-phones.webp" width="560" alt="Two phone windows snapping together like magnets" /></p>
+<p align="center"><img src="docs/media/animations/kasa-mirror-magnet-effect-blue-arc.webp" width="560" alt="Two phone windows joining with the Blue Arc effect" /></p>
 
-<p align="center">
-  <img src="images/11-two-linked-phone-windows.png" width="49%" alt="Two linked phone windows" />
-  <img src="images/08-magnetic-windows-view-menu.png" width="49%" alt="Phone windows next to each other with the View menu open" />
-</p>
-
-*KASA Phone A–D are simulated demo devices.*
+*One real phone and one simulated demo device.*
 
 ### Copy files
 
 Copy files between the PC and a phone, or from one phone to another, with two panels, eight file views, drag and drop and a SHA-256 check of every copy.
 
-![A file dragged from the computer panel to the phone panel](docs/media/animations/kasa-mirror-drag-and-drop-files-pc-to-phone.webp)
+![File transfer between the computer and a phone](images/06-file-transfer.png)
 
-<p align="center">
-  <img src="images/05-file-transfer-pc-to-phone.png" width="49%" alt="File transfer between the computer and a phone" />
-  <img src="images/06-file-transfer-phone-to-phone.png" width="49%" alt="File transfer between two phones" />
-</p>
-<p align="center">
-  <img src="images/07-file-transfer-photo-thumbnails.png" width="49%" alt="File transfer with picture thumbnails" />
-  <img src="images/12-file-transfer-content-view.png" width="49%" alt="File transfer in the content view" />
-</p>
+*The phone shown is a simulated demo device.*
 
 ### Connect by cable or Wi-Fi
 
 Pair with a QR code or a six-digit code over Android's encrypted wireless debugging.
 
-<p align="center"><img src="images/13-wireless-qr-and-code-pairing.png" width="70%" alt="Settings: connected devices, QR code pairing and pairing code" /></p>
-
 ### Screenshots and recording
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-capture-screen-region.webp" width="300" alt="Selecting a region of the phone picture for a screenshot" /></p>
+Capture one phone, a region of its picture, or all mirrored phones in one picture or one silent video.
+
+![One picture of all mirrored phones](docs/media/animations/kasa-mirror-screenshot-all.webp)
 
 ### Themes and settings
 
 Four themes (Retro Walnut 98 is the default) or follow Windows, and 15 languages.
 
-<p align="center">
-  <img src="images/01-theme-retro-walnut-98.png" width="49%" alt="Retro Walnut 98 theme" />
-  <img src="images/02-theme-retro-titanium-98.png" width="49%" alt="Retro Titanium 98 theme" />
-</p>
-<p align="center">
-  <img src="images/03-theme-light.png" width="49%" alt="Light theme" />
-  <img src="images/04-theme-dark.png" width="49%" alt="Dark theme" />
-</p>
+<p align="center"><img src="docs/media/animations/kasa-mirror-themes-four.webp" width="560" alt="The device list in four themes" /></p>
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-switch-between-four-themes.webp" width="560" alt="The device list in four themes" /></p>
+**[All 18 animations, one feature each](ANIMATIONS.md)** and **[all screenshots](GALLERY.md)** are on separate pages. The complete list, with every option and limitation, is in [FEATURES.md](FEATURES.md).
 
-<p align="center"><img src="images/14-general-settings.png" width="60%" alt="Settings: language, theme, window options and picture quality" /></p>
+## New in 1.3.0
 
-*KASA Phone A–D are simulated demo devices.*
+- **KASA Control Center:** a permanent tab for managing mirrored phones one by one or all together: screenshots, recording, sound, picture quality, rotation, screen and window look.
+- **Flexible mirroring:** drag a ready device's card out of the main window, or open all ready phones in separate windows with one command.
+- **Magnetic windows:** windows can also snap to other programs' windows; joined windows keep their arrangement when a phone rotates and close the gaps between them; optional visual and sound effects.
+- **Frameless view:** a phone in a separate window with only its picture and a thin edge (Alt+B).
+- **Dark phone screen:** on supported phones the phone's own screen goes dark while mirroring goes on.
+- **APK install by drag and drop:** drop an APK file onto a phone's picture and confirm.
+- **Group screenshot and group video:** all mirrored phones side by side in one picture or one silent MP4 file.
+- **Improved:** the phone's screen can be kept on without changing phone settings; picture quality changes without interrupting mirroring; lossless screenshots are saved faster; simpler device management, help balloons that match the theme and easier access to saved files.
 
-**[All 25 animations, one feature each](ANIMATIONS.md)** and **[all screenshots](GALLERY.md)** are on separate pages. The complete list, with every option and limitation, is in [FEATURES.md](FEATURES.md).
+Details and limits are in [FEATURES.md](FEATURES.md).
 
 ## New in 1.2.0
 
@@ -128,7 +113,7 @@ Four themes (Retro Walnut 98 is the default) or follow Windows, and 15 languages
 
 ## New in 1.1.0
 
-Version 1.1.0 adds the following to version 1.0.0. Version 1.1.0 was released on both channels; its source is published as the tag `v1.1.0`.
+Version 1.1.0 adds the following to version 1.0.0. The Microsoft Store edition and the standalone installer are the same version; the source is published as the tag `v1.1.0`.
 
 - **Text size:** Settings > General offers 100, 105, 110, 115 or 120 % on top of Windows' own text size setting, applied at once; the phone picture is not affected. The program also follows a change of Windows' text size while it runs.
 - **File window right-click menu:** Open, Open with, Cut, Copy, Paste, Rename, Delete, New folder and Properties. Cut removes an original only after every file of it has been copied and verified in the destination; Delete asks first (to the Recycle Bin on the PC, permanent on a phone).
@@ -140,17 +125,19 @@ Version 1.1.0 adds the following to version 1.0.0. Version 1.1.0 was released on
 | Feature | What it does |
 |---|---|
 | **Mirror and control** | Picture up to the phone's native resolution; click, drag, scroll and type from the PC; Back and Home on right and middle click. No app has to be installed on the phone |
-| **Phone buttons** | Screen on/off, volume, rotate the phone's screen or only the picture on the PC, keep the phone's screen on |
+| **Phone buttons** | Screen on/off, volume, rotate the phone's screen or only the picture on the PC, keep the phone's screen on without changing its settings, or darken it while mirroring goes on (supported phones) |
 | **USB or wireless** | USB cable (Android 10+), or Android's encrypted wireless debugging on the same local network (Android 11+) with QR-code or six-digit pairing |
 | **Several phones** | A tab per phone, separate windows or a multi view. Separate windows snap together and move and resize as a group; hold **Shift** while dragging to detach one |
-| **View** | Zoom from 25 % to 200 %, a 100 % view that aims to match the phone's physical screen size, full screen |
+| **Control Center** | One tab to manage the selected phone or all mirrored phones |
+| **View** | Zoom from 25 % to 200 %, a 100 % view that aims to match the phone's physical screen size, full screen, frameless view for separate windows |
 | **Picture quality** | General quality, Automatic or four fixed levels; each phone can follow the general choice or use its own override |
 | **AI agents** | Local tools for phone and Mirror operations; see [AGENTS.md](AGENTS.md) |
 | **Clipboard** | Copy text both ways on request; no continuous synchronization |
 | **Phone sound** | Hear your phone through the PC speakers, where the device and app allow audio capture; no microphone access |
-| **Screenshots** | Whole screen or a region, saved as PNG; manual captures also copy to the clipboard, agent captures leave it alone unless requested |
-| **Recording** | MP4 screen recording, with the phone's sound when it provides it |
+| **Screenshots** | Whole screen or a region, saved as PNG; manual captures also copy to the clipboard, agent captures leave it alone unless requested. All mirrored phones can be captured side by side in one picture |
+| **Recording** | MP4 screen recording, with the phone's sound when it provides it; all mirrored phones together in one silent video |
 | **File transfer** | Copies files between the PC and a phone, or from phone to phone through the PC: two panels, eight file views with image thumbnails, drag and drop, each copy verified with SHA-256; copying never deletes the source files |
+| **App install** | Drop an APK file onto a phone's picture and confirm to install it |
 | **Appearance** | Retro Walnut 98 (default), Retro Titanium 98, Light, Dark or follow Windows; KEIS (KASA Engraved Icon Set) interface icons drawn for KASA; 15 languages |
 | **Update notice** | The standalone edition tells you about new releases without downloading or installing them automatically |
 
@@ -196,7 +183,7 @@ No analytics or telemetry and no developer server. Mirror's own transfers are lo
 
 ## Source code
 
-- The complete corresponding source of the released version 1.0.0 is the tag [`v1.0.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.0.0); the source of version 1.1.0 is the tag [`v1.1.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.1.0). The source of version 1.2.0 is the tag [`v1.2.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.2.0). The main branch may contain later repository files.
+- The complete corresponding source of the released version 1.0.0 is the tag [`v1.0.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.0.0); the source of version 1.1.0 is the tag [`v1.1.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.1.0). The source of version 1.2.0 is the tag [`v1.2.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.2.0), and the source of version 1.3.0 is the tag [`v1.3.0`](https://github.com/kasa-family-apps/kasa-mirror/tree/v1.3.0). The main branch may contain later repository files.
 - Licence: [LICENSE](LICENSE) (GNU General Public License, version 3 or later).
 - Third-party components and their licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the folder [licenses](licenses).
 - Building the program from source with free tools, the manual build workflow, and replacing the Qt and FFmpeg libraries: [BUILDING.md](BUILDING.md).
@@ -207,7 +194,7 @@ No analytics or telemetry and no developer server. Mirror's own transfers are lo
 KASA Mirror applied to the free code-signing programme of the [SignPath Foundation](https://signpath.org). The application was declined on 3 December 2026 (insufficient public recognition). No paid code-signing service will be used.
 
 - **Microsoft Store edition:** the Store signs its own package after certification. This is the recommended way to install KASA Mirror.
-- **Standalone installer:** `KASA-Mirror-Setup.exe`, built from the tagged source in this repository with `packaging/build_installer.ps1`, is **unsigned**. It is never presented as signed; Windows SmartScreen may ask for confirmation. Compare the SHA-256 checksum published with the release. Third-party libraries (Qt/PySide6, Python, FFmpeg, OpenSSL and the Microsoft runtime) are included as published by their upstream projects and are not signed by this project.
+- **Standalone installer:** `KASA-Mirror-Setup.exe`, built from the tagged source in this repository with `packaging/build_installer.ps1`, is **unsigned**. It is never presented as signed; Windows SmartScreen may show a warning because the publisher cannot be verified; take it seriously. Compare the SHA-256 checksum published with the release, and do not run the file if it differs. Third-party libraries (Qt/PySide6, Python, FFmpeg, OpenSSL and the Microsoft runtime) are included as published by their upstream projects and are not signed by this project.
 - **Team roles:** KASA Mirror has one maintainer, Emre Doğan (KASA Family Apps), who is author, reviewer and approver. There are no other committers.
 - **Security:** multi-factor authentication is used for GitHub.
 - **Privacy policy:** [KASA Mirror privacy policy](https://kasa-family-apps.github.io/kasa-mirror/privacy/). The program has no account, advertising or telemetry. The standalone edition's update check only asks GitHub for the latest release number and can be switched off in the settings.

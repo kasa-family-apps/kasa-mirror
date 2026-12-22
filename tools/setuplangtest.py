@@ -87,4 +87,6 @@ if exe is not None:
     if unins:
         subprocess.run([str(unins), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], capture_output=True, timeout=120, env=own_temp)
 print("\nALL OK" if not fails else f"\n{len(fails)} FAILED: {fails}", flush=True)
-os._exit(1 if fails else 0)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _leave import leave  # noqa: E402
+leave(1 if fails else 0)

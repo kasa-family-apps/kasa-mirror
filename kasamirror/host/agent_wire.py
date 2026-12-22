@@ -12,6 +12,8 @@ PROTOCOL = 2
 
 # error codes (the same words in every language: a program reads them)
 BAD_REQUEST, TOO_BIG, UNKNOWN, TIMEOUT, ERROR = "bad_request", "message_too_large", "unknown_command", "timeout", "error"
+# what a command could not find or get, raised as KeyError(code): the code itself is the answer's error
+MISSING = ("no_picture_yet", "no_picture", "no_such_phone", "unknown_or_expired_ref", "tree_unavailable", "no_answer_from_phone", "apps_unavailable", "no_such_app", "app_did_not_start", "no_such_row")
 OUT_OF_SCOPE, PAUSED, REFUSED = "out_of_scope", "paused_by_human", "not_allowed"
 
 
@@ -20,7 +22,8 @@ GUIDE = ("If the person asked you to do something through KASA Mirror, do it wit
          "be reached, say so and ask before using adb, desktop control or any other way. When they did not ask for KASA Mirror, use whatever you judge best, adb included. "
          "Never try to get around a protection of Android (a protected screen, a lock, a permission prompt).")
 ASK = "If the person asked for KASA Mirror, do not switch to adb, desktop control or another way without asking them first."
-HINTS = {"protected_screen": "Android protects this screen. Do not try to read or capture it another way; tell the person.",
+HINTS = {"no_picture_yet": "The phone's picture is not ready at this moment (mirroring is starting, or its quality has just changed). Wait a second and send the command again.",
+         "protected_screen": "Android protects this screen. Do not try to read or capture it another way; tell the person.",
          "paused_by_human": "The person is using this phone or window now. Wait a few seconds and try again."}
 
 

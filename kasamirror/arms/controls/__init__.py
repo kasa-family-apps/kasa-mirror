@@ -4,9 +4,12 @@
 its suckers, each with one job:
 
   navigation       back, home, recent apps, power, volume
+  physical_screen  the phone's own screen dark while the mirroring goes on (FIZIKSEL-EKRAN-01)
   phone_rotation   portrait and landscape of the phone itself
   clipboard        the phone's clipboard text to this computer, when asked
-  awake_keeper     no connected phone's screen switches off by itself while the Settings switch is on (given back afterwards)
+  awake_keeper     no connected phone's screen switches off by itself while the Settings switch is on: a signal "in use" to the phone, no setting changed
+  awake_signal     the signal thread of one phone (its interval follows the phone's own screen timeout)
+  awake_restore    gives back what earlier versions changed (the phone's screen timeout), once, only while it is still the value they set
 """
 from __future__ import annotations
 
@@ -18,6 +21,7 @@ from ...ports import Action, Device, PhoneLinkPort, hardware_serial
 from .awake_keeper import AwakeKeeper
 from .clipboard import PhoneClipboard
 from .navigation import navigation_actions
+from .physical_screen import PhysicalScreen
 from .phone_rotation import PENDING, ConnectedRotationLink, PhoneRotation
 
 
@@ -28,10 +32,12 @@ class ControlsFeature:
         self._link = link
         self.rotation = rotation
         self.clipboard = PhoneClipboard(link)
+        self.screen = PhysicalScreen(link)
         self.message = self.clipboard.message
+        self.screen.message.connect(self.message)
 
     def actions(self) -> list[Action]:
-        return navigation_actions(self._link) + self.rotation.actions() + self.clipboard.actions()
+        return navigation_actions(self._link) + self.screen.actions() + self.rotation.actions() + self.clipboard.actions()
 
     def close(self) -> None:
         """This phone's tab or the program closes: what the controls changed on the phone is given back (rotation settings)."""
@@ -68,13 +74,13 @@ class ControlsArm:
             if (attached is None or attached.is_closed()) and device_prefs.get(online[key], PENDING):
                 PhoneRotation(ConnectedRotationLink(online[key]), self._lock(key))
 
-    def awake_keeper(self) -> AwakeKeeper:
+    def awake_keeper(self, session) -> AwakeKeeper:
         """The one keeper of "keep the phones' screens on" (Settings > Bağlantı): it looks after every connected phone, mirrored or not; a mirrored one over its connection."""
-        return AwakeKeeper(helper=self._mirrored)
+        return AwakeKeeper(helper=self._mirrored, session=session)
 
     def _mirrored(self, serial: str):
         link = self._links.get(serial)
-        return link if link is not None and hasattr(link, "screen_timeout") else None
+        return link if link is not None and hasattr(link, "keep_active") else None
 
 
 __all__ = ["ControlsArm", "ControlsFeature", "AwakeKeeper"]

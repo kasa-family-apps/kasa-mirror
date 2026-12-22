@@ -3,7 +3,7 @@
 ; KASA Mirror installer (Inno Setup 6: free, including commercial use). Build with packaging\build_installer.ps1
 #define AppName "KASA Mirror"
 #ifndef AppVersion
-#define AppVersion "1.2.0"
+#define AppVersion "1.3.0"
 #endif
 #ifdef TESTUSER
 ; The isolated test build never shares a Start menu / desktop / Apps entry name with the real app.
@@ -104,7 +104,7 @@ Name: "{autoprograms}\{#ShortcutName}"; Filename: "{app}\KASA Mirror.exe"; AppUs
 Name: "{autodesktop}\{#ShortcutName}"; Filename: "{app}\KASA Mirror.exe"; AppUserModelID: "KASA.Mirror"; Tasks: desktopicon
 
 [Run]
-; The `kasamirror` command (a command file in {app}\bin and that folder on the user's own PATH), also for a scripted install.
+; The `kasamirror` command (a small program in {app}\bin and that folder on the user's own PATH), also for a scripted install.
 Filename: "{app}\KASA Mirror.exe"; Parameters: "--command-add"; Flags: runhidden waituntilterminated
 ; Shown at the end of Setup and ticked by default; unticked = the app is not started; silent installs never start it.
 Filename: "{app}\KASA Mirror.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent

@@ -9,7 +9,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QToolButton, QWidget
 
-from ...ports import tr
+from ...ports import balloons, tr
 
 
 class ZoomRow(QWidget):
@@ -57,14 +57,14 @@ class ZoomRow(QWidget):
         fit = self._fit
         self.label.setText(tr("zoom.label"))
         self.value.setText(f"{round(fit.percent())}%")
-        self.minus.setToolTip(tr("zoom.out"))
-        self.plus.setToolTip(tr("zoom.in"))
+        balloons.say(self.minus, tr("zoom.out"))
+        balloons.say(self.plus, tr("zoom.in"))
         self.reset.setText(tr("zoom.reset"))
         ready = fit.reference() is not None
         self.minus.setEnabled(ready and fit.can_out())
         self.plus.setEnabled(ready and fit.can_in())
         self.reset.setEnabled(ready)
         if ready and not fit.can_out():
-            self.minus.setToolTip(tr("zoom.limit_min"))
+            balloons.say(self.minus, tr("zoom.limit_min"))
         if ready and not fit.can_in():
-            self.plus.setToolTip(tr(fit.why_not_in()))
+            balloons.say(self.plus, tr(fit.why_not_in()))

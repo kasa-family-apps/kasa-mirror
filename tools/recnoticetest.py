@@ -121,4 +121,6 @@ for c in catalog.CODES:
             fit.append((c, width, p.width))
 check("the notice fits the narrow pictures in every language", not fit, str(fit[:3]))
 print("\nALL OK" if not fails else f"\n{len(fails)} FAILED: {fails}", flush=True)
-os._exit(1 if fails else 0)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _leave import leave  # noqa: E402
+leave(1 if fails else 0)

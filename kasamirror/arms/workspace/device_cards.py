@@ -10,7 +10,7 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPalette, QPen
 from PySide6.QtWidgets import QApplication, QBoxLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
-from ...ports import looks, Device, icons, texts, tr
+from ...ports import balloons, looks, Device, icons, texts, tr
 from .picker import KIND_ICON, status_of
 from .scale import notifier as text_size, px, sized
 
@@ -43,7 +43,7 @@ class FadeLabel(QWidget):
         return QSize(20, QFontMetrics(self.font()).height())
 
     def resizeEvent(self, event):
-        self.setToolTip(self._text if self.is_cut() else "")
+        balloons.say(self, self._text if self.is_cut() else "")
         super().resizeEvent(event)
 
     def paintEvent(self, _event):
@@ -108,7 +108,7 @@ class CompactCard(QFrame):
         head.addWidget(self.icon, 0, Qt.AlignmentFlag.AlignTop)
         head.addLayout(names, 1)
         self.remove = icons.key_button("close", key=REMOVE_KEY, focusable=True)          # KEIS ×, top right of every card (connected and offline)
-        self.remove.setToolTip(tr("devices.remove"))
+        balloons.say(self.remove, tr("devices.remove"))
         self.remove.setAccessibleName(f"{tr('devices.remove')}: {device.title}")
         self.remove.clicked.connect(lambda: self.remove_clicked.emit(self.device))
         head.addWidget(self.remove, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
@@ -128,7 +128,7 @@ class CompactCard(QFrame):
         foot.addStretch(1)
         foot.addWidget(self.button)
         lay.addLayout(foot)
-        self.setToolTip(device.title)
+        balloons.say(self, device.title)
         text_size.changed.connect(self.rescale)
 
     def rescale(self):
@@ -304,11 +304,11 @@ class DeviceCards(QWidget):
 
     def retranslate(self):
         self.empty.setText(tr("settings.no_devices"))
-        self.refresh.setToolTip(tr("devices.refresh"))
+        balloons.say(self.refresh, tr("devices.refresh"))
         self.refresh.setAccessibleName(tr("devices.refresh"))
         self.open_all.setText(tr("picker.open_all"))
-        self.open_all.setToolTip(tr("picker.open_all_tip"))
+        balloons.say(self.open_all, tr("picker.open_all_tip"))
         self.open_multi.setText(tr("multi.menu"))
-        self.open_multi.setToolTip(tr("picker.multi_tip"))
+        balloons.say(self.open_multi, tr("picker.multi_tip"))
         self.open_multi.setIcon(icons.glyph_icon("grid", px(16), "button", self.devicePixelRatioF()))
         self.set_devices(self._devices)

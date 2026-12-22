@@ -5,68 +5,34 @@
 
 **Free & Open Source · No Accounts · No Ads · No Tracking**
 
-**Earlier interface examples:** These existing captures show earlier versions of KASA Mirror. Version 1.2.0 changes the menus, quality settings and app icon and adds an AI agents page. Updated captures will be added only after visual approval. Some phone screens are simulated demo devices.
+Pictures of version 1.3.0 in the Dark theme; Retro Walnut 98 is the default. Galaxy S22 Ultra is a real phone. Pixel 9 Pro, Xiaomi 15, OnePlus 13 and Galaxy S25 are **simulated demo devices**; the pictures do not show tests on those models.
 
-## Themes
+## KASA Control Center
 
-### Retro Walnut theme
+### Control Center with three phones
 
-![Retro Walnut theme](images/01-theme-retro-walnut-98.png)
+![KASA Control Center beside three mirrored phones](images/01-control-center-three-phones.png)
 
-### Retro Titanium theme
+### Control Center with frameless windows
 
-![Retro Titanium theme](images/02-theme-retro-titanium-98.png)
+![KASA Control Center and three phones in frameless windows](images/02-control-center-three-phones-frameless.png)
 
-### Light theme
+### All devices selected
 
-![Light theme](images/03-theme-light.png)
+<p align="center"><img src="images/05-control-center-all-devices.png" width="420" alt="KASA Control Center with all devices selected" /></p>
 
-### Dark theme
+## Multiple windows
 
-![Dark theme](images/04-theme-dark.png)
+### Five separate phone windows
+
+![Five phones side by side, each in its own window](images/03-five-phones-normal-windows.png)
+
+### Five frameless windows joined
+
+![Five frameless phone windows joined into one row](images/04-five-phones-frameless-joined.png)
 
 ## File transfer
 
 ### File transfer: computer and phone
 
-![File transfer: computer and phone](images/05-file-transfer-pc-to-phone.png)
-
-### File transfer: two phones
-
-![File transfer: two phones](images/06-file-transfer-phone-to-phone.png)
-
-### File transfer: photo thumbnails
-
-![File transfer: photo thumbnails](images/07-file-transfer-photo-thumbnails.png)
-
-### File transfer: content view
-
-![File transfer: content view](images/12-file-transfer-content-view.png)
-
-## Multiple windows
-
-### Multi-view: four phone screens
-
-![Multi-view: four phone screens](images/09-multi-view-four-phones.png)
-
-### Four separate phone windows
-
-![Four separate phone windows](images/10-four-separate-phone-windows.png)
-
-### Two phone windows
-
-![Two phone windows](images/11-two-linked-phone-windows.png)
-
-### Phone windows and View menu
-
-![Phone windows and View menu](images/08-magnetic-windows-view-menu.png)
-
-## Connection and settings
-
-### Wireless pairing settings
-
-![Wireless pairing settings](images/13-wireless-qr-and-code-pairing.png)
-
-### General settings
-
-![General settings](images/14-general-settings.png)
+![File transfer between the computer and a phone](images/06-file-transfer.png)

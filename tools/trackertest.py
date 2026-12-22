@@ -13,6 +13,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="kasa-trk-")
+import socket as _socket
+_s = _socket.socket()
+_s.bind(("127.0.0.1", 0))
+os.environ["ANDROID_ADB_SERVER_PORT"] = str(_s.getsockname()[1])          # a port nobody listens on: this test never looks at the real adb server
+_s.close()
 from PySide6.QtCore import QCoreApplication, Qt
 
 from kasamirror.arms.devices import capability, change_watch, tracker as T
@@ -20,6 +25,8 @@ from kasamirror.host import adb
 from kasamirror.ports import Device
 
 app = QCoreApplication.instance() or QCoreApplication([])
+adb.server_listening = lambda timeout=0.25: True          # (the server is made ready before the readers start: here it always is, and no real server is looked at)
+adb.start_server = lambda wait=4.0: True
 fails = []
 
 

@@ -62,7 +62,25 @@ def _best(candidates: list, limit: int) -> int:
     return min(near, key=abs) if near else 0
 
 
-def snap(members: list, outside: list, works: list, scale: float = 1.0, ignore: set | None = None) -> tuple:
+def visible_edges(stack: list, need: int = 24) -> list:
+    """The edges of other programs' windows that can really be seen (MANYETIK-GENISLETME-01). `stack` is [(rect, other)] from the top window down (`other`: another program's window;
+    ours only cover). Gives [(side, position, from, to)] with side "left"/"right"/"top"/"bottom" of the window it belongs to and the stretch of it that no window above hides."""
+    out, above = [], []
+    for r, other in stack:
+        if other:
+            for side, pos, lo, hi, probe in (("left", r[0], r[1], r[3], r[0]), ("right", r[2], r[1], r[3], r[2] - 1), ("top", r[1], r[0], r[2], r[1]), ("bottom", r[3], r[0], r[2], r[3] - 1)):
+                across = side in ("left", "right")
+                free = [(lo, hi)]
+                for c in above:
+                    if (c[0] <= probe < c[2]) if across else (c[1] <= probe < c[3]):
+                        a, b = (c[1], c[3]) if across else (c[0], c[2])
+                        free = [part for x, y in free for part in ((x, min(y, a)), (max(x, b), y)) if part[1] > part[0]]
+                out += [(side, pos, x, y) for x, y in free if y - x >= need]
+        above.append(r)
+    return out
+
+
+def snap(members: list, outside: list, works: list, scale: float = 1.0, ignore: set | None = None, edges: list = ()) -> tuple:
     """The (dx, dy) that pulls the moving `members` (rectangles of one group, already at their proposed place) flush against `outside` windows and the monitors' free areas.
     `outside` is a list of (key, rect); `ignore` is a set of keys the group must not snap to (a pair that was just unlinked). A window attracts along an edge only while the two
     overlap in the other direction (or are within the snap distance of overlapping), so a window far above does not pull a window sideways. Edges that line up (tops with tops,
@@ -84,6 +102,12 @@ def snap(members: list, outside: list, works: list, scale: float = 1.0, ignore: 
                 ys += [o[1] - m[1], o[3] - m[3]]
             if near_x and (abs(o[1] - m[3]) <= limit or abs(o[3] - m[1]) <= limit):      # one above the other: line the lefts and the rights up
                 xs += [o[0] - m[0], o[2] - m[2]]
+        for side, pos, lo, hi in edges:                                                  # another program's visible edge: a window is put against it from outside
+            if side in ("left", "right"):
+                if overlap(m[1], m[3], lo, hi) > 0:
+                    xs.append(pos - m[2] if side == "left" else pos - m[0])
+            elif overlap(m[0], m[2], lo, hi) > 0:
+                ys.append(pos - m[3] if side == "top" else pos - m[1])
         for w in works:                                                                  # the free area of a monitor: its four edges, from inside
             if overlap(m[0], m[2], w[0], w[2]) > 0 and overlap(m[1], m[3], w[1], w[3]) > 0:
                 xs += [w[0] - m[0], w[2] - m[2]]

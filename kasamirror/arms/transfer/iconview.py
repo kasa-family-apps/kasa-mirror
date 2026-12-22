@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QIcon, QPalette
-from PySide6.QtWidgets import QAbstractItemView, QApplication, QListView, QListWidget, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolTip
+from PySide6.QtWidgets import QAbstractItemView, QApplication, QListView, QListWidget, QStyle, QStyledItemDelegate, QStyleOptionViewItem
 
-from ...ports import looks
+from ...ports import balloons, looks
 from .dragdrop import FilesDragDrop
 from .endpoints import PC
 from .viewmodes import Mode
@@ -102,9 +102,9 @@ class IconList(FilesDragDrop, QListWidget):
         if event.type() == QEvent.Type.ToolTip and self.tip_for is not None:
             item = self.itemAt(event.pos())
             if item is not None:
-                QToolTip.showText(event.globalPos(), self.tip_for(item.data(ROLE_PATH)), self)
+                balloons.show_now(self, QRect(event.globalPos(), QSize(1, 1)), self.tip_for(item.data(ROLE_PATH)))
             else:
-                QToolTip.hideText()
+                balloons.hide_now()
             return True
         return super().viewportEvent(event)
 

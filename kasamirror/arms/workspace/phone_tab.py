@@ -11,9 +11,10 @@ from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QApplication, QLabel, QSizePolicy, QToolBar, QToolButton, QVBoxLayout, QWidget
 
-from ...ports import looks, Action, CanvasPort, Device, PhoneLinkPort, icons, texts, tr
+from ...ports import balloons, looks, Action, CanvasPort, Device, PhoneLinkPort, icons, texts, tr
 from .elide import ElidedLabel
-from .file_drop import DropVeil, dropped_files
+from .file_drop import DropVeil, dropped_files, veil_text
+from .frameless import FRAME, bare_action
 from .fullscreen import FullscreenExit
 from .scale import notifier as text_size, px
 from .scroll_hint import ScrollHint, setting as scroll_hint_setting
@@ -55,6 +56,7 @@ def tooltip_for(a: Action, checked: bool | None = None) -> str:
 class PhoneTab(QWidget):
     state_changed = Signal(str)      # "lost" when the connection to the device ends
     files_dropped = Signal(str, list)   # (where the files come from, their paths): files were dropped on this phone's picture
+    flashed = Signal(str)            # a message of the status line (the result of an action): KASA Control Center shows the same words
 
     def __init__(self, device: Device, link: PhoneLinkPort, canvas: CanvasPort, actions: list[Action], parent=None):
         super().__init__(parent)
@@ -65,6 +67,8 @@ class PhoneTab(QWidget):
         self.scroll_hint = ScrollHint(canvas)       # how to move a picture bigger than the window: stays while it does not fit, never in the way
         self.fullscreen = FullscreenExit(self, lambda: self.window().showNormal(), lambda: self.fit.window_state_changed())      # Esc and a visible button leave full screen
         self._flash_until = 0.0
+        self.fps = self.lag_ms = 0.0
+        self.is_lost = False
         self._items: list[tuple[Action, QAction]] = []
         self._exclusive: dict[str, QActionGroup] = {}
         self._status_text = lambda: tr("status.connecting")        # what the status line says; asked again when the language changes
@@ -72,7 +76,8 @@ class PhoneTab(QWidget):
         looks.sheet(self.status, "color: palette(placeholder-text); padding: 2px 8px;"); self.status.setObjectName("phonestatus")
         self.status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
 
-        for a in actions + self.fit.actions() + self.scroll_hint.actions():
+        self.bare = False                           # the frameless look of a window of its own (frameless.py)
+        for a in actions + self.fit.actions() + self.scroll_hint.actions() + [bare_action(self._bare_toggled)]:
             self._items.append((a, self._make_qaction(a)))
         self._apply_icons()
         hint_act = self.action_map().get("scrollhint.menu")
@@ -121,6 +126,21 @@ class PhoneTab(QWidget):
         bar.updateGeometry()
         QTimer.singleShot(0, self.fit.fit_to_aspect)
 
+    def _bare_toggled(self, on: bool):
+        window = self.window()
+        if hasattr(window, "set_bare"):             # only a window of its own has the look
+            window.set_bare(on)
+
+    def set_bare(self, on: bool):
+        """The frameless look: the bars are hidden (the recording is then shown by the frame), and the picture keeps a margin for the 2 px line."""
+        self.bare = bool(on)
+        self._bar.setVisible(not on)
+        self.status.setVisible(not on)
+        self.badge.setVisible(not on and bool(self.badge.text()))
+        m = FRAME if on else 0
+        self.layout().setContentsMargins(m, m, m, m)
+        self.updateGeometry()
+
     def set_embedded(self, embedded: bool, front_rule=None):
         """In the multi view (embedded) the grid decides the size: the window never follows this phone's shape and the picture fills its cell.
         `front_rule` says whether this phone is the one the user works with (it alone is heard)."""
@@ -142,7 +162,7 @@ class PhoneTab(QWidget):
         self.scroll_hint.sync()
 
     def minimumSizeHint(self):
-        bar = getattr(self, "_bar", None)
+        bar = None if getattr(self, "bare", False) else getattr(self, "_bar", None)
         needed = bar.sizeHint().width() if bar is not None else 0         # the nine buttons always fit: the window is never narrower than they are
         return QSize(max(120, needed), 240)
 
@@ -151,7 +171,7 @@ class PhoneTab(QWidget):
     def _make_qaction(self, a: Action) -> QAction:
         act = QAction(tr(a.label), self)
         act.setObjectName(a.label)                      # the fixed English id: how a program (an agent) tells this entry from the others in every language
-        act.setToolTip(tooltip_for(a, a.checked if a.checkable else None))
+        balloons.say(act, tooltip_for(a, a.checked if a.checkable else None))
         act.setStatusTip(self._status_tip(a))
         if a.checkable:
             act.setCheckable(True)
@@ -184,7 +204,7 @@ class PhoneTab(QWidget):
         """The language changed: every button, menu entry, balloon and the status line speak the new one."""
         for a, act in self._items:
             act.setText(tr(a.label))
-            act.setToolTip(tooltip_for(a, act.isChecked() if a.checkable else None))
+            balloons.say(act, tooltip_for(a, act.isChecked() if a.checkable else None))
             act.setStatusTip(self._status_tip(a))
         self.status.set_full_text(self._status_text())
         self._name_overflow()
@@ -199,7 +219,7 @@ class PhoneTab(QWidget):
 
     def _state_changed(self, a: Action, act: QAction):
         """A switch changed: its balloon (Telefon sesini kapat / aç) and its icon (speaker / muted speaker) show the new state."""
-        act.setToolTip(tooltip_for(a, act.isChecked()))
+        balloons.say(act, tooltip_for(a, act.isChecked()))
         self._apply_icons()
 
     def _set_status(self, text_fn):
@@ -279,12 +299,16 @@ class PhoneTab(QWidget):
     def _name_overflow(self):
         if getattr(self, "_more", None) is not None:
             self._more.setAccessibleName(tr("toolbar.more"))
-            self._more.setToolTip(tr("toolbar.more_tip"))
+            balloons.say(self._more, tr("toolbar.more_tip"))
 
     def set_indicator(self, text: str):
         """The recording badge: text while recording, empty to hide it."""
         self.badge.setText(text)
-        self.badge.setVisible(bool(text))
+        self.badge.setVisible(bool(text) and not self.bare)
+        frame = getattr(self.window(), "_frame", None)
+        if frame is not None:
+            frame.recording = bool(text)
+            frame.update()
 
     def _on_native_changed(self):
         """The first picture shapes the window to the device once; after that only the aspect lock does (off by default)."""
@@ -318,7 +342,7 @@ class PhoneTab(QWidget):
         if self._droppable(e.mimeData()):
             e.setDropAction(Qt.DropAction.CopyAction)
             e.accept()
-            self._drop_veil.show_for(tr("xfer.drop_here", name=self.device.title), self.canvas.geometry())
+            self._drop_veil.show_for(veil_text(e.mimeData(), self.device.title), self.canvas.geometry())
         else:
             e.ignore()
 
@@ -348,14 +372,17 @@ class PhoneTab(QWidget):
         """Show a short message in the status line until it fades back to the live numbers."""
         self._flash_until = time.monotonic() + ms / 1000
         self.status.set_full_text(text)         # a message already written in the language of the moment
+        self.flashed.emit(text)
 
     def _on_stats(self, fps, lag_ms):
+        self.fps, self.lag_ms = float(fps), float(lag_ms)
         if time.monotonic() < self._flash_until:
             return
         w, h = self.link.native_size
         self._set_status(lambda: tr("status.stats", w=w, h=h, fps=round(fps), lag=round(lag_ms)))
 
     def _on_stopped(self, reason):
+        self.is_lost = True
         self.canvas.set_message(lambda: f"{tr('status.lost')}\n{reason}")
         self._set_status(lambda: tr("status.lost"))
         self.state_changed.emit("lost")

@@ -11,7 +11,7 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtWidgets import (QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QToolButton, QVBoxLayout, QWidget)
 
-from ...ports import looks, texts, tr
+from ...ports import balloons, looks, texts, tr
 from .engine import KEEP_BOTH, REPLACE, SKIP, Outcome, TransferJob
 from .format import human_size, human_time
 from . import fileops, look
@@ -211,7 +211,7 @@ class TransferWindow(QWidget):
         self.right.set_taken(self.left.key)
         for button, other in ((self.to_right, self.right), (self.to_left, self.left)):
             button.setText(tr("xfer.btn.pc") if other.key == "pc" else tr("xfer.btn.phone"))
-            button.setToolTip(tr("xfer.copy_to", target=self._name_of(other)))
+            balloons.say(button, tr("xfer.copy_to", target=self._name_of(other)))
             button.setAccessibleName(button.toolTip())
         self._buttons()
 

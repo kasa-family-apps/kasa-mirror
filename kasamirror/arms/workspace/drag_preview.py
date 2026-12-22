@@ -22,6 +22,7 @@ SIDE = 168                      # the longer side of the preview, logical pixels
 FPS = 12                        # how often the live picture is refreshed
 BUDGET_MS = 9.0                 # the live picture is dropped for the last frame when taking it costs more than this on average
 RADIUS = 10
+OPACITY = 0.94                  # how solid the picture is (a drag that starts from a card of the device list is more see-through)
 
 
 class PreviewFeed:
@@ -55,12 +56,13 @@ class PreviewFeed:
 class DragPreview(QWidget):
     """The preview window. `valid` says the drop would do something (the border is then in the accent colour); otherwise it is plain."""
 
-    def __init__(self, source, title: str, side: int = SIDE):
+    def __init__(self, source, title: str, side: int = SIDE, opacity: float | None = None):
         super().__init__(None, Qt.WindowType.ToolTip | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowTransparentForInput)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self._title = title
+        self._opacity = OPACITY if opacity is None else opacity
         self._valid = False
         self._side = px(side)
         self.feed = PreviewFeed(source, self._side)
@@ -135,7 +137,7 @@ class DragPreview(QWidget):
         r = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
         clip = QPainterPath()
         clip.addRoundedRect(r, looks.radius(RADIUS), looks.radius(RADIUS))
-        p.setOpacity(0.94)
+        p.setOpacity(self._opacity)
         if self._image is not None and not self._image.isNull():
             p.setClipPath(clip)
             p.drawImage(self.rect(), self._image)

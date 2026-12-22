@@ -13,7 +13,7 @@ its menu as well as from the Settings window (owner's decision, 08.12.2026): tho
 
 A menu is built again each time it opens, so what it shows is what is set now.
 
-Alt+letter opens a menu. It must never be a letter an action shortcut uses (Alt+F, Alt+G, Alt+L, Alt+P and Alt+S belong to actions)."""
+Alt+letter opens a menu. It must never be a letter an action shortcut uses (Alt+B, Alt+F, Alt+G, Alt+L, Alt+P and Alt+S belong to actions)."""
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer
@@ -21,7 +21,8 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QApplication, QMenu, QMenuBar, QWidgetAction
 
 from ...ports import texts, tr
-from . import menu_prefs
+from . import group_capture, menu_prefs
+from .magnet_setting import NAMES as SNAP_NAMES, setting as snap_setting
 from .scroll_hint import setting as scroll_setting
 from .step_row import StepRow
 from .window_fit import lock_setting
@@ -56,17 +57,17 @@ LAYOUT = {
         "fit.fit", "fit.full", ZOOM,
         SEP, sub("menu.quality", "quality.general", SEP, "quality.auto", "quality.full", "quality.high", "quality.medium", "quality.low"),
         sub("menu.rotate_view", "view.left", "view.right"),
-        SEP, "multi.toggle", "multi.focus", "multi.reset",
-        SEP, "window.detach", "fit.lock", "scrollhint.menu", pref("screen_size"),
+        SEP, "multi.toggle", "multi.focus", "multi.reset", pref("multi_layout"), pref("control_center"),
+        SEP, "window.detach", "devices.open_windows", "window.bare", "fit.lock", "scrollhint.menu", sub("magnet.snap", "magnet.snap.kasa", "magnet.snap.screen", "magnet.snap.other"), pref("magnet_fx"), pref("screen_size"),
         SEP, MAGNET_INFO,
     ),
     "device": (
         "devices.show", pref("wireless"), "devices.refresh",
-        SEP, "audio.toggle", VOLUME, "nav.power", sub("menu.rotate_phone", "rotate.left", "rotate.right", "rotate.auto"),
+        SEP, "audio.toggle", VOLUME, "nav.power", "display.dark", sub("menu.rotate_phone", "rotate.left", "rotate.right", "rotate.auto"),
         SEP, "clip.get", pref("awake"),
         SEP, pref("connection"), "tab.close",
     ),
-    "capture": ("capture.shot", "capture.snip", SEP, "rec.start", "rec.stop", SEP, pref("shots_folder"), pref("videos_folder")),
+    "capture": ("capture.shot", "capture.snip", SEP, "rec.start", "rec.stop", SEP, "capture.shot_all", "rec.all", SEP, pref("shots_folder"), pref("videos_folder")),
     "files": ("transfer.open", SEP, "transfer.pick", "transfer.send", SEP, pref("pc_folder"), pref("phone_folder")),
     "settings": (
         "settings.open",
@@ -78,9 +79,9 @@ LAYOUT = {
 # actions no menu lists of its own (the volume keys are the VOLUME line)
 HIDDEN = {"nav.vol_down", "nav.vol_up"}
 # entries that exist only in the main window (a phone in its own window has nothing to separate from): not greyed out elsewhere, just absent
-MAIN_WINDOW_ONLY = {"window.detach", "multi.toggle", "multi.focus", "multi.reset", "transfer.open", "transfer.pick", "transfer.send", "devices.show", "devices.refresh", "tab.close"}
+MAIN_WINDOW_ONLY = {"devices.open_windows", "window.detach", "multi.toggle", "multi.focus", "multi.reset", "transfer.open", "transfer.pick", "transfer.send", "devices.show", "devices.refresh", "tab.close"}
 
-SHORTCUT_LETTERS = set("FGLPS")
+SHORTCUT_LETTERS = set("BFGLPS")
 
 
 def _named(items) -> set:
@@ -173,15 +174,32 @@ class ActionMenus:
         lock_setting.changed.connect(lambda on: (lock.blockSignals(True), lock.setChecked(bool(on)), lock.blockSignals(False)))
         scroll = self._make_global("scrollhint.menu", "scrollhint.menu", scroll_setting.set, checkable=True)      # of the whole program, like the lock
         scroll.setChecked(scroll_setting.enabled)
+        self._make_global("capture.shot_all", "capture.shot_all", group_capture.shot)          # all phones in one picture / one video
+        self._make_global("rec.all", "rec.all", lambda _on: group_capture.record(), checkable=True)
+        for name in SNAP_NAMES:                                   # what a dragged window is pulled to (MANYETIK-GENISLETME-01)
+            entry = self._make_global(f"magnet.snap.{name}", f"magnet.snap.{name}", lambda on, n=name: snap_setting.set(n, on), checkable=True)
+            entry.setChecked(snap_setting.get(name))
+        snap_setting.changed.connect(self._snap_marks)
         if self._devices is not None:
             self._make_global("devices.show", "tab.devices", self._devices["show"])
             self._make_global("devices.refresh", "devices.refresh", self._devices["refresh"])
+            self._make_global("devices.open_windows", "picker.open_windows", self._devices["windows"])
             self._globals["tab.close"] = self._devices["close"]
             self._global_keys["tab.close"] = "tab.close"
         if self._settings is not None:
             opener = self._make_global("settings.open", "menu.all_settings", lambda: self._settings("general", ""))
             opener.setShortcut(QKeySequence("Ctrl+,"))
             self._owner.addAction(opener)                      # the shortcut works wherever the window has the keyboard
+
+    def _snap_marks(self):
+        try:
+            for name in SNAP_NAMES:
+                entry = self._globals[f"magnet.snap.{name}"]
+                entry.blockSignals(True)
+                entry.setChecked(snap_setting.get(name))
+                entry.blockSignals(False)
+        except RuntimeError:
+            pass                                              # (the window that held these menus is gone)
 
     def set_multi_state(self, on: bool, focused: bool, custom: bool, count: int):
         """The multi view's entries follow its state: the check mark, "focus" / "back to the grid", and "reset" only while the order was changed."""
@@ -285,6 +303,13 @@ class ActionMenus:
         scroll.setChecked(scroll_setting.enabled)
         scroll.blockSignals(False)
         menu.clear()
+        if key == "capture":
+            several = group_capture.count() > 0
+            self._globals["capture.shot_all"].setEnabled(several)
+            self._globals["rec.all"].setEnabled(several)
+            self._globals["rec.all"].blockSignals(True)
+            self._globals["rec.all"].setChecked(group_capture.recording())
+            self._globals["rec.all"].blockSignals(False)
         menu.setFont(QApplication.font("QMenu"))              # (a menu made before a new theme or text size keeps its old words otherwise)
         self._fill(menu, LAYOUT.get(key, ()), offered)
         if tab is not None:                                  # an action the table does not name: at the end of the menu of its group
@@ -312,6 +337,8 @@ class ActionMenus:
                 menu.addAction(self._info_action(menu))
             elif item == VOLUME:
                 menu.addAction(self._volume_action(menu))
+            elif isinstance(item, tuple) and item[0] == "pref" and item[1] in ("multi_layout", "control_center") and self._multi is None:
+                continue                                                # (only the main window has a multi view)
             elif isinstance(item, tuple) and item[0] == "pref":
                 menu_prefs.Builder(self._owner, self._settings, self._tab, self._spare).add(menu, item[1])
             elif isinstance(item, tuple) and item[0] == "section":

@@ -346,6 +346,15 @@ class WindowFit:
             self.ready = True
         self.refresh_options()
 
+    def zoom_size(self):
+        """The size the picture was asked to have (None: it fills its area)."""
+        return self._zoom_size
+
+    def fill(self):
+        """The picture fills its area again (a zoom chosen earlier is let go)."""
+        self._zoom_size = None
+        self._apply_display()
+
     def snapshot(self):
         """(the picture area, the size the picture was asked to have) for a window the phone is about to move to."""
         return self._canvas.size(), self._zoom_size
@@ -440,6 +449,8 @@ class WindowFit:
         rw, rh = self._canvas.rotated_native_size()
         magnet = getattr(top, "magnet", None)
         if magnet is not None and magnet.group_size(top) > 1:
+            if self.ready and not resizing.active and not windows.mouse_button_down():
+                magnet.fit_shapes(top)                       # a joined window is shaped together with its group
             return
         if (self.embedded or not self.ready or not self.locked or not rw or not self._tab.isVisible()
                 or top.isFullScreen() or top.isMaximized() or top.isMinimized()):
@@ -503,6 +514,9 @@ class WindowFit:
         shape, or the phone's real size in it. Otherwise only the aspect lock reshapes (and only while it is on)."""
         rw, rh = self._canvas.rotated_native_size()
         top = self._tab.window()
+        magnet = getattr(top, "magnet", None)
+        if magnet is not None and rw and self._portrait is not None and (rh >= rw) != self._portrait:
+            magnet.turning(top)                                    # joined windows are put in order once this window has its new shape (MANYETIK-DONUS-01)
         if rw and self._portrait is not None and (rh >= rw) != self._portrait:
             self._portrait = rh >= rw
             self._zoom_size = None
@@ -548,6 +562,8 @@ class WindowFit:
 
     def toggle_fullscreen(self):
         top = self._tab.window()
+        if getattr(top, "bare", False):
+            top.set_bare(False)                          # full screen starts from the normal look
         if top.isFullScreen():
             top.showNormal()
         else:

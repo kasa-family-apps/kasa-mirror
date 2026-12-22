@@ -77,7 +77,7 @@ class Canvas(QWidget):
         self._message = text
         self.update()
 
-    def thumbnail(self, side: int) -> QImage | None:
+    def thumbnail(self, side: int, *, cached: bool = True) -> QImage | None:
         """The picture as it is now, shrunk to at most `side` pixels on its longer side, for the preview that follows the pointer while a phone is dragged. It is the frame this canvas
         already has (the processor's picture, or what the graphics card has drawn): nothing is asked of the phone and no second session is started. None before the first picture
         (or while the picture cannot be read); the last small copy is then given again."""
@@ -91,11 +91,31 @@ class Canvas(QWidget):
         elif f is not None and self._gl is not None and self._gl.ready and self._gl.isVisible():
             img = self._gl.grabFramebuffer()
         if img is None or img.isNull():
-            return self._thumb
+            return self._thumb if cached else None
         out = img.scaled(QSize(side, side), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation) if max(img.width(), img.height()) > side else img.copy()
         out.setDevicePixelRatio(1.0)
         self._thumb = out
         return out
+
+    def group_picture(self, height: int) -> QImage | None:
+        """The phone's picture as the person sees it (rotation included), at most `height` pixels high, made from the frame this canvas already has: for the video of all
+        phones. None before the first picture."""
+        f = self._frame
+        if f is None:
+            return None
+        if f.yuv is not None:                                   # the card draws it: the picture is made from the decoded planes, at the size wanted
+            w, h = f.native_w, f.native_h
+            turned = self._view_rotation % 180 == 90
+            scale = min(1.0, height / (w if turned else h))
+            img = self._link.picture_of(f.yuv.keep, max(2, round(w * scale)), max(2, round(h * scale)))
+            delta = self._view_rotation
+        else:
+            img, delta = f.image, (self._view_rotation - f.view_rotation) % 360
+        if img is None or img.isNull():
+            return None
+        if delta:
+            img = img.transformed(QTransform().rotate(delta))
+        return img if img.height() <= height else img.scaledToHeight(height, Qt.TransformationMode.SmoothTransformation)
 
     def _message_text(self) -> str:
         return self._message() if callable(self._message) else self._message

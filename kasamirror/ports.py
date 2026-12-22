@@ -278,6 +278,29 @@ class ResizeHub(QObject):
 resizing = ResizeHub()
 
 
+@dataclass
+class FxPair:
+    """Two magnetic windows that may be about to snap together, as the workspace sees them (MANYETIK-EFEKT-01). `a` is a window of the group that is being moved, `b` a window it could
+    snap to: visible rectangles in physical pixels (left, top, right, bottom; right and bottom are the first pixel outside). `scale` is the monitor's scale (1.0 = 96 dpi), `place(hwnd)`
+    puts a window of the effect directly above the higher of the two in Windows' stacking order, without taking the focus."""
+    a: tuple
+    b: tuple
+    scale: float
+    place: Callable[[int], None]
+
+
+class MagnetFxHub(QObject):
+    """The one line between the magnetic windows (workspace arm) and the effect arm: the workspace says which pairs are near while a window is dragged (nearest first, `None` or an empty
+    list when none, or the drag ended); the effect arm listens. Neither knows the other."""
+    pairs = Signal(object)
+
+    def publish(self, pairs) -> None:
+        self.pairs.emit(pairs)
+
+
+magnet_fx = MagnetFxHub()
+
+
 class LanguagePort(Protocol):
     """What the workspace may use of the language arm: the list for Ayarlar > Dil, the current choice and the switch."""
     def languages(self) -> list[tuple[str, str]]: ...      # (code, name in the CURRENT language), always the same 15
@@ -379,6 +402,69 @@ class Action:
     plain: bool = False               # a checkable button that never gets the highlighted "pressed" look: its icon shows the state
 
 
+@dataclass(frozen=True)
+class ControlPhone:
+    """One mirrored phone as KASA Control Center shows it (KONTROL-MERKEZI-01): who it is, how it is connected and the live numbers of its picture."""
+    serial: str
+    name: str
+    wifi: bool = False                 # connected over Wi-Fi (else USB)
+    width: int = 0                     # the picture's size in pixels (0 = not known yet)
+    height: int = 0
+    fps: float = 0.0
+    lag_ms: float = 0.0
+    lost: bool = False                 # the connection is gone
+
+
+class ControlSource(QObject):
+    """What KASA Control Center may ask of the workspace (it never imports the workspace): the mirrored phones, and the very same actions a phone's toolbar and menu run. The workspace
+    arm implements it (workspace/control_source.py). `changed` says the list of phones or a live number changed; `message(serial, text)` carries what a phone said in its status line
+    (the result of an action)."""
+    changed = Signal()
+    message = Signal(str, str)
+
+    def phones(self) -> list[ControlPhone]:
+        return []
+
+    def action(self, serial: str, action_id: str) -> tuple[bool, bool]:
+        """(the phone offers this action and it can be used now, it is switched on) of the toolbar/menu action `action_id` of that phone."""
+        return False, False
+
+    def run(self, serial: str, action_id: str) -> None:
+        """Run that action as a click on its toolbar button does."""
+
+    def group_shot(self) -> None:
+        """One screenshot of all mirrored phones side by side."""
+
+    def group_record(self) -> None:
+        """Start the video of all phones, or finish the one running."""
+
+    def group_recording(self) -> bool:
+        return False
+
+    def folder(self, kind: str) -> str:
+        """The folder screenshots ("shots") or recordings ("videos") are saved in."""
+        return ""
+
+    def open_folder(self, kind: str) -> None:
+        """Open that folder, with the last file saved there selected."""
+
+    def saved_file(self) -> "tuple | None":
+        """(path, stamp) of the newest file this program saved in this session, or None."""
+        return None
+
+    def reveal_file(self, path) -> None:
+        """Show this file, selected, in its folder."""
+
+    def stop(self, serial: str) -> None:
+        """Stop mirroring that phone (its view is closed the ordinary way)."""
+
+    def refresh_devices(self) -> None: ...
+
+    def open_settings(self, category: str = "", part: str = "") -> None: ...
+
+    def open_files(self, serial: str = "") -> None: ...
+
+
 class PhoneLinkPort(Protocol):
     """What the other arms may use of a connected phone."""
     serial: str
@@ -396,10 +482,15 @@ class PhoneLinkPort(Protocol):
     size_changed: Any                 # stats(fps, lag_ms), stopped(reason)
     stats: Any
     stopped: Any
+    session_started: Any              # Qt signals of the phone's helper connection: a (new) session is up / the session ended (FIZIKSEL-EKRAN-02)
+    session_ended: Any
 
     def set_target(self, width: int, height: int, rotation: int = 0) -> None: ...
     def set_gpu_output(self, on: bool) -> None: ...                # True: pictures come as YUV planes (Frame.yuv) for the graphics card, not as scaled images
     def take_frame(self) -> Frame | None: ...
+    def video_metrics(self) -> dict: ...   # current live queue and last completed local sampling window
+    @property
+    def video_session(self) -> object | None: ...   # changes on every reconnection
     def send_touch(self, action: int, x: int, y: int, frame_w: int, frame_h: int) -> None: ...
     def send_key(self, action: int, keycode: int, meta: int = 0) -> None: ...
     def tap_key(self, keycode: int, meta: int = 0) -> None: ...
@@ -411,7 +502,8 @@ class PhoneLinkPort(Protocol):
     def app_list(self) -> "str | None": ...                      # the launcher's apps as JSON text; None: not to be had
     def screen_tree(self) -> "str | None": ...                   # the controls of the screen as JSON text; None: not to be had
     def screen_timeout(self) -> "tuple | None": ...              # (milliseconds, the phone's serial number); None: not to be had this way
-    def set_screen_timeout(self, value: int, expected: "int | None" = None) -> "tuple | None": ...   # (written, milliseconds now, serial number); None: no answer
+    def keep_active(self) -> "tuple | None": ...                 # one "the phone is in use" signal: (signalled, the screen's timeout in ms, -1 not known); None: no answer. Blocking
+    def display_state(self, op: int = 0) -> "tuple | None": ...  # FIZIKSEL-EKRAN-01: (status, state) of the phone's physical screen after op (0 read, 1 darken, 2 light); None: no answer. Blocking
     def clipboard_text(self) -> "str | None": ...                # the phone's clipboard text ("" none); None: no answer. Blocking
     def set_clipboard_text(self, text: str) -> bool: ...          # blocking
     def clipboard_stamp(self) -> "str | None": ...               # changes with every write to the phone's clipboard. Blocking
@@ -432,7 +524,7 @@ class CanvasPort(Protocol):
     def picture_size(self) -> tuple[float, float]: ...            # the size the picture is really drawn at (device-independent pixels)
     def picture_rect(self): ...                                  # where the picture is drawn inside the widget, as a QRect (device-independent pixels, kept inside the widget)
     def set_message(self, text: "str | Callable[[], str]") -> None: ...      # a callable is asked again at every repaint (follows the language)
-    def thumbnail(self, side: int) -> "QImage | None": ...           # the picture as it is now, shrunk to at most `side` pixels on its longer side (None before the first picture); costs the phone nothing
+    def thumbnail(self, side: int, *, cached: bool = True) -> "QImage | None": ...  # cached fallback only for dragging
 
 
 class Feature(Protocol):
@@ -503,6 +595,18 @@ class SettingsHooks:
     aspect_lock_set: Callable[[bool], None] | None = None
     scroll_hint_get: Callable[[], bool] | None = None
     scroll_hint_set: Callable[[bool], None] | None = None
+    multi_layout_choices: tuple = ()                       # ((mode, translation key), ...): the multi view's layouts (COKLU-YERLESIM-01)
+    multi_layout_get: Callable[[], str] | None = None
+    multi_layout_set: Callable[[str], None] | None = None
+    multi_columns_choices: tuple = ()                      # (1, 2, ... ): the number of columns the custom layout may have
+    multi_columns_get: Callable[[], int] | None = None
+    multi_columns_set: Callable[[int], None] | None = None
+    control_auto_get: Callable[[], bool] | None = None     # KASA Control Center shows itself in the empty multi view while every phone has a window of its own (KONTROL-MERKEZI-01)
+    control_auto_set: Callable[[bool], None] | None = None
+    bare_get: Callable[[str], Any] | None = None           # the frameless look of one phone's own window (CERCEVESIZ-GORUNUM-01); None = it has no window of its own
+    bare_set: Callable[[str, bool], None] | None = None
+    snap_get: Callable[[str], bool] | None = None           # what a dragged window is pulled to (MANYETIK-GENISLETME-01): "kasa", "screen", "other"
+    snap_set: Callable[[str, bool], None] | None = None
     screen_sizes: Callable[[], dict] | None = None         # the monitor and the connected phones: typed-in and detected diagonals (see WorkspaceArm.screen_sizes)
     monitor_diag_set: Callable[[str, float | None], None] | None = None      # (monitor name, inches or None = automatic)
     phone_diag_set: Callable[[str, float | None], None] | None = None        # (phone serial, inches or None = automatic)
@@ -528,6 +632,55 @@ class SettingsHooks:
     update_schedule_get: Callable[[], tuple] | None = None # (daily | weekly, weekday 0..6, "HH:MM")
     update_schedule_set: Callable[[str, int, str], None] | None = None
     update_last: Callable[[], tuple] | None = None # (when, "current" | "update" | "failed" | "", version)
+    fx_get: Callable[[str], Any] | None = None             # the magnetic-window effects (MANYETIK-EFEKT-01): one value by name: visual, visual_kind, sound, sound_kind, volume, intensity
+    fx_set: Callable[[str, Any], None] | None = None
+    fx_choices: Callable[[str], tuple] | None = None       # ((value, label), ...) of a name that has a list (the two styles)
+    fx_range: Callable[[str], tuple] | None = None         # (lowest, highest) whole percent of a level: volume, intensity
     reset: Callable[[], None] | None = None                # Settings > Genel > Varsayılana döndür (asked for after the user confirmed): the preferences go back to their defaults
     agents_list: Callable[[], list] | None = None          # the agent programs of this computer: [{"id", "name", "state", "file", "verified"}] (integrations arm)
     agents_set: Callable[[str, bool], str] | None = None   # connect (True) or remove (False) one of them, only when the person asks; returns its state
+
+
+class BalloonHub:
+    """THE one way to give anything in the program a balloon (an explanation shown when the pointer rests on it). No arm calls Qt's tooltip itself (tools/architecture_check.py fails
+    when one does): the words go in through here, and arms/balloons alone draws them (look, wrapping, staying on the screen, when they are shown).
+
+        balloons.say(widget, text)              words already translated (the owner writes them again when the language changes)
+        balloons.key(widget, "some.key")        a translation key: the words follow the language by themselves
+        balloons.tab(tab_widget, index, text)   the balloon of one tab
+
+    A balloon is shown for a symbol button and for words that are cut short; `always=True` shows it on anything else too."""
+
+    def __init__(self):
+        self._service = None
+
+    def provide(self, service) -> None:
+        self._service = service
+
+    @staticmethod
+    def say(target, text: str, *, always: bool = False) -> None:
+        """`target`: a widget, a QAction or a list item."""
+        if always:
+            target.setProperty("balloon_always", True)
+        target.setToolTip(text)
+
+    def key(self, target, key: str, *, always: bool = False, **values) -> None:
+        target.setProperty("balloon_key", key)
+        target.setProperty("balloon_values", values)
+        self.say(target, tr(key, **values), always=always)
+
+    @staticmethod
+    def tab(tabs, index: int, text: str) -> None:
+        tabs.setTabToolTip(index, text)
+
+    def show_now(self, widget, over, text: str) -> None:
+        """A balloon at a place of the program's own choosing (`over`: global rectangle), for something that is not a widget of its own."""
+        if self._service is not None:
+            self._service.show_now(widget, over, text)
+
+    def hide_now(self) -> None:
+        if self._service is not None:
+            self._service.hide_now()
+
+
+balloons = BalloonHub()

@@ -98,7 +98,9 @@ page.refresh()
 
 # looks
 bad = []
-for theme in ("walnut", "retro", "light", "dark"):
+THEMES = (sys.argv[sys.argv.index("--theme") + 1],) if "--theme" in sys.argv else ("walnut", "retro", "light", "dark")          # --theme NAME: only that theme's share of the looks (the four side by side are the full test)
+assert set(THEMES) <= {"walnut", "retro", "light", "dark"}, THEMES
+for theme in THEMES:
     ws.set_theme(theme)
     for code in ("en", "tr", "de", "fr", "es", "it", "pt-BR", "pl", "nl", "ru", "ar", "ja", "ko", "zh-Hans", "id"):
         state["lang"] = code
@@ -125,8 +127,10 @@ scale.choose(100)
 ws.set_theme("walnut")
 state["lang"] = "ar"
 texts.changed.emit()
-check("four themes, 15 languages, five text sizes, wide and narrow: every card as wide as the page, no sideways scroll, no wrapped line, nothing shortened in a roomy window", not bad, str(bad[:4]))
+check(f"themes {', '.join(THEMES)}, 15 languages, five text sizes, wide and narrow: every card as wide as the page, no sideways scroll, no wrapped line, nothing shortened in a roomy window", not bad, str(bad[:4]))
 state["lang"] = "tr"
 texts.changed.emit()
 print("\nALL OK" if not fails else f"\n{len(fails)} FAILED: {fails}", flush=True)
-os._exit(1 if fails else 0)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _leave import leave  # noqa: E402
+leave(1 if fails else 0)

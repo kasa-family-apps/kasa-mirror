@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import QThread
 from PySide6.QtGui import QGuiApplication, QImage
 
-from ...host import save_places
+from ...host import fast_png, save_places
 from ...ports import tr
 
 
@@ -58,9 +58,9 @@ def _copy(image: QImage) -> bool:
 
 
 def _write(path: Path, image: QImage, png: bytes | None) -> bool:
-    """The file: `png` (the very picture, already compressed by the phone) written as it is, else the picture compressed now."""
+    """The file: `png` (the very picture, already compressed by the phone) written as it is, else the picture compressed now (the quick lossless way)."""
     if png is None:
-        return image.save(str(path), "PNG") and path.is_file()
+        return fast_png.write(path, image)
     try:
         if path.write_bytes(png) == len(png):
             return True

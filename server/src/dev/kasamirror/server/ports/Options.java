@@ -10,6 +10,7 @@ public final class Options {
     public int maxFps = 60;
     public int bitrateMode = -1;     // -1 = the encoder's own default; otherwise BITRATE_MODE_* (0 CQ, 1 VBR, 2 CBR), used only when the encoder supports it
     public int displayId = 0;
+    public boolean video = true;     // false: a session without a picture (only the control connection, for keeping a screen on while the phone is not mirrored)
 
     public static Options parse(String[] args) {
         Options o = new Options();
@@ -38,6 +39,9 @@ public final class Options {
                     break;
                 case "display_id":
                     o.displayId = Integer.parseInt(v);
+                    break;
+                case "video":
+                    o.video = !v.equals("0");
                     break;
                 default:
                     break;

@@ -6,7 +6,9 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import socket
 import subprocess
+import time
 from pathlib import Path
 
 from ..ports import Device, tr
@@ -135,10 +137,59 @@ def popen(args, serial=None, stdin: bool = False):
 _LINE = re.compile(r"^(\S+)\s+(device|unauthorized|offline|authorizing|no permissions)\b(.*)$")
 
 
+class AdbQueryError(RuntimeError):
+    """adb did not answer the question (it could not start or reach its server, or it failed): the answer is UNKNOWN, which is not the same as "no devices"."""
+
+
+_HEADER = "List of devices attached"
+SERVER_PORT = 5037
+
+
+def server_port(env=None) -> int:
+    env = os.environ if env is None else env
+    try:
+        return int(env.get("ANDROID_ADB_SERVER_PORT", SERVER_PORT))
+    except ValueError:
+        return SERVER_PORT
+
+
+def server_listening(timeout: float = 0.25) -> bool:
+    """Is an adb server listening? A bare connection to its port, closed at once: no adb command is run and nothing is asked of the server, so a server that is running is not touched."""
+    try:
+        with socket.create_connection(("127.0.0.1", server_port()), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def start_server(wait: float = 4.0) -> bool:
+    """Start the adb server ONCE, on purpose, and wait until it listens (True), or give up (False). Only `adb start-server` is ever run: a server that already runs is left alone (this returns at
+    once, without running anything), and nothing here stops or restarts a server. Callers start it from ONE place before several adb clients are started: two clients that find no server
+    both start one, one of them dies on the busy port and, while it dies, may hold a phone's USB interface."""
+    if server_listening():
+        return True
+    try:
+        run(["start-server"], timeout=15)
+    except subprocess.TimeoutExpired:
+        pass
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        if server_listening():
+            return True
+        time.sleep(0.1)
+    return server_listening()
+
+
 def list_devices() -> list[Device]:
-    out = run(["devices", "-l"]).stdout
+    """The connections adb lists. A failed question raises AdbQueryError (never an empty list: an empty list means adb answered and there is nothing connected)."""
+    done = run(["devices", "-l"])
+    out = done.stdout or ""
+    lines = out.splitlines()
+    at = next((i for i, line in enumerate(lines) if line.strip() == _HEADER), None)
+    if done.returncode != 0 or at is None:
+        raise AdbQueryError(((done.stderr or "").strip() or out.strip() or f"adb devices failed ({done.returncode})").splitlines()[-1][:200])
     devices = []
-    for line in out.splitlines()[1:]:
+    for line in lines[at + 1:]:
         m = _LINE.match(line.strip())
         if not m:
             continue

@@ -159,8 +159,8 @@ for mode in (theme.LIGHT, theme.DARK):
     check(f"[{mode}] selected card is marked", picker._cards[picker._selected_serial()].property("selected") is True)
     # same button language: one radius, accent filled (primary) or accent outlined (secondary)
     css = picker.styleSheet()
-    check(f"[{mode}] Yansıt/Göster and Hepsini aç share radius 7px and the accent",
-          css.count("border-radius: 7px") >= 2 and "palette(highlight)" in css and picker.open_all.objectName() == "secondary")
+    check(f"[{mode}] the card buttons share radius 7px and the accent; the header key Hepsini yansıt is an engraved KEIS key",
+          css.count("border-radius: 7px") >= 2 and "palette(highlight)" in css and type(picker.open_all) is type(picker.open_multi) and picker.open_all.accessibleName() == "Hepsini yansıt")
 
 # ----- the theme switch refreshes the logo and every colour
 look.choose(theme.LIGHT)

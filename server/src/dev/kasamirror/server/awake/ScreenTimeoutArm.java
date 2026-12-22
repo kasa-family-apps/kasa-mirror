@@ -15,16 +15,15 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 
 /**
- * Control centre of the screen-timeout arm: reads and sets the one setting "screen_off_timeout" for the PC, and nothing else of
- * the phone's settings. When the PC names the value it saw, the write happens only if the timeout is still that value. What the
- * program owes the phone, and when it is given back, is decided on the PC.
+ * Control centre of the screen-timeout arm: reads the one setting "screen_off_timeout" for the PC and writes nothing (the PC's old
+ * request to write it is refused: a screen is kept on by the keep-active arm, which changes no setting).
  *
- * Answer to the PC (big endian): type 9, u32 request, u8 status (0 done, 1 the value had changed, 2 failed or refused),
+ * Answer to the PC (big endian): type 9, u32 request, u8 status (0 done, 2 failed or refused),
  * i32 the timeout now (-1 unknown), u8 length and the phone's serial number.
  */
 public final class ScreenTimeoutArm implements ScreenTimeoutControl {
     private static final int MSG_TIMEOUT = 9;
-    private static final int DONE = 0, CHANGED = 1, FAILED = 2;
+    private static final int DONE = 0, FAILED = 2;
     private static final String KEY = "screen_off_timeout";
 
     private final DataOutputStream out;
@@ -52,24 +51,8 @@ public final class ScreenTimeoutArm implements ScreenTimeoutControl {
     }
 
     private void answer(int id, int op, int value, int expected) {
-        int status = DONE;
+        int status = op == 0 ? DONE : FAILED;                  // a read only: this arm no longer writes any setting (keeping a screen on is the keep-active arm's job, which changes nothing)
         int now = -1;
-        try {
-            if (op == 1) {
-                if (value <= 0) {
-                    status = FAILED;
-                } else if (expected >= 0 && current() != expected) {
-                    status = CHANGED;
-                } else {
-                    SystemSettings.put(KEY, Integer.toString(value));
-                }
-            } else if (op != 0) {
-                status = FAILED;
-            }
-        } catch (Throwable t) {
-            status = FAILED;
-            System.err.println("KM_TIMEOUT " + (t.getCause() != null ? t.getCause() : t));
-        }
         try {
             now = current();
         } catch (Throwable t) {

@@ -7,8 +7,9 @@ Phone to PC:  type 1 size (u32 width, height, rotation) | type 2 packet (i64 pts
               5 audio aac (i64 pts, u32 length, one AAC frame) | 6 audio config (u32 length, AudioSpecificConfig)
               7 rotation answer (u32 request, u8 status, twice: u8 value, i64 revision; rotation.RotationArm)
               8 screenshot (u32 request, u8 status, u32 length, PNG bytes) | 9 screen timeout (u32 request, u8 status, i32 value, u8 length, serial number)
+              14 keep active (u32 request, u8 status 0 signalled / 2 not possible, i32 the screen's timeout in ms, -1 not known)
 PC to phone:  type 1 touch | 2 key | 3 text | 4 scroll | 5 audio (u8 capture, u8 aac) | 6 key frame | 7 rotation (u32 request, u8 op, u8 key, u8 value, i64 expected revision)
-              8 screenshot (u32 request) | 9 screen timeout (u32 request, u8 op, i32 value, i32 expected)
+              8 screenshot (u32 request) | 9 screen timeout (u32 request, u8 op 0 read, i32 value, i32 expected: a read only) | 15 keep active (u32 request)
 """
 from __future__ import annotations
 
@@ -31,6 +32,8 @@ MSG_CLIPBOARD = 10
 MSG_TREE = 11
 TREE_LIMIT = 4 << 20
 MSG_APPS = 12
+MSG_KEEP_ACTIVE = 14                # phone to PC: the answer to a keep-active signal; the PC's request has number 15
+MSG_DISPLAY = 13                    # the phone's physical screen: PC to phone (u32 request, u8 op: 0 read, 1 dark, 2 lit); answer (u32 request, u8 status 0 done / 1 not supported / 2 failed, u8 state 0 dark / 1 lit / 2 not known)
 CLIPBOARD_LIMIT = 256 << 10             # the phone sends no longer text
 PICTURE_LIMIT = 64 << 20             # no screen picture is larger; a length beyond it means the stream is not what it should be
 ROTATION_NO_ROW = 254               # value codes of a rotation answer: 0..3, this, or anything else (unknown)
@@ -49,7 +52,7 @@ def read_exact(sock: socket.socket, n: int) -> bytes:
 def read_message(sock: socket.socket):
     """One message from the phone: ("size", (width, height, rotation)), ("packet", (pts_us, h264_bytes)),
     ("audio_state", (state, reason)), ("audio_pcm", (pts_us, bytes)), ("audio_aac", (pts_us, bytes)), ("audio_config", bytes) or
-    ("rotation", (request, status, ((value, revision), (value, revision)))), ("screenshot", (request, status, png)) or ("timeout", (request, status, value, serial))."""
+    ("rotation", (request, status, ((value, revision), (value, revision)))), ("screenshot", (request, status, png)), ("timeout", (request, status, value, serial)) or ("keep_active", (request, status, timeout_ms))."""
     kind = read_exact(sock, 1)[0]
     if kind == MSG_SIZE:
         return "size", struct.unpack(">III", read_exact(sock, 12))
@@ -80,6 +83,12 @@ def read_message(sock: socket.socket):
         if length > CLIPBOARD_LIMIT:
             raise RuntimeError(f"Bilinmeyen mesaj: {kind} {length}")
         return "clipboard", (request, status, read_exact(sock, length).decode("utf-8", "replace"))
+    if kind == MSG_DISPLAY:
+        request, status, state = struct.unpack(">IBB", read_exact(sock, 6))
+        return "display", (request, status, state)
+    if kind == MSG_KEEP_ACTIVE:
+        request, status, timeout = struct.unpack(">IBi", read_exact(sock, 9))
+        return "keep_active", (request, status, timeout)
     if kind == MSG_APPS:
         request, status, length = struct.unpack(">IBI", read_exact(sock, 9))
         if length > TREE_LIMIT:
@@ -125,6 +134,10 @@ def pack_timeout(request: int, op: int, value: int, expected: int) -> bytes:
     return struct.pack(">BIBii", MSG_TIMEOUT, request, op, value, expected)
 
 
+def pack_keep_active(request: int) -> bytes:
+    return struct.pack(">BI", 15, request)
+
+
 def pack_clipboard(request: int, op: int, text: str) -> bytes:
     data = text.encode("utf-8")
     return struct.pack(">BIBi", MSG_CLIPBOARD, request, op, len(data)) + data
@@ -134,8 +147,17 @@ def pack_tree(request: int) -> bytes:
     return struct.pack(">BI", MSG_TREE, request)
 
 
+def pack_display(request: int, op: int) -> bytes:
+    return struct.pack(">BIB", MSG_DISPLAY, request, op)
+
+
 def pack_apps(request: int) -> bytes:
     return struct.pack(">BI", MSG_APPS, request)
+
+
+def pack_picture_size(longest_side: int) -> bytes:
+    """14: another picture size on the same connection (0 = the phone's own)."""
+    return struct.pack(">Bi", 14, longest_side)
 
 
 def pack_key_frame() -> bytes:

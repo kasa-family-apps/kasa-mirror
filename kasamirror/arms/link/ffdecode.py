@@ -95,6 +95,7 @@ class _Libs:
         sig(c, "avcodec_open2", c_int, c_void_p, c_void_p, c_void_p)
         sig(c, "avcodec_free_context", None, POINTER(c_void_p))
         sig(c, "avcodec_send_packet", c_int, c_void_p, c_void_p)
+        sig(c, "avcodec_flush_buffers", None, c_void_p)
         sig(c, "avcodec_receive_frame", c_int, c_void_p, c_void_p)
         sig(c, "av_packet_alloc", c_void_p)
         sig(c, "av_packet_free", None, POINTER(c_void_p))
@@ -206,6 +207,10 @@ class H264Decoder:
                 raise HardwareFailure("avcodec_open2 (hardware)")
             raise DecodeError(tr("err.h264_open"))
         self._work = c_void_p(libs.util.av_frame_alloc())
+
+    def flush(self):
+        """Discard references and delayed frames before a new independent access unit."""
+        self._libs.codec.avcodec_flush_buffers(self._ctx)
 
     def decode(self, data: bytes) -> list[Frame]:
         libs, n = self._libs, len(data)

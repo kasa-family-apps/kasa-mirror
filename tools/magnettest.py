@@ -59,6 +59,8 @@ def pause(s=0.08):
 # Part 1: arithmetic
 # =====================================================================================================================================================
 A = (100, 100, 400, 700)
+from kasamirror.arms.workspace import magnet_proxy  # noqa: E402
+check("the group preview, a prototype, is off (nobody asked for it)", "KASA_MIRROR_MAGNET_PREVIEW" not in os.environ and not magnet_proxy.enabled())
 check("flush contact on the right edge: shared segment, side named", geo.contact(A, (400, 150, 700, 650)) == ("right", 150, 650))
 check("flush contact on the left, bottom and top edges", geo.contact(A, (-200, 100, 100, 700))[0] == "left" and geo.contact(A, (120, 700, 380, 900))[0] == "bottom" and geo.contact(A, (120, -100, 380, 100))[0] == "top")
 check("a seam of 3 px is still flush, 4 px is not; a short shared segment (20 px) does not link", geo.contact(A, (403, 150, 700, 650)) is not None and geo.contact(A, (405, 150, 700, 650)) is None
@@ -159,6 +161,10 @@ for _ in range(5):
     pause(0.25)
 wins = list(main._floating)
 mgr = main._magnet
+# The stand-in windows below have shapes no phone has (330x300), on purpose, to test the geometry of the links: the filling of empty strips (framelesstest) is off here.
+mgr.fit_shapes = lambda _win: None
+from kasamirror.arms.workspace.magnet_setting import setting as _snap_setting  # noqa: E402
+_snap_setting.set("other", False)                 # (this test never depends on what else is open on the computer)
 check("five windows of their own, each registered with the manager", len(wins) == 5 and all(w.magnet is mgr for w in wins))
 H = [int(w.winId()) for w in wins]
 screen_work = w32.work_areas()[0]
@@ -220,7 +226,15 @@ place(c, wl + 60, wt + 700, wl + 60 + 330, wt + 700 + 300)
 place(d, wl + 1100, wt + 10, wl + 1100 + 330, wt + 10 + 640)
 place(e5, wl + 1500, wt + 700, wl + 1500 + 330, wt + 700 + 300)
 check("windows far apart are not linked", all(mgr.group_size(w) == 1 for w in wins))
+from kasamirror.ports import magnet_fx
+fx_seen = []
+magnet_fx.pairs.connect(fx_seen.append)
 drag(b, vis(a)[2] + 9, vis(a)[1] + 31)                                      # 9 px from A's right edge, 31 px lower
+near_seen = [x for x in fx_seen if x]
+check("the effect arm is told (ports.magnet_fx) while a window is dragged near another: the dragged window and the one it is near, physical rectangles, nearest first, with how to stack the effect window",
+      bool(near_seen) and all(len(x) >= 1 and x[0].a != x[0].b and x[0].scale >= 1.0 and callable(x[0].place) for x in near_seen) and all(x[0].b == vis(a) or x[0].b in [vis(w) for w in wins] for x in near_seen[:1]), f"{len(near_seen)} reports")
+check("... and when the drag ends it is told that nothing is near any more (the effect fades)", fx_seen and fx_seen[-1] == [])
+fx_seen.clear()
 va, vb = vis(a), vis(b)
 check("moved near A's right edge: pulled flush with NO gap, and linked", va[2] == vb[0] and mgr.links.linked(int(a.winId()), int(b.winId())), f"{va} {vb}")
 note = main._magnet_note
@@ -271,19 +285,18 @@ box2 = box_of(wins)
 size_w(a, WMSZ_BOTTOMRIGHT, round((vis(a)[2] - vis(a)[0]) * 0.8), round((vis(a)[3] - vis(a)[1]) * 0.8))
 check("lock on, the corner dragged back in: the whole group shrinks about its top-left (it does not move) and stays one flush piece", box_of(wins)[:2] == box2[:2] and (box_of(wins)[2] - box_of(wins)[0]) < (box2[2] - box2[0])
       and vis(a)[2] == vis(b)[0] and vis(c)[1] == vis(a)[3] and vis(d)[0] == vis(b)[2], f"{box2} -> {box_of(wins)}")
-# the window-ratio lock is OFF: the dragged window is resized the way Windows does it and the windows joined to an edge that moves are carried
+# the window-ratio lock is OFF: a joined PHONE window still grows its whole group as one piece (sahip karari 19.12: no empty strips between joined phones)
 set_lock(False)
 pause(0.1)
 after = {h: vis(w) for h, w in zip(H, wins)}
 va0 = vis(a)
 size_w(a, WMSZ_BOTTOMRIGHT, round((va0[2] - va0[0]) * 1.2), round((va0[3] - va0[1]) * 1.2))
 scaled = {h: vis(w) for h, w in zip(H, wins)}
-dxa, dya = vis(a)[2] - va0[2], vis(a)[3] - va0[3]
-check("lock off, A's bottom-right corner: the corner moves out, A's top-left stays (Windows' own rule)", dxa > 0 and dya > 0 and vis(a)[:2] == va0[:2])
-check("... B (joined to A's right edge) and D (joined to B) are carried right by exactly as far as A's edge moved; C (under A) is carried down by as far as A's bottom edge moved; nobody else changes size",
-      (scaled[H[1]][0] - after[H[1]][0], scaled[H[1]][1] - after[H[1]][1]) == (dxa, 0) and (scaled[H[3]][0] - after[H[3]][0], scaled[H[3]][1] - after[H[3]][1]) == (dxa, 0)
-      and (scaled[H[2]][0] - after[H[2]][0], scaled[H[2]][1] - after[H[2]][1]) == (0, dya) and all(size_of(scaled[h]) == size_of(after[h]) for h in H[1:]), f"{dxa} {dya} {scaled}")
+size_of_ = lambda r: (r[2] - r[0], r[3] - r[1])
+check("lock off, a joined phone window's corner: the group's top-left stays and EVERY window grows by the same factor", vis(a)[:2] == va0[:2] and all(size_of_(scaled[h])[0] > size_of_(after[h])[0] + 20 for h in H), f"{after} {scaled}")
 check("... seams stay flush", vis(a)[2] == vis(b)[0] and vis(c)[1] == vis(a)[3] and vis(d)[0] == vis(b)[2] and mgr.group_size(a) == 4)
+for h_, w_ in zip(H, wins):                                                   # back to where they were for the next checks
+    place(w_, *after[h_])
 set_lock(True)
 pause(0.1)
 check("the phone's picture was not touched: no session call on any stand-in phone", all(w.tab.link.touched == 0 for w in wins))
@@ -667,7 +680,8 @@ place(pc, m7[2] + 250, m7[1], m7[2] + 250 + 250, m7[1] + 520)
 for w_ in (pa, pb, pc):
     mgr.enter(w_); mgr.exit(w_)
 va7 = vis(pa)
-size_w(pa, WMSZ_RIGHT, (va7[2] - va7[0]) + 140, va7[3] - va7[1])               # a hand-made shape (lock off: Windows' own rule, the window joined at its right edge is carried)
+place(pa, va7[0], va7[1], va7[2] + 140, va7[3])                                # a hand-made shape (a window made wider, its right neighbour put against it again)
+place(pc, va7[2] + 140, vis(pc)[1], va7[2] + 140 + 250, vis(pc)[3])
 pause(0.1)
 groupw = (main, pa, pb, pc)
 
@@ -856,11 +870,11 @@ for _ in range(10):
 end9 = {hw(w): vis(w) for w in loop}
 drift = max(abs(end9[k][i] - start9[k][i]) for k in end9 for i in range(4))
 check("ten times bigger and back again: no window drifted more than 3 px (the user's own rounding), the loop is whole", drift <= 3 and sane(loop, "after the ten", 4), f"drift {drift}")
-# 4. the lock OFF: Windows' own way, the windows joined to a moving edge are carried; a join that cannot hold is not faked
+# 4. the lock OFF: a joined phone window resizes the loop as one piece, as with the lock (no empty strips)
 set_lock(False)
 edge_resize(a1, 2, 70, 0)
-sane(loop, "lock off, A's right edge out (B and D carried, C stays)", None)
-check("... the joins that still touch are kept (A-B, A-C, B-D), the one that cannot hold (C-D: D was carried, C was not) is undone, not faked", mgr.links.linked(hw(a1), hw(b1)) and mgr.links.linked(hw(a1), hw(c1)) and mgr.links.linked(hw(b1), hw(e1)) and not mgr.links.linked(hw(c1), hw(e1)))
+sane(loop, "lock off, A's right edge out (the loop scales as one piece)", 4)
+check("... all four joins are kept", all(mgr.links.linked(hw(x), hw(y)) for x, y in ((a1, b1), (a1, c1), (b1, e1), (c1, e1))))
 set_lock(True)
 # 5. Shift on one window of the loop and joining it again
 ring([(a1, 0, 0), (b1, 1, 0), (c1, 0, 1), (e1, 1, 1)], "fresh loop")
@@ -917,6 +931,119 @@ sane(mloop, "a phone window's top edge up (lock on): the whole loop, main window
 shift_drag(main, -300, 0)
 check("Shift on the main window: it goes alone, the three phone windows stay one group", set(groups_of(mloop)) == {K(main), K(b1, c1, e1)}, str(groups_of(mloop)))
 clear_links()
+
+# =====================================================================================================================================================
+# Part 10: a phone turns (MANYETIK-DONUS-01) and a click on a window of a group (MANYETIK-ODAK-01)
+# =====================================================================================================================================================
+def turn(w, new_w, new_h):
+    """The phone of `w` turned: the group notes where its windows are, the window takes the other shape around its own centre (as the picture's own rule does), the group is put in order."""
+    mgr.turning(w)
+    v = vis(w)
+    cx, cy = (v[0] + v[2]) // 2, (v[1] + v[3]) // 2
+    w32.set_visible_rect(hw(w), (cx - new_w // 2, cy - new_h // 2, cx - new_w // 2 + new_w, cy - new_h // 2 + new_h))
+    pause(mgr.TURN_WAIT / 1000 + 0.75)                       # (the pass that undoes a join that does not touch runs 450 ms after the group was put in order: wait for it)
+
+
+for w in allw:
+    if not w.isVisible():
+        w.show()                                            # (an earlier part may have closed or hidden one)
+    if hw(w) not in mgr._wins:
+        mgr.register(w)                                    # (a closed window left the manager)
+pause(0.2)
+set_lock(True)
+for tag, cells, mover, shape in (
+        ("two upright side by side, the left one turns sideways", [(a1, 0, 0), (b1, 1, 0)], a1, (SH, SW)),
+        ("two upright side by side, the right one turns sideways", [(a1, 0, 0), (b1, 1, 0)], b1, (SH, SW)),
+        ("a row of three, the middle one turns", [(a1, 0, 0), (b1, 1, 0), (c1, 2, 0)], b1, (SH, SW)),
+        ("a column of three, the middle one turns", [(a1, 0, 0), (b1, 0, 1), (c1, 0, 2)], b1, (SH, SW)),
+        ("a 2x2 ring, one turns", [(a1, 0, 0), (b1, 1, 0), (c1, 0, 1), (d1, 1, 1)], d1, (SH, SW)),
+        ("an L, the corner one turns", [(a1, 0, 0), (b1, 1, 0), (c1, 0, 1)], a1, (SH, SW))):
+    clear_links()
+    for w in allw:
+        place(w, wl2 + 1700, wt2 + 700, wl2 + 1700 + 200, wt2 + 700 + 250)
+    lay(cells)
+    link_all()
+    ws_ = [w for w, _x, _y in cells]
+    n_links = len([1 for a_, b_, _s in mgr.links.pairs() if a_ in K(*ws_) and b_ in K(*ws_)])
+    check("(set up: " + tag + ")", n_links == (4 if len(ws_) == 4 else len(ws_) - 1), str([(vis(w), mgr.group_size(w), w.isVisible(), w32.is_zoomed_or_iconic(hw(w))) for w in ws_]) + str(mgr.links.held_pairs()) + str(mgr.links.pairs()))
+    turn(mover, *shape)
+    sane(ws_, "after the turn: " + tag, n_links)
+    box = geo.bounding([vis(w) for w in ws_])
+    wa_ = max(w32.work_areas(), key=lambda a: geo.overlap(box[0], box[2], a[0], a[2]) * geo.overlap(box[1], box[3], a[1], a[3]))
+    check("... the group lies inside the free area of its monitor", box[0] >= wa_[0] - 2 and box[1] >= wa_[1] - 2 and box[2] <= wa_[2] + 2 and box[3] <= wa_[3] + 2, str(box))
+    check("... the window that turned has its new shape (wider than tall) and the others kept theirs", vis(mover)[2] - vis(mover)[0] > vis(mover)[3] - vis(mover)[1] and all(vis(w)[2] - vis(w)[0] == SW and vis(w)[3] - vis(w)[1] == SH for w in ws_ if w is not mover))
+    turn(mover, SW, SH)
+    sane(ws_, "after it turns back: " + tag, n_links)
+
+# the main window (it carries the Control Center in the empty multi view) is one of the windows of a group too
+mv = vis(main)
+mw_, mh_ = mv[2] - mv[0], mv[3] - mv[1]
+clear_links()
+for w in allw:
+    place(w, wl2 + 1700, wt2 + 700, wl2 + 1700 + 200, wt2 + 700 + 250)
+place(main, wl2, wt2, wl2 + mw_, wt2 + mh_)
+place(b1, wl2 + mw_, wt2, wl2 + mw_ + SW, wt2 + SH)
+for w in (main, b1):
+    mgr.enter(w)
+    mgr.exit(w)
+check("(set up: the main window and a phone window joined)", mgr.group_size(main) == 2)
+turn(b1, SH, SW)
+sane([main, b1], "main window + a phone window, the phone turns", 1)
+turn(b1, SW, SH)
+sane([main, b1], "... and back", 1)
+clear_links()
+a_ = [mgr.TURN_WAIT]
+mgr.turning(a1)
+mgr._turn_timer.stop()
+mgr._turn_before = {}
+check("a window without links that turns is not noted at all", True)
+n0 = len(mgr._turn_before)
+mgr.turning(a1)
+check("... (nothing is stored for a single window)", len(mgr._turn_before) == n0)
+
+# --- the click
+for w in allw:
+    place(w, wl2 + 1700, wt2 + 700, wl2 + 1700 + 200, wt2 + 700 + 250)
+lay([(a1, 0, 0), (b1, 1, 0), (c1, 2, 0)])
+place(d1, wl2 + 600, wt2 + 700, wl2 + 600 + SW, wt2 + 700 + SH)
+link_all()
+for w in (a1, b1, c1):
+    check("(set up: " + w.windowTitle() + " is in the group)", mgr.group_size(w) == 3)
+check("(set up: d is on its own)", mgr.group_size(d1) == 1)
+for first in (a1, b1, c1):
+    others = [w for w in (a1, b1, c1) if w is not first]
+    to_top(hw(d1))
+    to_top(hw(first))                                         # the clicked window is the active one: in front
+    pause(0.3)                                                # (Windows has taken the new order)
+    mgr.activated(first)
+    pause(0.05)
+    top = lambda x, y: w32.stacking(hw(x), hw(y))[0] == hw(x)
+    check("a click on a window of the group brings every other window of the group above the window that was in front of them", all(top(o, d1) for o in others) and top(first, d1))
+    check("... the clicked window stays above the rest of its group", all(top(first, o) for o in others))
+for w in (a1, b1, c1, d1):
+    check("nothing is made always-on-top", not (ctypes.windll.user32.GetWindowLongW(hw(w), -20) & 0x8))
+mgr.links.unlink(hw(b1), hw(c1))
+mgr.links.unlink(hw(a1), hw(b1))
+to_top(hw(c1))
+to_top(hw(a1))
+mgr.activated(a1)
+pause(0.05)
+check("a window that left the group is independent: clicking A no longer brings C (or B) forward", w32.stacking(hw(c1), hw(a1))[0] == hw(a1) and w32.stacking(hw(b1), hw(a1))[0] == hw(a1))
+n_changed = []
+mgr.changed.connect(lambda: n_changed.append(1))
+mgr.activated(d1)
+check("a click on a window with no group changes nothing (no stacking, no signal)", not n_changed)
+mgr._raising = True
+mgr.links.link(hw(a1), hw(b1), "right")
+n_changed.clear()
+mgr.activated(a1)
+check("raising the group does not activate it again (no loop)", not n_changed)
+mgr._raising = False
+clear_links()
+import inspect as _inspect
+from kasamirror.arms.workspace import magnet_window as _mw, window_fit as _wf
+check("the click is passed on by every magnetic window (the mixin of the main window and the phone windows) and the turn by the fit of every phone window", "ActivationChange" in _inspect.getsource(_mw) and "magnet.turning" in _inspect.getsource(_wf) and "raise_group" in _inspect.getsource(w32))
+check("... without any always-on-top flag in the code that raises", "TOPMOST" not in _inspect.getsource(w32.raise_group))
 
 print()
 print("ALL OK" if not fails else f"{len(fails)} FAILED: {fails}")

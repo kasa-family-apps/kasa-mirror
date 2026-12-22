@@ -102,7 +102,7 @@ for i, d in enumerate(phones):
             Action("rec.start", icon="circle-dot", where="both", order=24), Action("rec.stop", icon="square", where="both", order=25, enabled=False)]       # (the nine keys of a real phone tool bar)
     tabs.append(ws.add_phone(d, lk, Canvas(), keys))
 pump(0.4)
-main._detach(1)
+main._detach(next(i for i in range(main.tabs.count()) if hasattr(main.tabs.widget(i), "fit")))
 pump(0.4)
 settings = SettingsArm(brain._settings_hooks(), lambda: ws.window)
 settings.open("general")
@@ -294,4 +294,6 @@ for fw in list(main._floating):
     check("a phone window keeps its aspect ratio lock state and is not made unusable by the larger bar", fw.tab.fit.locked and fw.width() >= 200 and fw.height() >= 200, f"{fw.size()}")
 check("no phone was touched by any of this (no session call on the stand-ins)", all(t.link.touched == 0 for t in tabs))
 print("\nALL OK" if not fails else f"\n{len(fails)} FAILED: {fails}", flush=True)
-os._exit(1 if fails else 0)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _leave import leave  # noqa: E402
+leave(1 if fails else 0)

@@ -2,7 +2,7 @@
 # Copyright (C) 2026 KASA Family Apps (Emre Doğan)
 """Audio arm: plays the phone's sound on the PC. Its control centre is AudioArm; the files are its suckers:
 
-  waveout   plays 48 kHz stereo sound through Windows' wave-out interface (no extra library)
+  (the wave-out player itself is host/waveout.py: Windows' wave-out interface, no extra library; the magnetic-window sounds use it too)
 
 The switch is per phone, ON by default (a choice the user made before is kept, on or off), and remembered. Only the phone whose tab is in front is heard, so the sound of two
 phones never mixes by accident. The microphone is never used: the phone sends what it is playing, nothing else. If the phone cannot send sound
@@ -13,7 +13,7 @@ from PySide6.QtCore import QObject, Signal
 
 from ...host import device_prefs
 from ...ports import Action, PhoneLinkPort, tr
-from .waveout import WaveOutPlayer
+from ...host.waveout import WaveOutPlayer
 
 PREF = "audio"
 STATE_UNAVAILABLE = 2

@@ -17,15 +17,18 @@ The main window is one of these windows too (MANYETIK-ANA-PENCERE-01): phone win
 rule as resizing a phone window (MANYETIK-BOYUT-01, MANYETIK-BOYUT-02)."""
 from __future__ import annotations
 
+import time
+
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from .window_memory import load_magnet_hint, save_magnet_hint
 
 from . import magnet_geometry as geo
-from ...ports import resizing
+from ...ports import FxPair, magnet_fx, resizing
 from . import magnet_proxy
 from . import magnet_win32 as w32
 from .magnet_links import Links
+from .magnet_setting import setting as snap_setting
 from .window_fit import lock_setting
 from .scale import notifier as text_size
 
@@ -45,6 +48,12 @@ class MagnetManager(QObject):
         self._hint_done = load_magnet_hint()
         text_size.changed.connect(self._text_size_changed)
         self._before: dict = {}
+        self._turn_before: dict = {}
+        self._turn_timer = QTimer(self)
+        self._turn_timer.setSingleShot(True)
+        self._turn_timer.timeout.connect(self._turned)
+        self._raising = False
+        self._shaped: list = []              # when joined windows were last given their phones' shapes
         lock_setting.changing.connect(self._lock_changing)
         lock_setting.changed.connect(self._lock_changed)
 
@@ -59,14 +68,40 @@ class MagnetManager(QObject):
 
     def _reflow_after_lock(self) -> None:
         before, self._before = self._before, {}
+        self._reflow(before)
+
+    # ---- a phone turns (MANYETIK-DONUS-01) -------------------------------------------------------------------------------------------
+
+    TURN_WAIT = 350                                                    # ms: the window has taken the new shape of the picture (its layout and Windows have finished) when the group is put in order
+
+    def turning(self, win) -> None:
+        """A phone's picture changed shape (upright <-> sideways) and its window is about to take the new one: note where the joined windows are NOW (once, however many steps the window
+        takes), and a little later put the group in order again: the links stay, every joined edge flush, nothing on top of another, the group inside the free area of its monitor."""
+        h = self.key(win)
+        if len(self.links.group(h)) < 2 or self._drag is not None:
+            return
+        if not self._turn_before:
+            self._turn_before = {x: self._os.visible_rect(x) for x in self._live()}
+        self._turn_timer.start(self.TURN_WAIT)
+
+    def _turned(self) -> None:
+        before, self._turn_before = self._turn_before, {}
+        if self._drag is None:
+            self._reflow(before, only_if_resized=True)
+
+    def _reflow(self, before: dict, only_if_resized: bool = False) -> None:
         live = self._live()
         old = {h: r for h, r in before.items() if h in live}
         now = {h: self._os.visible_rect(h) for h in live}
         if not old:
             return
+        if only_if_resized and all(r[2] - r[0] == now[h][2] - now[h][0] and r[3] - r[1] == now[h][3] - now[h][1] for h, r in old.items()):
+            return                                                     # no window changed its size: nothing to put in order
         edges = self.links.pairs()
         scale = max((self._os.scale_of(h) for h in old), default=1.0)
         placed = geo.reflow(old, {h: now[h] for h in old}, edges, self._os.work_areas(), scale)
+        for h in placed:
+            self._quietly(h)
         for h, r in placed.items():
             if r != now[h]:
                 self._os.set_visible_rect(h, r, self._os.borders(h))
@@ -76,6 +111,63 @@ class MagnetManager(QObject):
                 self.links.drop(a, b)
         self.changed.emit()
         QTimer.singleShot(450, self._after_layout)               # a window the screen rule moves later (a group taller than the monitor leaves a window off it): a join that then does not touch is undone, never kept as a fake
+
+    # ---- no empty strips beside a joined phone ---------------------------------------------------------------------------------------
+
+    def fit_shapes(self, win) -> None:
+        """Joined windows never reshape themselves one by one (WindowFit), so a joined phone window could keep empty strips beside its picture. Whether the window-ratio lock is on or off (the lock rules a window that stands alone), every phone
+        window of the group takes its phone's shape, framed or frameless: each keeps its height; where a window cannot be that narrow (its tool bar) the whole group grows by one factor,
+        as far as the screen allows. The links stay and the joined edges are flush again."""
+        h = self.key(win)
+        group = self.links.group(h)
+        if len(group) < 2 or self._drag is not None or resizing.active:
+            return
+        live = self._live()
+        works = self._os.work_areas()
+        found, factor, room = [], 1.0, None
+        for m in (m for m in group if m in live):
+            w = self._wins[m]
+            tab = getattr(w, "tab", None)                                   # (a phone's window; the main window keeps its size)
+            if tab is None:
+                continue
+            canvas = tab.canvas
+            rw, rh = canvas.rotated_native_size()
+            cw, ch = canvas.width(), canvas.height()
+            zoom = tab.fit.zoom_size()
+            if not rw or not rh or ch <= 0 or (zoom is not None and (zoom.width() > cw + 2 or zoom.height() > ch + 2)):
+                continue                                                    # (no picture yet, or a zoomed picture the user moves inside the window)
+            shape, dpr = rw / rh, w.devicePixelRatioF()
+            least = w.minimumSizeHint().expandedTo(w.minimumSize()).width() - (w.width() - cw)
+            factor = max(factor, least / shape / ch)
+            v = self._os.visible_rect(m)
+            spare = max((r[3] - r[1] for r in works), default=0) - (v[3] - v[1])
+            most = 1.0 + max(0, spare) / dpr / ch
+            room = most if room is None else min(room, most)
+            found.append((m, tab, v, cw, ch, shape, least, dpr))
+        factor = min(factor, room or 1.0)
+        changes = []
+        for m, tab, v, cw, ch, shape, least, dpr in found:
+            high = round(ch * factor)
+            wide = max(round(high * shape), least)
+            if abs(wide - cw) > 1 or abs(high - ch) > 1:
+                changes.append((m, tab, (v[0], v[1], v[2] + round((wide - cw) * dpr), v[3] + round((high - ch) * dpr))))
+        now = time.monotonic()
+        self._shaped = [t for t in self._shaped if now - t < 3.0]
+        if not changes or len(self._shaped) >= 3:                           # (it must never go on and on)
+            return
+        self._shaped.append(now)
+        before = {x: self._os.visible_rect(x) for x in live}
+        for m, tab, rect in changes:
+            tab.fit.fill()
+            self._quietly(m)
+            self._os.set_visible_rect(m, rect, self._os.borders(m))
+        self._reflow(before)
+
+    def _quietly(self, h: int) -> None:
+        """The program moves this window itself (MagnetWindowMixin.place_quietly)."""
+        say = getattr(self._wins.get(h), "place_quietly", None)
+        if say is not None:
+            say()
 
     def _text_size_changed(self) -> None:
         """The text size changed: the windows took the room their bars and words now need. A little later the joins whose edges no longer touch are undone (nothing is moved: the windows keep what
@@ -129,7 +221,13 @@ class MagnetManager(QObject):
         h = self.key(win)
         live = self._live()
         self._drag = {"h": h, "free": self._os.shift_held(), "scale": self._os.scale_of(h), "works": self._os.work_areas(),
-                      "live": set(live), "now": {}, "start": {x: self._os.visible_rect(x) for x in live}, "borders": {x: self._os.borders(x) for x in live}, "group": {h} if self._os.shift_held() else self.links.group(h)}
+                      "live": set(live), "now": {}, "start": {x: self._os.visible_rect(x) for x in live}, "borders": {x: self._os.borders(x) for x in live}, "group": {h} if self._os.shift_held() else self.links.group(h), "edges": []}
+        stack = getattr(self._os, "window_stack", None)
+        if snap_setting.get("other") and stack is not None:                  # other programs' visible edges, looked at once as the drag starts
+            try:
+                self._drag["edges"] = geo.visible_edges(stack(set(self._drag["group"])), round(24 * self._drag["scale"]))
+            except Exception:                                                # (never in the way of a drag)
+                pass
 
     def _preview_step(self, d: dict, rect) -> bool:
         """The group preview (off unless KASA_MIRROR_MAGNET_PREVIEW=1): the group is shown at its new layout by ONE light window and the real windows stay as they are until the edge is let go. True when
@@ -203,21 +301,57 @@ class MagnetManager(QObject):
         prop = self._os.to_visible((rect.left, rect.top, rect.right, rect.bottom), b[h])
         dx, dy = prop[0] - start[h][0], prop[1] - start[h][1]
         if d["free"]:
+            magnet_fx.publish([])                                      # Shift: no pull, so no effect
             return False
         group = d["group"]
-        members = {m: geo.shifted(start[m], dx, dy) for m in group if m in start}
-        outside = [(o, start[o]) for o in start if o not in group]
+        alone = len(group) == 1
+        members = {h: prop} if alone else {m: geo.shifted(start[m], dx, dy) for m in group if m in start}   # (alone: the size Windows proposes, also after a change of screen scale)
+        outside = [(o, start[o]) for o in start if o not in group] if snap_setting.get("kasa") else []
         self._release_holds(start, d["scale"])
         ignore = {o for o, _r in outside if any(self.links.held(m, o) for m in group)}
-        sx, sy = geo.snap(list(members.values()), outside, d["works"], d["scale"], ignore)
+        sx, sy = geo.snap(list(members.values()), outside, d["works"] if snap_setting.get("screen") else [], d["scale"], ignore, d["edges"])
         dx, dy = dx + sx, dy + sy
-        d["now"] = {m: geo.shifted(start[m], dx, dy) for m in group if m in start}
+        d["now"] = {h: geo.shifted(prop, sx, sy)} if alone else {m: geo.shifted(start[m], dx, dy) for m in group if m in start}
         self._put([(m, d["now"][m], b[m]) for m in group if m != h and m in start])
-        win_rect = self._os.to_window(geo.shifted(start[h], dx, dy), b[h])
+        self._publish_near(d, group, outside + self._edge_rects(d), ignore)
+        win_rect = self._os.to_window(d["now"][h], b[h])
         changed = win_rect != (rect.left, rect.top, rect.right, rect.bottom)
         rect.left, rect.top, rect.right, rect.bottom = win_rect
         self.changed.emit()
         return changed
+
+    FX_REACH = 300                                                     # how near (at 100 %) a window must be for the effect to take notice of it
+
+    def _edge_rects(self, d: dict) -> list:
+        """The monitor edges and the other programs' edges the dragged window may be pulled to, as thin rectangles just outside the edge: the effect arm draws towards them and marks
+        the join as it does between two windows. They are never windows of ours: nothing is moved, sized or joined to them."""
+        deep = max(2, round(4 * d["scale"]))
+        out = []
+        if snap_setting.get("screen"):
+            for n, (l, t, r, b) in enumerate(d["works"]):
+                for k, rect in enumerate(((l - deep, t, l, b), (r, t, r + deep, b), (l, t - deep, r, t), (l, b, r, b + deep))):
+                    out.append((-1 - (4 * n + k), rect))
+        for n, (side, pos, lo, hi) in enumerate(d["edges"]):
+            rect = {"left": (pos, lo, pos + deep, hi), "right": (pos - deep, lo, pos, hi), "top": (lo, pos, hi, pos + deep), "bottom": (lo, pos - deep, hi, pos)}[side]
+            out.append((-1000 - n, rect))
+        return out
+
+    def _publish_near(self, d: dict, group: set, outside: list, ignore: set) -> None:
+        """Tell the effect arm which windows the dragged group is near (nearest first). It only REPORTS: the pull and the joining are decided above, exactly as before."""
+        reach = self.FX_REACH * d["scale"]
+        near = []
+        for m, rm in d["now"].items():
+            for o, ro in outside:
+                if o in ignore or o in group:
+                    continue
+                gap = geo.gap(rm, ro)
+                if o < 0 and (gap > reach // 5 or geo.gap(d["start"][m], ro) <= 1):
+                    continue                             # an edge: only from close by, and not one the window already rested against when the drag began
+                if gap <= reach:
+                    near.append((gap, m, o, rm, ro))
+        near.sort(key=lambda x: x[0])
+        os_ = self._os
+        magnet_fx.publish([FxPair(rm, ro, d["scale"], lambda hwnd, m=m, o=o: os_.put_above(hwnd, os_.stacking(m, o)[0] if o >= 0 else m)) for _g, m, o, rm, ro in near[:4]])
 
     def sizing(self, win, edge: int, rect) -> bool:
         """WM_SIZING (after the picture's aspect ratio has been applied): the window is resized the way Windows does it (the held edge or corner moves, the opposite one stays: its rectangle is
@@ -231,7 +365,7 @@ class MagnetManager(QObject):
         if len(group) < 2 or h not in start:
             return False
         new = self._os.to_visible((rect.left, rect.top, rect.right, rect.bottom), b[h])
-        if lock_setting.enabled:                               # the window-ratio lock is on: the joined windows grow and shrink as ONE piece, every window by the same factor
+        if lock_setting.enabled or getattr(win, "tab", None) is not None:       # the joined windows grow and shrink as ONE piece: with the window-ratio lock, and for a held phone window also without it (no empty strips)
             return self._scale_group(win, edge, rect, new)
         edges = [p for p in self.links.pairs() if p[0] in group and p[1] in group]
         moved = {m: geo.shifted(start[m], dx, dy) for m, (dx, dy) in geo.carried(edges, h, start[h], new).items() if m in start}
@@ -280,6 +414,8 @@ class MagnetManager(QObject):
         d, self._drag = self._drag, None
         if d is None:
             return
+        QTimer.singleShot(300, lambda w=win: self.fit_shapes(w) if self.key(w) in self._wins else None)      # just joined: no empty strips
+        magnet_fx.publish([])                                          # the drag is over: what was shown fades out
         self._end_preview(d)
         h = d["h"]
         if d["free"]:
@@ -292,16 +428,56 @@ class MagnetManager(QObject):
                 if a in d["group"] and o in d["group"] and (a not in rects or o not in rects or geo.contact(rects[a], rects[o], d["scale"]) is None):
                     self.links.drop(a, o)
         self._release_holds(rects, d["scale"])
-        for m in d["group"]:
+        joined = False
+        for m in d["group"] if snap_setting.get("kasa") else ():
             for o in rects:
                 if o == m or m not in rects or d["free"] and m != h:
                     continue
                 c = geo.contact(rects[m], rects[o], d["scale"])
-                if c is not None and not self.links.linked(m, o) and self.links.link(m, o, c[0]) and not self._hint_done:
-                    self._hint_done = True
-                    save_magnet_hint()
-                    self.first_link.emit(self._wins.get(h))
+                if c is not None and not self.links.linked(m, o) and self.links.link(m, o, c[0]):
+                    joined = True
+                    if not self._hint_done:
+                        self._hint_done = True
+                        save_magnet_hint()
+                        self.first_link.emit(self._wins.get(h))
+        if joined:
+            self._joined_to_front(win)                      # MANYETIK-ODAK-02
         self.changed.emit()
+
+    def _joined_to_front(self, win) -> None:
+        """MANYETIK-ODAK-02: a join with a window behind brings the whole new group to the front (never always-on-top). The dragged window is lifted and the others are put under the
+        HIGHEST window of the group, so a join can only raise windows, never push one behind another program."""
+        h = self.key(win)
+        others = [m for m in self.links.group(h) if m != h and m in self._wins and self._wins[m].isVisible() and not self._os.is_zoomed_or_iconic(m)]
+        if not others or self._os.is_zoomed_or_iconic(h):
+            return
+        self._raising = True
+        try:
+            self._os.to_front(h)
+            top = h
+            for m in others:
+                top = self._os.stacking(top, m)[0]
+            self._os.raise_group(top, [m for m in (h, *others) if m != top])
+        finally:
+            self._raising = False
+    # ---- a click on a window of a group (MANYETIK-ODAK-01) -------------------------------------------------------------------------------
+
+    def activated(self, win) -> None:
+        """A window of a group became the active one (it was clicked): the whole group comes to the front, the clicked window stays the active one and on top of its group. Nothing is made
+        always-on-top (the windows stay in Windows' own order, so a program that is clicked afterwards covers them as usual) and a window that left the group is not touched."""
+        h = self.key(win)
+        if self._raising or h not in self._wins:
+            return
+        group = self.links.group(h)
+        others = [m for m in group if m != h and m in self._wins and self._wins[m].isVisible() and not self._os.is_zoomed_or_iconic(m)]
+        if not others or self._os.is_zoomed_or_iconic(h):
+            return
+        self._raising = True
+        try:
+            self._os.raise_group(h, others)
+        finally:
+            self._raising = False
+        self.changed.emit()                                            # (the lines sit directly above the higher window of a pair: they follow the new order)
 
     # ---- what the lines ask ------------------------------------------------------------------------------------------------------------
 

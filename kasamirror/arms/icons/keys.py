@@ -4,6 +4,8 @@
 focus), only drawn as a KEIS key. It follows the Windows light and dark look, the text size and the screen scale (the key is drawn in whole device pixels)."""
 from __future__ import annotations
 
+from ...ports import balloons
+
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QPainter, QPalette, QPen
 from PySide6.QtWidgets import QApplication, QToolButton
@@ -43,6 +45,12 @@ class KeyButton(QToolButton):
             self.update()
 
     # ---- what is shown -------------------------------------------------------------------------------------------
+
+    def set_symbol(self, symbol: str) -> None:
+        """A key without a QAction of its own that shows its state by another symbol (the Control Center's speaker)."""
+        if symbol != self._symbol:
+            self._symbol = symbol
+            self.update()
 
     def symbol(self) -> str:
         act = self.defaultAction()
@@ -122,7 +130,7 @@ class PairKey(KeyButton):
 
     def refresh(self):
         a = self._active()
-        self.setToolTip(a.toolTip())
+        balloons.say(self, a.toolTip())
         self.setAccessibleName(a.text().replace("&", ""))
         self.setEnabled(a.isEnabled())
 

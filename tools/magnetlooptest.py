@@ -144,4 +144,6 @@ box = geo.bounding(out.values())
 check("a closed loop pushed over the edge of the monitor is brought back inside as one piece (all joins kept)", box[2] <= 3000 and box[3] <= 1500 and len([e for e in edges if geo.contact(out[e[0]], out[e[1]]) is not None]) == 4, str(box))
 
 print("\nALL OK" if not fails else f"\n{len(fails)} FAILED: {fails}", flush=True)
-os._exit(1 if fails else 0)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _leave import leave  # noqa: E402
+leave(1 if fails else 0)

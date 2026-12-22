@@ -199,4 +199,6 @@ w32.thumbnail_register = real_reg
 check("a preview that cannot be made hands the drag to the normal way (the real windows were resized, nothing is invisible)", seen["preview"] is None and all(x.windowOpacity() > 0.99 for x in wins) and seen["during"] != {x: v for x, v in seen["during"].items() if False})
 os.environ.pop("KASA_MIRROR_MAGNET_PREVIEW", None)
 print("\nALL OK" if not fails else f"\n{len(fails)} FAILED: {fails}", flush=True)
-os._exit(1 if fails else 0)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _leave import leave  # noqa: E402
+leave(1 if fails else 0)

@@ -207,7 +207,13 @@ check("an agent types into a text box through Qt's own events (no real keyboard)
 edit.clear()
 r = call(c, "ui.key", window=pw["id"], key="A")
 run_thread(lambda: time.sleep(0.2))
-check("a key press reaches the focused control", r.get("ok"), str(r))
+check("a key press reaches the focused control and writes its letter", r.get("ok") and edit.text() == "a", f"{r} {edit.text()!r}")
+from kasamirror.arms.agent.synth import key_text  # noqa: E402
+from PySide6.QtCore import Qt as _Qt  # noqa: E402
+_M = _Qt.KeyboardModifier
+check("a key carries the character it writes; shortcuts, Shift with a digit and keys without one carry none",
+      [key_text(k, m) for k, m in ((_Qt.Key.Key_5, _M.NoModifier), (_Qt.Key.Key_A, _M.ShiftModifier), (_Qt.Key.Key_Space, _M.NoModifier), (_Qt.Key.Key_A, _M.ControlModifier),
+                                   (_Qt.Key.Key_5, _M.ShiftModifier), (_Qt.Key.Key_Backspace, _M.NoModifier))] == ["5", "A", " ", "", "", ""])
 edit.close()
 
 # ---- human priority ---------------------------------------------------------------------------------------------
@@ -343,6 +349,10 @@ check("its connection closes: out", not arm.shared.glow.info(), str(arm.shared.g
 # ---- inspection pictures are not kept; what the person asked for is not touched ------------------------------------------
 from kasamirror.arms.agent import pictures  # noqa: E402
 folder = Path(HOME) / "KASA Mirror" / "agent-pictures"
+from kasamirror.host import package  # noqa: E402
+_real_family, package.family_name = package.family_name, lambda: "KASA.Test_1234"
+check("a Store copy keeps them in its own data folder (the path an agent outside the package is given must be the real one)", pictures.out_dir() == Path(HOME) / "Packages" / "KASA.Test_1234" / "LocalState" / "agent-pictures", str(pictures.out_dir()))
+package.family_name = _real_family
 mine = Path(HOME) / "my screenshots"
 mine.mkdir(exist_ok=True)
 kept = [mine / "Galaxy_S22_Ultra_20261207_200000.png", mine / "Galaxy_S22_Ultra_20261207_200000.mp4", mine / "phone_1796667535018.jpg", folder / "my-own-note.png"]
@@ -454,11 +464,16 @@ else:
 arm.start()
 
 # ---- the phone's screen tree: protected screens are not read ------------------------------------------------------------
-from kasamirror.arms.agent.phonetree import elements, secure_window  # noqa: E402
+from kasamirror.arms.agent.phonetree import elements, screen_size, secure_window  # noqa: E402
 window = "  Window #0 Window{a u0 x}:" + chr(10) + "    mAttrs={(0,0)(fillxfill) ty=BASE_APPLICATION" + chr(10) + "      fl=%s" + chr(10) + "      pfl=1}" + chr(10) + "    isOnScreen=%s" + chr(10)
 check("a window on the screen that forbids capture is seen (flags as a number or as words)", secure_window(window % ("81812100", "true")) and secure_window(window % ("LAYOUT_IN_SCREEN SECURE", "true")))
 check("an ordinary window, or a protected one that is not on the screen, is not", not secure_window(window % ("81810100", "true")) and not secure_window(window % ("81812100", "false")))
 got = elements('[{"kind": "Button", "text": "OK", "bounds": [100, 200, 300, 400]}]', 1000, 2000)
+check("the screen's own size is what counts, not the smaller picture; a size the person chose comes first; held sideways it is turned",
+      [screen_size("Physical size: 1080x2340" + chr(10), (442, 960)), screen_size("Physical size: 1440x3088" + chr(10) + "Override size: 1080x2316", (596, 1280)),
+       screen_size("Physical size: 1080x2340", (960, 442)), screen_size("", (442, 960))] == [(1080, 2340), (1080, 2316), (2340, 1080), None])
+from kasamirror.host import agent_wire as _wire  # noqa: E402
+check("a picture that is not ready is told in plain words", "Wait a second" in _wire.error("no_picture_yet")["hint"])
 check("each control comes with the middle phone.tap takes", got == [{"kind": "Button", "text": "OK", "x": 0.2, "y": 0.15, "w": 0.2, "h": 0.1}], str(got))
 
 # ---- the end --------------------------------------------------------------------------------------------------

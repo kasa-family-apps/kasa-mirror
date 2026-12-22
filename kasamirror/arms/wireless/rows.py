@@ -8,7 +8,7 @@ from PySide6.QtCore import QRectF, QSize, Qt
 from PySide6.QtGui import QPainter, QPalette, QPen
 from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-from ...ports import icons
+from ...ports import balloons, icons
 
 
 class Flex(QWidget):
@@ -75,7 +75,7 @@ class NetRow(QWidget):
             label.setTextFormat(Qt.TextFormat.PlainText)
         for label in (self.name, self.state):
             label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            label.setToolTip(label.text())
+            balloons.say(label, label.text())
         words = QVBoxLayout()
         words.setSpacing(0)
         words.addWidget(self.name)

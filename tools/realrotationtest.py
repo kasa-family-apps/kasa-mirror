@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 KASA Family Apps (Emre Doğan)
 """Owner-approved REAL phone test (never part of nophone.py):  python tools/realrotationtest.py <adb serial>
-Rotation restore and the screen-timeout (stay awake) restore on one real, USB-connected phone, with the program's own code and the real adb.
+Rotation restore, and the stay-awake keeper (it writes no setting; it gives back an earlier version's screen timeout), on one real, USB-connected phone, with the program's own code and the real adb.
   * the program's notes live in a temporary folder, so the owner's own KASA Mirror settings are not touched
   * the phone's three settings are read first and put back exactly in a finally block, whatever happens
   * "the user" is simulated with plain adb settings writes (a real change: Android gives the row a new id)
@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from kasamirror.arms import controls  # noqa: E402
-from kasamirror.arms.controls import awake_keeper as ak, phone_rotation as rot  # noqa: E402
+from kasamirror.arms.controls import awake_keeper as ak, awake_restore as rs, phone_rotation as rot  # noqa: E402
 from kasamirror.host import adb, device_prefs  # noqa: E402
 from kasamirror.ports import Device  # noqa: E402
 
@@ -164,41 +164,31 @@ try:
     print("      display after close :", after.replace("\n", " | "))
     check("R8 the real settings are the earlier ones after the last close", state() == base, str(state()))
 
-    # ---- stay awake (screen timeout)
-    keeper = ak.AwakeKeeper()
+    # ---- stay awake: no setting is written; what an earlier version left behind is given back, a value the user set since is not touched
     dev = Device(SERIAL, "device", "SM_S908B", kind="phone")
-    keeper.set_devices([dev])
-    keeper.set_enabled(True)
-    keeper.wait(15)
     timeout0 = ORIGINAL["screen_off_timeout"]
-    check("A1 switch on: the phone gets the largest timeout Android accepts", get("screen_off_timeout") == str(ak.FOREVER_MS), get("screen_off_timeout"))
-    keeper.set_enabled(False)
-    keeper.wait(15)
-    check("A1 switch off: the earlier value is back", get("screen_off_timeout") == timeout0, get("screen_off_timeout"))
-
-    keeper.set_enabled(True)
-    keeper.wait(15)
-    put("screen_off_timeout", "120000")                   # the user changes it on the phone
-    keeper.set_devices([])
+    keeper = ak.AwakeKeeper()
     keeper.set_devices([dev])
-    keeper.wait(15)
-    check("A2 a value the user set meanwhile is not overwritten when the phone reconnects", get("screen_off_timeout") == "120000", get("screen_off_timeout"))
-    keeper.set_enabled(False)
-    keeper.wait(15)
-    check("A2 ... nor when the switch goes off", get("screen_off_timeout") == "120000", get("screen_off_timeout"))
-    put("screen_off_timeout", timeout0)
-
     keeper.set_enabled(True)
-    keeper.wait(15)
+    time.sleep(8)
+    check("A1 switch on: the phone's own screen timeout is exactly as it was (a signal changes no setting)", get("screen_off_timeout") == timeout0, get("screen_off_timeout"))
     keeper.shutdown()
-    check("A3 program end gives the timeout back (the switch stays wanted)", get("screen_off_timeout") == timeout0 and ak.global_wanted() is True, get("screen_off_timeout"))
+    keeper.set_enabled(False)
+    check("A1 switch off: still as it was", get("screen_off_timeout") == timeout0, get("screen_off_timeout"))
+
+    phone = sh("getprop ro.serialno")
+    put("screen_off_timeout", str(rs.FOREVER_MS))                   # what the previous version left, with its note
+    device_prefs.put(phone, rs.PENDING, "120000")
     k2 = ak.AwakeKeeper()
     k2.set_devices([dev])
     k2.wait(15)
-    check("A3 the next start applies it again", get("screen_off_timeout") == str(ak.FOREVER_MS), get("screen_off_timeout"))
-    k2.set_enabled(False)
-    k2.wait(15)
-    check("A3 and off gives it back again", get("screen_off_timeout") == timeout0, get("screen_off_timeout"))
+    check("A2 an earlier version's value is given back once", get("screen_off_timeout") == "120000" and device_prefs.get(phone, rs.PENDING) == "", get("screen_off_timeout"))
+    put("screen_off_timeout", "90000")                              # the user's own value, with a stale note
+    device_prefs.put(phone, rs.PENDING, "45000")
+    k3 = ak.AwakeKeeper()
+    k3.set_devices([dev])
+    k3.wait(15)
+    check("A3 a value the user set since is not overwritten (the note is dropped)", get("screen_off_timeout") == "90000" and device_prefs.get(phone, rs.PENDING) == "", get("screen_off_timeout"))
 finally:
     put("accelerometer_rotation", ORIGINAL["accelerometer_rotation"])
     put("user_rotation", ORIGINAL["user_rotation"])

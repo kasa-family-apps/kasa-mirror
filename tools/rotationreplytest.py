@@ -106,11 +106,11 @@ t0 = time.monotonic()
 assert quiet.rows() is None and time.monotonic() - t0 < 1.0 and not quiet.requests.waiting                              # a lost connection ends the wait at once
 assert PhoneLink("synthetic-offline").rotation_rows() is None
 off = PhoneLink("synthetic-offline-2")
-assert off.screenshot() is None and off.screen_timeout() is None and off.set_screen_timeout(5) is None
-assert wire.pack_screenshot(3) == struct.pack(">BI", 8, 3) and wire.pack_timeout(4, 1, 2147483647, -1) == struct.pack(">BIBii", 9, 4, 1, 2147483647, -1)
+assert off.screenshot() is None and off.screen_timeout() is None and off.keep_active() is None
+assert wire.pack_screenshot(3) == struct.pack(">BI", 8, 3) and wire.pack_timeout(4, 0, 0, -1) == struct.pack(">BIBii", 9, 4, 0, 0, -1) and wire.pack_keep_active(5) == struct.pack(">BI", 15, 5)
 a, b = socket.socketpair()
-a.sendall(struct.pack(">BIBI", 8, 11, 0, 4) + b"\x89PNG" + struct.pack(">BIBiB", 9, 12, 1, 600000, 3) + b"S22" + struct.pack(">BIBI", 8, 13, 0, wire.PICTURE_LIMIT + 1))
-assert wire.read_message(b) == ("screenshot", (11, 0, b"\x89PNG")) and wire.read_message(b) == ("timeout", (12, 1, 600000, "S22"))
+a.sendall(struct.pack(">BIBI", 8, 11, 0, 4) + b"\x89PNG" + struct.pack(">BIBiB", 9, 12, 1, 600000, 3) + b"S22" + struct.pack(">BIBi", 14, 14, 0, 15000) + struct.pack(">BIBI", 8, 13, 0, wire.PICTURE_LIMIT + 1))
+assert wire.read_message(b) == ("screenshot", (11, 0, b"\x89PNG")) and wire.read_message(b) == ("timeout", (12, 1, 600000, "S22")) and wire.read_message(b) == ("keep_active", (14, 0, 15000))
 try:
     wire.read_message(b)
     raise AssertionError("an impossible length was accepted")
@@ -122,9 +122,10 @@ from kasamirror.arms.link.screen_requests import ScreenRequests  # noqa: E402
 
 shared = Requests(timeout=1.0)
 pictures = ScreenRequests(shared, lambda n: not threading.Thread(target=shared.answer, args=(n, (n, 0, b"png"))).start(),
-                          lambda n, op, v, e: not threading.Thread(target=shared.answer, args=(n, (n, 1 if e == 7 else 0, 600000, "S"))).start())
-assert pictures.picture() == b"png" and pictures.timeout() == (600000, "S") and pictures.set_timeout(5, 7) == (False, 600000, "S") and pictures.set_timeout(5) == (True, 600000, "S")
+                          lambda n, op, v, e: not threading.Thread(target=shared.answer, args=(n, (n, 0, 600000, "S"))).start(),
+                          send_keep_active=lambda n: not threading.Thread(target=shared.answer, args=(n, (n, 0, 15000))).start())
+assert pictures.picture() == b"png" and pictures.timeout() == (600000, "S") and pictures.keep_active() == (True, 15000)
 failing = ScreenRequests(shared, lambda n: not threading.Thread(target=shared.answer, args=(n, (n, 2, b""))).start(), lambda *a: False)
-assert failing.picture() is None and failing.timeout() is None and failing.set_timeout(5) is None and not shared.waiting
+assert failing.picture() is None and failing.timeout() is None and failing.keep_active() is None and not shared.waiting
 
 print("ALL OK: complete receipt restores; truncated or missing receipt never overwrites the setting; questions over the connection are matched, end on silence and on loss")

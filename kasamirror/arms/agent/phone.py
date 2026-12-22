@@ -72,19 +72,25 @@ def phone_state(call, a):
 
 @command("phone.view", "phone_view", "A fast picture of the phone's live picture as it is shown now (scaled; costs the phone nothing), for your own inspection (it is not kept).", {"serial": "string", "max_side": "integer?", "format": "string?"}, gui=False)
 def phone_view(call, a):
-    link = _link(call, a["serial"])
+    serial = a["serial"]
+    expected = pictures.session(call, serial)
+    link = expected[0]
     side = int(a.get("max_side", 960) or 960)
 
     def shown():
-        surface = call.host.phone_surface(a["serial"])
-        if surface is None or not surface.isVisible():
-            return False, None                      # a phone whose tab is behind another: its picture here is not drawn, and an old one must not pass for the screen
-        return True, surface.thumbnail(side)
+        pictures.session(call, serial, expected)
+        surface = call.host.phone_surface(serial)
+        if surface is None or not surface.isVisible() or not link.video_metrics()["live"]:
+            return None
+        image = surface.thumbnail(side, cached=False)
+        return image if link.video_metrics()["live"] else None
 
-    visible, img = call.s.bridge.call(shown, 5)
-    if not visible:
+    img = call.s.bridge.call(shown, 5)
+    if img is None or img.isNull():
+        pictures.session(call, serial, expected)
         png = link.screenshot()
         img = pictures.scaled(QImage.fromData(png), side) if png else None
+    pictures.session(call, serial, expected)
     if img is None or img.isNull():
         raise KeyError("no_picture_yet")
     return pictures.save(call, img, "phone", str(a.get("format", "jpg")), 80)
@@ -92,11 +98,13 @@ def phone_view(call, a):
 
 @command("phone.screenshot", "phone_view", "The phone's screen at full size (slow: a second or more), for your own inspection (it is not kept). When the person asks for a screenshot, use phone.region.", {"serial": "string"}, gui=False)
 def phone_screenshot(call, a):
-    link = _link(call, a["serial"])
-    png = link.screenshot()
-    if not png:
+    expected = pictures.session(call, a["serial"])
+    png = expected[0].screenshot()
+    image = QImage.fromData(png) if png else QImage()
+    pictures.session(call, a["serial"], expected)
+    if image.isNull():
         raise KeyError("no_picture")
-    return pictures.save(call, QImage.fromData(png), "phone_full", "png", 100)
+    return pictures.save(call, image, "phone_full", "png", 100)
 
 
 def _check_input(call, serial: str) -> None:
@@ -198,19 +206,26 @@ def phone_scroll(call, a):
 @command("phone.region", "ui", "Take a screenshot of the whole screen or of a part of it (x, y, w, h as 0..1 of the picture), the same as the person's own screenshot: it is copied "
          "saved where the person set it up (the answer holds the file). The person's clipboard is left alone unless copy is true (set it only when they asked for it).", {"serial": "string", "x": "number?", "y": "number?", "w": "number?", "h": "number?", "copy": "boolean?"}, gui=False)
 def phone_region(call, a):
-    _link(call, a["serial"])
+    serial = a["serial"]
+    expected = pictures.session(call, serial)
     area = None
     if all(a.get(k) is not None for k in ("x", "y", "w", "h")):
         x, y, w, h = (float(a[k]) for k in ("x", "y", "w", "h"))
         if not (0 <= x < 1 and 0 <= y < 1 and 0 < w <= 1 and 0 < h <= 1):
             raise PermissionError(wire.REFUSED)
         area = (x, y, min(w, 1 - x), min(h, 1 - y))
-    before = call.host.capture_last(a["serial"])[0]
-    call.s.bridge.call(lambda: call.host.capture_area(a["serial"], area, bool(a.get("copy"))), 10)
+    def begin():
+        pictures.session(call, serial, expected)
+        before = call.host.capture_last(serial)[0]
+        call.host.capture_area(serial, area, bool(a.get("copy")))
+        return before
+
+    before = call.s.bridge.call(begin, 10)
     import time
     end = time.time() + 12
     while time.time() < end:
-        n, path = call.host.capture_last(a["serial"])
+        n, path = call.host.capture_last(serial)
+        pictures.session(call, serial, expected)
         if n > before:
             return {"path": path, "area": area, "saved": bool(path)}
         time.sleep(0.1)

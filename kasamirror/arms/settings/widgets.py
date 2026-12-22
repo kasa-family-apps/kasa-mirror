@@ -6,11 +6,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QRect, QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QRect, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QFont, QPainter, QPalette, QPen
-from PySide6.QtWidgets import (QAbstractButton, QBoxLayout, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QBoxLayout, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
-from ...ports import looks, icons, textsize, tr
+from ...ports import balloons, looks, icons, textsize, tr
 
 NARROW = 460                     # a row narrower than this puts its control under the words
 
@@ -71,6 +71,160 @@ def _metal_switch(switch, p: QPainter, pal, on: bool):
         p.drawRect(QRect(1, 1, switch.W - 2, switch.H - 2))
 
 
+class _Bar(QAbstractSlider):
+    """The slider itself: a groove with the part up to the value filled, and a knob. Drawn from the palette (the original looks) or as metal (a theme that draws everything itself,
+    like the switch). A real slider: the keyboard (arrows, Page Up/Down, Home, End) and screen readers work, and it shows a focus ring. The wheel moves it only while it has the focus,
+    so scrolling the page over it never changes a value by accident."""
+    H = 26
+
+    def __init__(self):
+        super().__init__()
+        self.setOrientation(Qt.Orientation.Horizontal)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setSingleStep(1)
+        self.setPageStep(10)
+        self.setTracking(True)
+
+    def sizeHint(self) -> QSize:
+        return QSize(190, self.H)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(110, self.H)
+
+    def _knob(self) -> int:
+        return 14 if not looks.mechanical else 12
+
+    def _span(self) -> tuple:
+        k = self._knob()
+        return k / 2 + 2, self.width() - k / 2 - 2          # where the middle of the knob may stand
+
+    def _x_of(self, value: int) -> float:
+        lo, hi = self._span()
+        span = max(1, self.maximum() - self.minimum())
+        share = (value - self.minimum()) / span
+        if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
+            share = 1 - share
+        return lo + (hi - lo) * share
+
+    def _value_at(self, x: float) -> int:
+        lo, hi = self._span()
+        share = min(1.0, max(0.0, (x - lo) / max(1.0, hi - lo)))
+        if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
+            share = 1 - share
+        return round(self.minimum() + share * (self.maximum() - self.minimum()))
+
+    def mousePressEvent(self, event):                                  # noqa: N802 (Qt name)
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.setFocus(Qt.FocusReason.MouseFocusReason)
+            self.setSliderDown(True)
+            self.setValue(self._value_at(event.position().x()))
+            event.accept()
+
+    def mouseMoveEvent(self, event):                                   # noqa: N802
+        if self.isSliderDown():
+            self.setValue(self._value_at(event.position().x()))
+            event.accept()
+
+    def mouseReleaseEvent(self, event):                                # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton and self.isSliderDown():
+            self.setSliderDown(False)
+            event.accept()
+
+    def wheelEvent(self, event):                                       # noqa: N802
+        if self.hasFocus():
+            super().wheelEvent(event)
+        else:
+            event.ignore()
+
+    def paintEvent(self, _event):                                      # noqa: N802
+        p = QPainter(self)
+        pal = self.palette()
+        x = self._x_of(self.value())
+        mid = self.height() / 2
+        k = self._knob()
+        rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        if looks.mechanical:
+            p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+            groove = QRect(2, int(mid) - 5, self.width() - 4, 10)
+            inner = icons.bevel(p, groove, True, pal.color(QPalette.ColorRole.Mid))
+            fill = QRect(int(x), inner.top(), inner.right() - int(x) + 1, inner.height()) if rtl else QRect(inner.left(), inner.top(), int(x) - inner.left() + 1, inner.height())
+            p.fillRect(fill, pal.color(QPalette.ColorRole.Highlight))
+            icons.bevel(p, QRect(int(x - k / 2), 2, k, self.height() - 4), False, icons.brushed(pal.color(QPalette.ColorRole.Button)))
+            if self.hasFocus():
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.setPen(QPen(pal.color(QPalette.ColorRole.WindowText), 2))
+                p.drawRect(QRect(int(x - k / 2) - 2, 0, k + 4, self.height() - 1))
+            return
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        groove = QRectF(2, mid - 3, self.width() - 4, 6)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(pal.color(QPalette.ColorRole.Mid))
+        p.drawRoundedRect(groove, 3, 3)
+        filled = QRectF(x, groove.top(), groove.right() - x, groove.height()) if rtl else QRectF(groove.left(), groove.top(), x - groove.left(), groove.height())
+        p.setBrush(pal.color(QPalette.ColorRole.Highlight))
+        p.drawRoundedRect(filled, 3, 3)
+        p.setBrush(pal.color(QPalette.ColorRole.HighlightedText))
+        p.setPen(QPen(pal.color(QPalette.ColorRole.Highlight), 2))
+        p.drawEllipse(QPointF(x, mid), k / 2, k / 2)
+        if self.hasFocus():
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(pal.color(QPalette.ColorRole.Link), 2))
+            p.drawEllipse(QPointF(x, mid), k / 2 + 3, k / 2 + 3)
+
+
+class LevelControl(QWidget):
+    """A level in whole percent: the slider and, at the right, the value now ("50 %"). Every change is applied at once through `changed`; `set_value` shows a value that came from
+    elsewhere (the menu, a reset) without answering back, and never while the user is holding the slider."""
+    changed = Signal(int)
+
+    def __init__(self, low: int, high: int):
+        super().__init__()
+        self.bar = _Bar()
+        self.bar.setRange(low, high)
+        self.text = QLabel()
+        self.text.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
+        self.text.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(10)
+        row.addWidget(self.bar, 1)
+        row.addWidget(self.text)
+        self.bar.valueChanged.connect(self._moved)
+        self._fit()
+        self._show_text()
+
+    def _fit(self) -> None:
+        self.text.setFixedWidth(self.text.fontMetrics().horizontalAdvance("100 %") + 6)
+
+    def changeEvent(self, event):                                      # noqa: N802
+        if event.type() == QEvent.Type.FontChange:
+            self._fit()
+        super().changeEvent(event)
+
+    def _show_text(self) -> None:
+        self.text.setText(f"{self.bar.value()} %")
+
+    def _moved(self, value: int) -> None:
+        self._show_text()
+        self.changed.emit(value)
+
+    def value(self) -> int:
+        return self.bar.value()
+
+    def set_value(self, value: int) -> None:
+        if self.bar.isSliderDown() or self.bar.value() == value:
+            return
+        self.bar.blockSignals(True)
+        self.bar.setValue(value)
+        self.bar.blockSignals(False)
+        self._show_text()
+
+    def sizeHint(self) -> QSize:
+        return QSize(260, _Bar.H)
+
+
 class Combo(QComboBox):
     """The one drop-down of the Settings window: a quiet field with a plain arrow at the right, no separate button, no divider (the style sheet takes the built-in button away;
     the arrow is drawn here, in the text colour, on the left when the window reads right to left)."""
@@ -108,7 +262,7 @@ class PathField(Combo):
 
     def set_path(self, path: str):
         self.setItemText(0, path)
-        self.setToolTip(path)
+        balloons.say(self, path)
 
     def showPopup(self):                                  # noqa: N802 (Qt name)
         self._on_press()
@@ -181,7 +335,7 @@ class FolderControl(QWidget):
 
     def retranslate(self):
         self.open_btn.setText(tr("places.open"))
-        self.open_btn.setToolTip(tr("places.open_tip"))
+        balloons.say(self.open_btn, tr("places.open_tip"))
         self.note.setText(tr("places.open_failed"))
         self.refresh()
 

@@ -14,7 +14,7 @@ from ... import APP_NAME, CONTACT_EMAIL, DEVELOPER, LICENSE_ID, PUBLISHER, SOURC
 from ...host import save_places
 from ...ports import SettingsHooks, icons, textsize, tr
 from .about_cards import AboutHeader, LinkCard
-from .widgets import ButtonRow, Card, Combo, DiagInput, FolderControl, PathField, Row, Switch
+from .widgets import ButtonRow, Card, Combo, DiagInput, FolderControl, LevelControl, PathField, Row, Switch
 
 
 class Page(QScrollArea):
@@ -106,6 +106,18 @@ class Page(QScrollArea):
         self._readers.append(read)
         self._add(card, name, Row(box, title_key, desc_key))
         return box
+
+    def level(self, card: Card, name: str, title_key: str, desc_key: str, low: int, high: int, get, set_):
+        """A slider in whole percent with the value at its right. A change is applied at once (`set_(value)`); `get()` is what is shown now."""
+        control = LevelControl(low, high)
+
+        def read():
+            control.set_value(get())
+
+        control.changed.connect(lambda value: set_(value))
+        self._readers.append(read)
+        self._add(card, name, Row(control, title_key, desc_key))
+        return control
 
     def switch(self, card: Card, name: str, title_key: str, desc_key: str, get, set_):
         sw = Switch()
@@ -296,12 +308,33 @@ def _general(h: SettingsHooks) -> Page:
             p.combo(card, "theme", "menu.theme", "", lambda: [(m, tr(k)) for m, k in h.theme_choices], h.theme_get, h.theme_set)
         if h.text_size_get is not None:
             p.combo(card, "textsize", "settings.text_size", "settings.text_size_desc", lambda: [(v, f"{v} %") for v in h.text_size_choices], h.text_size_get, h.text_size_set)
-    if h.aspect_lock_get is not None or h.scroll_hint_get is not None:
+    frameless = h.phones is not None and h.bare_get is not None
+    if h.aspect_lock_get is not None or h.scroll_hint_get is not None or h.multi_layout_get is not None or h.control_auto_get is not None or frameless:
         card = p.group("settings.grp.window")
         if h.aspect_lock_get is not None:
             p.switch(card, "lock", "fit.lock", "fit.lock_tip", h.aspect_lock_get, h.aspect_lock_set)
         if h.scroll_hint_get is not None:
             p.switch(card, "scroll", "scrollhint.menu", "scrollhint.text", h.scroll_hint_get, h.scroll_hint_set)
+        if h.multi_layout_get is not None:                       # how the phones are arranged in the multi view (COKLU-YERLESIM-01): the menu shows the same two values
+            p.combo(card, "multi_layout", "multi.layout", "multi.layout_tip", lambda: [(m, tr(k)) for m, k in h.multi_layout_choices], h.multi_layout_get, h.multi_layout_set)
+            p.combo(card, "multi_columns", "multi.columns", "multi.columns_tip", lambda: [(n, str(n)) for n in h.multi_columns_choices], h.multi_columns_get, h.multi_columns_set)
+        if h.control_auto_get is not None:                       # KASA Control Center shows itself in the empty multi view (KONTROL-MERKEZI-01): the menu shows the same value
+            p.switch(card, "control_auto", "cc.auto", "cc.auto_tip", h.control_auto_get, h.control_auto_set)
+        if frameless:                                            # one phone's own window without bars: the Görünüm menu and the Control Center show the same switch
+            _phone_bare(p, card, h)
+    if h.snap_get is not None:                               # what a dragged window is pulled to (MANYETIK-GENISLETME-01): the menu shows the same three
+        card = p.group("magnet.snap")
+        for name in ("kasa", "screen", "other"):
+            p.switch(card, f"snap_{name}", f"magnet.snap.{name}", "magnet.snap.other_tip" if name == "other" else "",
+                     lambda n=name: h.snap_get(n), lambda on, n=name: h.snap_set(n, on))
+    if h.fx_get is not None:                                 # the effects of magnetic windows: the picture and the sound are each on/off, each has its style; sound volume, intensity
+        card = p.group("magnetfx.grp")
+        p.switch(card, "fx_visual", "magnetfx.visual", "magnetfx.visual_tip", lambda: h.fx_get("visual"), lambda on: h.fx_set("visual", on))
+        p.combo(card, "fx_visual_kind", "magnetfx.visual_kind", "", lambda: list(h.fx_choices("visual_kind")), lambda: h.fx_get("visual_kind"), lambda v: h.fx_set("visual_kind", v))
+        p.switch(card, "fx_sound", "magnetfx.sound", "magnetfx.sound_tip", lambda: h.fx_get("sound"), lambda on: h.fx_set("sound", on))
+        p.combo(card, "fx_sound_kind", "magnetfx.sound_kind", "", lambda: list(h.fx_choices("sound_kind")), lambda: h.fx_get("sound_kind"), lambda v: h.fx_set("sound_kind", v))
+        p.level(card, "fx_volume", "magnetfx.volume", "", *h.fx_range("volume"), lambda: h.fx_get("volume"), lambda v: h.fx_set("volume", v))
+        p.level(card, "fx_intensity", "magnetfx.intensity", "magnetfx.intensity_tip", *h.fx_range("intensity"), lambda: h.fx_get("intensity"), lambda v: h.fx_set("intensity", v))
     if h.screen_sizes is not None:
         SizeCard(p, h)
     if h.quality_get is not None:
@@ -510,6 +543,21 @@ def _phone_quality(page: Page, card: Card, h: SettingsHooks):
     box.activated.connect(lambda index: picker.serial and h.phone_quality_set(picker.serial, box.itemData(index)))
     page._add(card, "phone_quality", Row(box, "settings.phone_quality"))
     page._fillers.append(show)
+
+
+def _phone_bare(page: Page, card: Card, h: SettingsHooks):
+    switch = Switch()
+
+    def show():
+        state = h.bare_get(picker.serial) if picker.serial else None
+        switch.blockSignals(True)
+        switch.setChecked(bool(state))
+        switch.blockSignals(False)
+        switch.setEnabled(state is not None)                  # (only a phone in a window of its own)
+
+    picker = PhonePicker(page, card, "bare_phone", h, show)
+    switch.toggled.connect(lambda on: picker.serial and h.bare_set(picker.serial, on))
+    page._add(card, "bare", Row(switch, "window.bare", "window.bare_tip"))
 
 
 def _phone_sound(page: Page, card: Card, h: SettingsHooks):

@@ -273,6 +273,7 @@ srv2 = http.server.ThreadingHTTPServer(("127.0.0.1", 0), G)
 threading.Thread(target=srv2.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{srv2.server_port}/ok"
 feed.TIMEOUT = 1
+feed.TOTAL_TIMEOUT = 2          # the limit of the whole check is the one the program keeps exactly; WinHTTP's own limit of a phase is coarse (1 s was measured as 1.7 to 5.6 s)
 
 
 def query(mode):
@@ -288,7 +289,10 @@ check("404 (no release yet, or a private repository) is a failed check with the 
 check("403 (rate limit) is a failed check", query("code403") == ("http", 403))
 check("429 (too many requests) is a failed check", query("code429") == ("http", 429))
 check("500 is a failed check", query("code500") == ("http", 500))
-check("a time-out is a failed check, quickly", (lambda t0: query("hang")[0] == "timeout" and time.time() - t0 < 2.5)(time.time()), "")
+t0 = time.time()
+hung = query("hang")
+checktime = time.time() - t0
+check("a time-out is a failed check, quickly", hung[0] == "timeout" and checktime < 2.5, f"{hung} {checktime:.2f} s")
 s0 = socket.socket()
 s0.bind(("127.0.0.1", 0))
 dead = s0.getsockname()[1]
@@ -336,7 +340,7 @@ arm._auto_tick()
 settle()
 check("and no second request before the next scheduled moment", state["hits"] == n)
 srv2.shutdown()
-feed.TIMEOUT = 8
+feed.TIMEOUT, feed.TOTAL_TIMEOUT = 8, 20
 
 # the Store copy: the Store's own page only
 upd.channel.install_channel = lambda: "store"

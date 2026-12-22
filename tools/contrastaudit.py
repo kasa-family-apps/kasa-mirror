@@ -20,7 +20,7 @@ from _rig import Rig  # noqa: E402
 from PySide6.QtCore import QPoint, QRect, Qt  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QPalette  # noqa: E402
 from shiboken6 import isValid  # noqa: E402
-from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QCheckBox, QComboBox, QLabel, QLineEdit, QMenu, QPushButton, QRadioButton, QToolButton, QWidget)  # noqa: E402
+from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QCheckBox, QComboBox, QLabel, QLineEdit, QMenu, QPushButton, QRadioButton, QScrollArea, QToolButton, QWidget)  # noqa: E402
 
 from kasamirror.arms.settings import SettingsArm  # noqa: E402
 from kasamirror.arms.settings.widgets import PathField  # noqa: E402
@@ -44,14 +44,14 @@ def ratio(a, b) -> float:
     return (la + 0.05) / (lb + 0.05)
 
 
-def measure(img: QImage):
+def measure(img: QImage, every_pixel: bool = False):
     """(background colour, letter colour, ratio) of a picture of some text: the background is the commonest colour, the letters the strongest colour against it (anti-aliasing ignored)."""
     w, h = img.width(), img.height()
     if w < 4 or h < 4:
         return None
     counts = {}
     px = []
-    step = max(1, int(((w * h) / 3500) ** 0.5))                     # about 3500 samples whatever the size (a big label is not walked pixel by pixel)
+    step = 1 if every_pixel else max(1, int(((w * h) / 3500) ** 0.5))                     # about 3500 samples whatever the size (a big label is not walked pixel by pixel)
     for y in range(0, h, step):
         for x in range(0, w, step):
             c = img.pixelColor(x, y)
@@ -72,6 +72,8 @@ def measure(img: QImage):
 
 def report(where: str, text: str, img: QImage, enabled: bool = True, need: float | None = None):
     m = measure(img)
+    if m is not None and m[2] < (need or NEED):                       # too faint in the samples: every pixel is looked at before it is called a finding (few thin letters in a wide field: the samples may hit only their coloured edges)
+        m = measure(img, True)
     if m is None:
         return
     bg, fg, r = m
@@ -132,6 +134,13 @@ def audit_widgets(root: QWidget, where: str, app):
             continue
         if w.objectName() == "qt_toolbar_ext_button" or type(w).__name__ == "KeyButton":
             continue
+        if w.visibleRegion().boundingRect().height() < w.height():      # half scrolled away: brought into view, otherwise only its edge would be measured
+            area = w.parentWidget()
+            while area is not None and not isinstance(area, QScrollArea):
+                area = area.parentWidget()
+            if area is not None and area.widget() is not None:
+                area.ensureWidgetVisible(w, 0, 8)
+                app.processEvents()
         report(f"{where} / {type(w).__name__} {w.objectName() or ''}", t, shot_of(w), w.isEnabled())
 
 
@@ -155,7 +164,7 @@ def palette_pairs(app, theme: str):
     pal = app.palette()
     R = QPalette.ColorRole
     pairs = (("WindowText on Window", R.WindowText, R.Window, 4.5), ("Text on Base", R.Text, R.Base, 4.5), ("ButtonText on Button", R.ButtonText, R.Button, 4.5), ("HighlightedText on Highlight", R.HighlightedText, R.Highlight, 4.5),
-             ("ToolTipText on ToolTipBase", R.ToolTipText, R.ToolTipBase, 4.5), ("PlaceholderText on Base", R.PlaceholderText, R.Base, 3.0), ("Link on Window (a focus border and a hover fill, never text)", R.Link, R.Window, 3.0))
+             ("ToolTipText on ToolTipBase", R.ToolTipText, R.ToolTipBase, 4.5), ("PlaceholderText on Base", R.PlaceholderText, R.Base, 4.5), ("PlaceholderText on Window", R.PlaceholderText, R.Window, 4.5), ("Link on Window (a focus border and a hover fill, never text)", R.Link, R.Window, 3.0))
     for name, fg, bg, need in pairs:
         a, b = pal.color(fg), pal.color(bg)
         r = ratio((a.red(), a.green(), a.blue()), (b.red(), b.green(), b.blue()))
@@ -299,4 +308,6 @@ for f in findings:
     seen.add(key)
     print("FAIL  ", *f, flush=True)
 print("\nALL OK" if not findings else f"\n{len(seen)} FAILED (below {NEED}:1)", flush=True)
-os._exit(1 if findings else 0)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _leave import leave  # noqa: E402
+leave(1 if findings else 0)

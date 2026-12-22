@@ -59,8 +59,8 @@ for n in (0, 1):
     check(f"{n} ready phone(s): neither button is shown", not picker.open_all.isVisibleTo(picker) and not picker.open_multi.isVisibleTo(picker))
 show(2)
 check("2 ready phones: both buttons are shown", picker.open_all.isVisibleTo(picker) and picker.open_multi.isVisibleTo(picker))
-check("the second button says Çoklu görünüm, has the grid icon, and a balloon", picker.open_multi.text() == "Çoklu görünüm" and not picker.open_multi.icon().isNull() and picker.open_multi.toolTip() != "picker.multi_tip" and picker.open_multi.toolTip())
-check("both buttons have the same height and the same look", picker.open_all.height() == picker.open_multi.height() and picker.open_all.objectName() == picker.open_multi.objectName() == "secondary")
+check("the second button says Çoklu görünüm, has the grid icon, and a balloon", picker.open_multi.accessibleName() == "Çoklu görünüm" and picker.open_multi.symbol() == "grid" and picker.open_multi.toolTip() == "Çoklu görünüm")
+check("both buttons have the same height and the same look", picker.open_all.size() == picker.open_multi.size() and type(picker.open_all) is type(picker.open_multi))
 
 # Hepsini yansit
 asked.clear()
@@ -115,7 +115,7 @@ for code in catalog.CODES:
         b = picker.buttons
         top = b.mapTo(picker, b.rect().topLeft())
         inside = top.x() >= 0 and top.x() + b.width() <= picker.width() + 1
-        fits = all(btn.width() >= btn.sizeHint().width() - 2 or picker.open_all.parentWidget().layout().direction() == picker._buttons_layout.Direction.TopToBottom for btn in (picker.open_all, picker.open_multi))
+        fits = all(btn.width() >= btn.sizeHint().width() for btn in (picker.open_all, picker.open_windows, picker.open_multi))
         title_ok = picker.title.isVisible()
         if not (inside and fits and title_ok):
             bad.append((code, width, inside, fits))

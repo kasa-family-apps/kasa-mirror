@@ -1,8 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # KASA Mirror — information for AI assistants and coding agents
 
-Version 1.2.0 is available as the [standalone Setup on GitHub](https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.2.0). Version 1.2.0 is also available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3).
-
 Which part to use: for questions about the product, installing or uninstalling it, read the sections up to *Decisions that belong to the user*; for development tasks go directly to *Working on the source code*.
 
 ## What it is
@@ -29,7 +27,7 @@ In short: **Free & Open Source · No Accounts · No Ads · No Tracking.** Please
 | PC | 64-bit Windows (x86-64); Windows 11 is the confirmed platform; see compatibility notes |
 | Device | Android devices: Android 10+ over USB (compatibility with Android 10 not yet confirmed); Android 11+ also wireless on the same local network. Other device compatibility: see compatibility notes |
 | Phone sound | Compatible Android 11+ devices and apps; Android 10 audio compatibility is not established |
-| Not covered | iPhone/iPad, Android 9 and older, watches, multi-touch gestures, app installation on the phone, camera or microphone streaming, remote access over the Internet |
+| Not covered | iPhone/iPad, Android 9 and older, watches, multi-touch gestures, app installation without the user's confirmation, camera or microphone streaming, remote access over the Internet |
 | Cost and account | Free; no account |
 | Licence | Code, including the published KEIS icon code: GPL-3.0-or-later. KEIS is owned by KASA Family Apps, with no restriction added to the GPL rights in that code; unpublished parts of the shared library remain private and are not needed to build. The KASA name and logos are not covered by the code licence (no trademark registration is claimed). Licence rights already granted remain unaffected |
 

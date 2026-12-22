@@ -64,7 +64,7 @@ check("no external resource: no src/href except the e-mail link", all(not (k in 
 check("no stylesheet link, image, frame, font or tracker", not {"link", "img", "iframe", "object", "embed", "audio", "video"} & set(s.tags))
 check("exactly one script and it is the inline language switch", s.tags.count("script") == 1 and "kasaMirrorPrivacyLanguage" in text and "fetch(" not in text and "XMLHttpRequest" not in text)
 check("no web address written anywhere in the policy text", not re.search(r"https?://", re.sub(r"<style>.*?</style>", "", text, flags=re.S)))
-for code, date in (("en", "Effective upon publication of KASA Mirror 1.2.0"), ("tr", "KASA Mirror 1.2.0 yayımlandığında yürürlüğe girer")):
+for code, date in (("en", "Effective upon publication of KASA Mirror 1.3.0"), ("tr", "KASA Mirror 1.3.0 yayımlandığında yürürlüğe girer")):
     md = (bp.SRC / f"privacy.{code}.md").read_text(encoding="utf-8")
     paragraphs = [line.lstrip("# ") for line in md.splitlines() if line]
     check(f"[{code}] every approved paragraph and heading appears once, in order", s.blocks[code] == paragraphs)

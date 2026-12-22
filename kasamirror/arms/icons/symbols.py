@@ -23,6 +23,8 @@ SYMBOLS: dict[str, str] = {
     "vol_off": "M2.5 9H6.5V15H2.5Z M4.5 10V14 M10 8.5L14 4.5V19.5L10 15.5Z M17 16L22 8",
     "record": "M21.5 12A9.5 9.5 0 1 1 2.5 12A9.5 9.5 0 1 1 21.5 12Z",              # the ring; the dot is added by the surface
     "stop": "M3 3H21V21H3Z",                                                     # the frame; the square is added by the surface
+    "open_all": "M3 9H21V20H3Z M3 9V4H10V9 M14 4H20V9 M10 12L15 14.5L10 17Z",
+    "open_windows": "M3 3H14V8 M3 3V15H9 M9 9H21V21H9Z M9 12.5H21",
     "grid": "M3 3H10.5V10.5H3Z M13.5 3H21V10.5H13.5Z M3 13.5H10.5V21H3Z M13.5 13.5H21V21H13.5Z",
     "expand": "M3 3H9L3 9Z M21 3V9L15 3Z M3 21V15L9 21Z M21 21H15L21 15Z",
     "shrink": "M9.5 9.5H3.5L9.5 3.5Z M14.5 9.5V3.5L20.5 9.5Z M9.5 14.5V20.5L3.5 14.5Z M14.5 14.5H20.5L14.5 20.5Z",
@@ -31,6 +33,7 @@ SYMBOLS: dict[str, str] = {
     "refresh": "M5.5 8.5A6.5 6.5 0 0 1 18.5 8.5 M15.7 8.8H21.3L18.5 12.5Z M18.5 15.5A6.5 6.5 0 0 1 5.5 15.5 M2.7 15.2H8.3L5.5 11.5Z",
     "wifi": "M2 10L6.5 6H17.5L22 10 M6 14.5L9 12H15L18 14.5 M11 17.5H13V19.5H11Z",
     "phone": "M6.5 2.5H17.5V21.5H6.5Z M10 5.5H14 M10.5 18.5H13.5",
+    "screen_off": "M6.5 2.5H17.5V21.5H6.5Z M10.5 18.5H13.5 M3.5 3.5L20.5 20.5",        # a phone crossed out: its physical screen dark while the picture goes on (FIZIKSEL-EKRAN-01)
     "tablet": "M2.5 5.5H21.5V18.5H2.5Z M18.5 9V15",
     "monitor": "M2.5 4H21.5V16H2.5Z M2.5 12.5H21.5 M8 20.5H16 M12 16V20.5",
     "tv": "M2.5 8.5H21.5V21H2.5Z M7 2.5L12 8.5L17 2.5",
@@ -43,6 +46,9 @@ SYMBOLS: dict[str, str] = {
     "arrow_left": "M20.5 12H10 M10.5 6.5L3.5 12L10.5 17.5Z",
     "check": "M4 12.5L9.5 18L20 6.5",
     "plus": "M12 4V20 M4 12H20",
+    "bolt": "M13.5 2.5L5 13.5H11.5L10.5 21.5L19 10.5H12.5Z",      # a lightning bolt (KASA Control Center: the magnetic window effects)
+    "folder_shot": "M2.5 7H21.5V20H2.5Z M2.5 7V4H9L11 7 M14.6 13.5A2.6 2.6 0 1 1 9.4 13.5A2.6 2.6 0 1 1 14.6 13.5Z",
+    "folder_video": "M2.5 7H21.5V20H2.5Z M2.5 7V4H9L11 7 M10 10.5L15.5 13.5L10 16.5Z",
     "folder": "M2.5 7H21.5V20H2.5Z M2.5 7V4H9L11 7",
     "sliders": "M3 6H21 M3 12H21 M3 18H21 M8 3V9 M16 9V15 M10 15V21",
     "contrast": "M21.5 12A9.5 9.5 0 1 1 2.5 12A9.5 9.5 0 1 1 21.5 12Z M12 2.5A9.5 9.5 0 0 0 12 21.5Z",
@@ -62,8 +68,8 @@ ALIASES = {
     "camera": "camera", "scissors": "scissors", "power": "power", "rotate-ccw": "rot_l", "rotate-cw": "rot_r", "volume-minus": "vol_minus", "volume-plus": "vol_plus",
     "volume-2": "vol_on", "volume-off": "vol_off", "circle-dot": "record", "square": "stop", "layout-grid": "grid", "maximize-2": "expand", "minimize-2": "shrink", "x": "close", "refresh-cw": "refresh", "usb": "usb",
     "chevron-down": "chevron_down", "chevron-up": "chevron_up", "chevron-left": "chevron_left", "chevron-right": "chevron_right", "arrow-up": "arrow_up", "arrow-right": "arrow_right", "arrow-left": "arrow_left",
-    "check": "check", "plus": "plus", "folder": "folder", "sliders": "sliders", "contrast": "contrast", "info": "info", "pc": "monitor",
-    "wifi": "wifi", "smartphone": "phone", "tablet": "tablet", "monitor": "monitor", "tv": "tv",
+    "check": "check", "plus": "plus", "zap": "bolt", "folder": "folder", "sliders": "sliders", "contrast": "contrast", "info": "info", "pc": "monitor",
+    "wifi": "wifi", "smartphone": "phone", "smartphone-off": "screen_off", "tablet": "tablet", "monitor": "monitor", "tv": "tv",
     "mail": "mail", "shield-check": "shield_check", "file-text": "document", "release-notes": "release_notes",
 }
 RED = frozenset({"record", "stop"})                 # the symbols that carry the one red mark (a recording)

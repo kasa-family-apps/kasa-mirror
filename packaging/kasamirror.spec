@@ -13,11 +13,18 @@ QT = Path(PySide6.__file__).parent
 FFMPEG = ROOT / "packaging" / "ffmpeg" / "bin"
 ffmpeg = [(str(FFMPEG / n), "ffmpeg") for n in ("avcodec-63.dll", "avutil-61.dll", "swscale-10.dll")]
 
+# the `kasamirror` command of a Setup installation: a small program that hands its command line on untouched (packaging/command/kasamirror.cs); host/command_path.py puts it into bin
+sys.path[:0] = [str(ROOT), str(ROOT / "packaging" / "command")]
+from build_command import build as build_command
+from kasamirror import __version__
+COMMAND = build_command(Path(workpath) / "command", __version__)
+
 a = Analysis(
     [str(ROOT / "packaging" / "launcher.py")],
     pathex=[str(ROOT)],
     binaries=ffmpeg,
     datas=[
+        (str(COMMAND), "command"),
         (str(ROOT / "kasamirror" / "assets" / "icon.ico"), "kasamirror/assets"),
         (str(ROOT / "kasamirror" / "assets" / "logo-256.png"), "kasamirror/assets"),
         (str(ROOT / "kasamirror" / "assets" / "logo-1024.png"), "kasamirror/assets"),

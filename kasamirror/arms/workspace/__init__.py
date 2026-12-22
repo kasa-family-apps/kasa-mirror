@@ -22,13 +22,17 @@ from PySide6.QtWidgets import QApplication
 
 from ...ports import Action, CanvasPort, Device, LanguagePort, LegalPort, PhoneLinkPort
 from . import window_layout as wl
-from . import menu_prefs
+from . import group_capture, menu_prefs
 from .app_icon import app_icon
 from .device_cards import DeviceCards
 from .device_list_edit import DismissedDevices, SeenConnections
+from .control_source import WorkspaceControl
 from .main_window import MainWindow
 from .phone_tab import PhoneTab
 from .scroll_hint import setting as scroll_hint_setting
+from .magnet_setting import setting as snap_setting
+from .multi_layout import MAX_COLUMNS, MODES
+from .multi_setting import setting as multi_setting
 from . import scale as text_scale
 from .scale import apply_system_text_scale
 from .theme import CHOICES, DEFAULT, Look
@@ -70,6 +74,10 @@ class WorkspaceArm(QObject):
         self.window.front_changed.connect(self.preferences_changed)
         lock_setting.changed.connect(lambda _on: self.preferences_changed.emit())
         scroll_hint_setting.changed.connect(lambda _on: self.preferences_changed.emit())
+        snap_setting.changed.connect(self.preferences_changed.emit)
+        self.control = WorkspaceControl(self.window, self.files_requested.emit, self.settings_requested.emit, self.refresh_devices)     # what KASA Control Center asks of this arm
+        multi_setting.changed.connect(self.window._sync_center)             # (Settings > Pencere: the Control Center may come or go at once)
+        multi_setting.changed.connect(self.preferences_changed.emit)        # the multi view's layout, chosen in the menu or in Settings: both show the one value
 
     @staticmethod
     def prepare_app(app):
@@ -110,6 +118,64 @@ class WorkspaceArm(QObject):
 
     def set_aspect_lock(self, on: bool):
         self.window.set_phone_option("fit.lock", on, lock_setting.set)
+
+    @staticmethod
+    def multi_layout_choices() -> tuple:
+        """((mode, translation key), ...) of the multi view's layouts (COKLU-YERLESIM-01)."""
+        return tuple((m, f"multi.layout.{m}") for m in MODES)
+
+    @staticmethod
+    def multi_layout() -> str:
+        return multi_setting.mode
+
+    @staticmethod
+    def set_multi_layout(mode: str):
+        multi_setting.set_mode(mode)
+
+    @staticmethod
+    def control_auto() -> bool:
+        return multi_setting.center
+
+    @staticmethod
+    def set_control_auto(on: bool):
+        multi_setting.set_center(on)
+
+    # ---- the screenshot and the video of all phones ------------------------------------------------------------------
+
+    def set_group_capture(self, **hooks):
+        group_capture.provide(**hooks)
+
+    def say_group(self, text: str):
+        """What came of a capture of all phones: in the status line and in KASA Control Center."""
+        self.window.show_message(text)
+        self.control.message.emit("", text)
+
+    def group_changed(self):
+        self.control.changed.emit()
+
+    def set_control_center(self, factory):
+        """The brain hands over the way to build KASA Control Center (`factory(parent)` -> widget); the empty multi view shows it while every phone has a window of its own."""
+        self.window._center_factory = factory
+        self.window.set_center_tab(factory(self.window.tabs))
+        self.window._sync_center()
+        if self.window.multi is not None:
+            self.window.multi.set_center(factory(self.window.multi))
+
+    @staticmethod
+    def multi_columns() -> int:
+        return multi_setting.columns
+
+    @staticmethod
+    def set_multi_columns(columns: int):
+        multi_setting.set_columns(columns)
+
+    @staticmethod
+    def multi_columns_choices() -> tuple:
+        return tuple(range(1, MAX_COLUMNS + 1))
+
+    @staticmethod
+    def reset_multi_layout():
+        multi_setting.reset()
 
     @staticmethod
     def scroll_hint() -> bool:
@@ -169,6 +235,28 @@ class WorkspaceArm(QObject):
         act = tab.action_map().get(action_id) if tab is not None else None
         if act is not None and act.isChecked() != on:
             act.setChecked(on)
+
+    def bare_window(self, serial: str) -> bool | None:
+        """The frameless look of that phone's own window; None while it has no window of its own."""
+        tab = self.window.tab_for(serial)
+        act = tab.action_map().get("window.bare") if tab is not None else None
+        return act.isChecked() if act is not None and act.isEnabled() else None
+
+    def set_bare_window(self, serial: str, on: bool):
+        if self.bare_window(serial) is not None:
+            self.set_open_phone_option(serial, "window.bare", on)
+
+    @staticmethod
+    def snap_get(name: str) -> bool:
+        return snap_setting.get(name)
+
+    @staticmethod
+    def snap_set(name: str, on: bool):
+        snap_setting.set(name, on)
+
+    @staticmethod
+    def reset_snap():
+        snap_setting.reset()
 
     def device_cards(self, parent=None):
         """A list of the connected phones as cards, like the first screen, with its actions (Yansıt on a card, Hepsini yansıt, Çoklu görünüm: the main window's own handlers,
@@ -303,6 +391,8 @@ class WorkspaceArm(QObject):
     def add_phone(self, device: Device, link: PhoneLinkPort, canvas: CanvasPort, actions: list[Action]) -> PhoneTab:
         """Give a phone a tab. `actions` are the buttons, menu entries and shortcuts the arms offer for it."""
         tab = PhoneTab(device, link, canvas, actions)
+        self.control.watch(tab)
+        tab.action_map()["window.bare"].toggled.connect(lambda _on: self.preferences_changed.emit())      # an open Settings window and the Control Center read it again
         self.window.add_phone(tab)
         return tab
 

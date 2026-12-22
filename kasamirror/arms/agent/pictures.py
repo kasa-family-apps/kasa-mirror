@@ -12,7 +12,6 @@ set it, and stay until the person asks for them to be removed. Only files in thi
 from __future__ import annotations
 
 import base64
-import os
 import re
 import threading
 import time
@@ -21,6 +20,7 @@ from pathlib import Path
 from PySide6.QtCore import QBuffer, QIODevice, Qt
 from PySide6.QtGui import QImage
 
+from ...host import userdata
 from .registry import command
 
 KEEP_SECONDS = 300
@@ -34,7 +34,7 @@ _lock = threading.Lock()
 
 
 def out_dir() -> Path:
-    base = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "KASA Mirror" / "agent-pictures"
+    base = userdata.data_dir() / "agent-pictures"          # (a Store copy: its own data folder, where the path given to the agent is the real one; Windows quietly moves what it writes anywhere else in AppData)
     base.mkdir(parents=True, exist_ok=True)
     return base
 
@@ -105,12 +105,30 @@ def scaled(img: QImage, max_side: int) -> QImage:
     return img
 
 
+def session(call, serial, expected=None, *, preview=False):
+    """Recheck the link as well as the stream: a resolution change reuses the link."""
+    link = call.phone(serial)
+    token = link.video_session
+    if token is None or not link.is_running or (expected and (expected[0] is not link or expected[1] is not token)):
+        raise KeyError("no_picture_yet")
+    if preview and not link.video_metrics()["live"]:
+        raise KeyError("no_picture_yet")
+    return link, token
+
+
 @command("window.picture", "read", "A picture of one window, for your own inspection (it is not kept).",
          {"window": "string", "max_side": "integer?", "format": "string?"})
 def window_picture(call, a):
     w = call.window(a["window"])
     call.touch(w)
+    visible = {}
+    for serial in call.host.phones():
+        surface = call.host.phone_surface(serial)
+        if surface is not None and surface.window() is w and surface.isVisible():
+            visible[serial] = session(call, serial, preview=True)
     img = scaled(w.grab().toImage(), int(a.get("max_side", 0) or 0))
+    for serial, expected in visible.items():
+        session(call, serial, expected, preview=True)
     out = save(call, img, a["window"], str(a.get("format", "png")), 85)
     out["minimized"] = w.isMinimized()
     return out

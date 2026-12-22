@@ -4,6 +4,8 @@
 text size, the phone's volume keys (no value: the phone does not tell this program its volume) or the time of the update check."""
 from __future__ import annotations
 
+from ...ports import balloons
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QToolButton, QWidget
 
@@ -42,7 +44,7 @@ class StepRow(QWidget):
         b.setAutoRaise(True)
         b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         b.setMinimumSize(34, 28)
-        b.setToolTip(tip)
+        balloons.say(b, tip)
         b.setAccessibleName(tip or words)
         b.clicked.connect(lambda _c=False: (on_click(), self.refresh()))
         return b

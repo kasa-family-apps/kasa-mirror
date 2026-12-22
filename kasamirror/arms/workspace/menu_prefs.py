@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMenu, QWidgetAction
 
 from ... import CONTACT_EMAIL, SOURCE_URL
 from ...host import save_places
-from ...ports import tr
+from ...ports import balloons, tr
 from .scroll_hint import setting as scroll_setting
 from .step_row import StepRow
 from .window_fit import lock_setting
@@ -102,6 +102,47 @@ class Builder:
             return
         getattr(self, "_" + name)(menu, _hooks)
 
+    def _multi_layout(self, menu, h):
+        """The multi view's layout (COKLU-YERLESIM-01): five choices and, for the custom one, the number of columns; the same two values Settings shows (hooks)."""
+        if h.multi_layout_get is None:
+            return
+        child = self.sub(menu, tr("multi.layout"), "multi.layout")
+        self.choices(child, [(m, tr(k)) for m, k in h.multi_layout_choices], h.multi_layout_get(), h.multi_layout_set)
+        choices = list(h.multi_columns_choices)
+
+        def step(by: int):
+            at = choices.index(h.multi_columns_get()) + by
+            if 0 <= at < len(choices):
+                h.multi_columns_set(choices[at])
+                _changed()
+
+        self.row(child, StepRow(tr("multi.columns"), lambda: step(-1), lambda: step(1), value=lambda: str(h.multi_columns_get()),
+                                can=lambda: (h.multi_columns_get() != choices[0], h.multi_columns_get() != choices[-1])), "multi.columns")
+
+    def _control_center(self, menu, h):
+        """KASA Control Center shows itself in the empty multi view (KONTROL-MERKEZI-01): the same switch Settings > Pencere shows (hooks)."""
+        if h.control_auto_get is not None:
+            self.entry(menu, tr("cc.auto"), h.control_auto_set, checked=h.control_auto_get(), name="cc.auto")
+
+    def _magnet_fx(self, menu, h):
+        """The effects of magnetic windows: the same values Settings shows (hooks), so the two can never disagree."""
+        if h.fx_get is None:
+            return
+        child = self.sub(menu, tr("magnetfx.grp"), "magnetfx")
+        self.entry(child, tr("magnetfx.visual"), lambda on: h.fx_set("visual", on), checked=h.fx_get("visual"), name="magnetfx.visual")
+        self.choices(self.sub(child, tr("magnetfx.visual_kind"), "magnetfx.visual_kind"), h.fx_choices("visual_kind"), h.fx_get("visual_kind"), lambda v: h.fx_set("visual_kind", v))
+        self.entry(child, tr("magnetfx.sound"), lambda on: h.fx_set("sound", on), checked=h.fx_get("sound"), name="magnetfx.sound")
+        self.choices(self.sub(child, tr("magnetfx.sound_kind"), "magnetfx.sound_kind"), h.fx_choices("sound_kind"), h.fx_get("sound_kind"), lambda v: h.fx_set("sound_kind", v))
+        for name, tips in (("volume", (tr("nav.vol_down"), tr("nav.vol_up"))), ("intensity", ("", ""))):          # a level: the same whole percent Settings shows, in steps of 5 here
+            low, high = h.fx_range(name)
+
+            def step(by: int, name=name, low=low, high=high):
+                h.fx_set(name, max(low, min(high, h.fx_get(name) + by * 5)))
+                _changed()
+
+            self.row(child, StepRow(tr("magnetfx." + name), lambda step=step: step(-1), lambda step=step: step(1), value=lambda name=name: f"{h.fx_get(name)} %",
+                                    can=lambda name=name, low=low, high=high: (h.fx_get(name) > low, h.fx_get(name) < high), tips=tips), "magnetfx." + name)
+
     def _wireless(self, menu, h):
         if self.settings is None or h.wireless_panel is None:
             return
@@ -127,7 +168,7 @@ class Builder:
     def _folder(self, menu, words, name, path: str, choose, open_it, enabled: bool = True):
         child = self.sub(menu, words, name)
         if path:
-            self.entry(child, child.fontMetrics().elidedText(path, Qt.TextElideMode.ElideMiddle, 320), enabled=False, name=name + ".path").setToolTip(path)
+            balloons.say(self.entry(child, child.fontMetrics().elidedText(path, Qt.TextElideMode.ElideMiddle, 320), enabled=False, name=name + ".path"), path)
         if open_it is not None:
             self.entry(child, tr("menu.folder_open"), open_it, enabled=enabled, name=name + ".open")
         self.entry(child, tr("menu.folder_choose"), choose, enabled=enabled, name=name + ".choose")

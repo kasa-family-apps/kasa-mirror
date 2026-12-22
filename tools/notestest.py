@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 KASA Family Apps (Emre Doğan)
-"""The Release Notes of About (SURUM-NOTLARI-01):  python tools/notestest.py [--shots FOLDER]   (no phone; nothing is opened for real)
+"""The Release Notes of About (SURUM-NOTLARI-01):  python tools/notestest.py [--shots FOLDER] [--theme walnut|retro|light|dark]   (no phone; nothing is opened for real)
   * the fifth card of About (a KEIS symbol, the whole card is the button, Enter and Space too) opens the page; a way back and the category list bring About back
   * one card per release, newest first; the unpublished release has NO date, the published one has its real date in the chosen language; every item has a bold title and a text
   * the page heading is fixed and only the cards scroll
   * the catalogues: all 15 languages hold every key, the same structure (list lines, bold labels, placeholders) as the English master, and no English master text left in another language
   * four themes, 15 languages, five text sizes, three window widths: no sideways scroll, no text cut off (every label has the height its text needs), Arabic is laid out from the right
+  The looks take several minutes (every theme and text size change makes Qt style the whole program again). With --theme only that theme's share of the looks is run, everything else is
+  checked as always: the four themes started side by side are the full test.
   With --shots the pictures for the owner's visual acceptance are written to FOLDER."""
 import os
 import re
@@ -30,6 +32,8 @@ from kasamirror.ports import SettingsHooks, texts  # noqa: E402
 SHOTS = Path(sys.argv[sys.argv.index("--shots") + 1]) if "--shots" in sys.argv else None
 if SHOTS:
     SHOTS.mkdir(parents=True, exist_ok=True)
+THEMES = (sys.argv[sys.argv.index("--theme") + 1],) if "--theme" in sys.argv else ("walnut", "retro", "light", "dark")
+assert set(THEMES) <= {"walnut", "retro", "light", "dark"}, THEMES
 CODES = ("en", "tr", "de", "fr", "es", "it", "pt-BR", "pl", "nl", "ru", "ar", "ja", "ko", "zh-Hans", "id")
 rig = Rig("tr")
 app = rig.app
@@ -102,11 +106,11 @@ pump()
 
 # ---- the content
 rel = [c[2] for c in notes._cards]
-check("one card per release, newest first (1.2.0, 1.1.0, 1.0.0)", rel == ["1.2.0", "1.1.0", "1.0.0"] and notes._cards[0][0].y() < notes._cards[1][0].y() < notes._cards[2][0].y())
-check("the release that is not published has no date; the published ones have their real dates in the language", [c[1].text() for c in notes._cards] == ["Sürüm 1.2.0", "Sürüm 1.1.0 — 3 Aralık 2026", "Sürüm 1.0.0 — 2 Aralık 2026"], " / ".join(c[1].text() for c in notes._cards))
-check("only published releases carry a date in the data (nothing is guessed for 1.2.0)", dict((v, d) for v, d, _ in notes_data.RELEASES) == {"1.2.0": "", "1.1.0": "2026-12-03", "1.0.0": "2026-12-02"})
-check("1.2.0 lists 8 items, 1.1.0 lists 6 and 1.0.0 lists 10; every item has a title and a text", [len(c[4]) for c in notes._cards] == [8, 6, 10] and all(h.text() and t.text() for c in notes._cards for h, t, _ in c[4]))
-check("every text is rich text from the catalogue, bold labels and list lines included", all("<b>" in t.text() and "<li" in t.text() for h, t, i in notes._cards[2][4] if i != "free"))
+check("one card per release, newest first (1.3.0, 1.2.0, 1.1.0, 1.0.0)", rel == ["1.3.0", "1.2.0", "1.1.0", "1.0.0"] and notes._cards[0][0].y() < notes._cards[1][0].y() < notes._cards[2][0].y() < notes._cards[3][0].y())
+check("the release that is not published has no date; the published ones have their real dates in the language", [c[1].text() for c in notes._cards] == ["Sürüm 1.3.0", "Sürüm 1.2.0 — 8 Aralık 2026", "Sürüm 1.1.0 — 3 Aralık 2026", "Sürüm 1.0.0 — 2 Aralık 2026"], " / ".join(c[1].text() for c in notes._cards))
+check("only published releases carry a date in the data (nothing is guessed for 1.3.0)", dict((v, d) for v, d, _ in notes_data.RELEASES) == {"1.3.0": "", "1.2.0": "2026-12-08", "1.1.0": "2026-12-03", "1.0.0": "2026-12-02"})
+check("1.3.0 lists 10 items, 1.2.0 lists 8, 1.1.0 lists 6 and 1.0.0 lists 10; every item has a title and a text", [len(c[4]) for c in notes._cards] == [10, 8, 6, 10] and all(h.text() and t.text() for c in notes._cards for h, t, _ in c[4]))
+check("every text is rich text from the catalogue, bold labels and list lines included", all("<b>" in t.text() and "<li" in t.text() for h, t, i in notes._cards[-1][4] if i != "free"))
 check("the heading is not part of the scrolling content", notes.heading.parent() is notes and notes.scroll.isAncestorOf(notes._cards[0][0]) and not notes.scroll.isAncestorOf(notes.heading))
 check("the texts can be selected (copied) but hold no link", all(t.textInteractionFlags() & Qt.TextInteractionFlag.TextSelectableByMouse and not t.openExternalLinks() for c in notes._cards for _, t, _ in c[4]))
 
@@ -149,7 +153,7 @@ for code in CODES[1:]:
             bleed.append((code, k))
         if k.endswith(".body") and len(cat[k]) < (0.2 if code == "zh-Hans" else 0.3) * len(en[k]):
             short.append((code, k))
-check("all 15 languages hold all 53 keys", not bad_keys, str(bad_keys[:3]))
+check(f"all 15 languages hold all {len(keys)} keys", not bad_keys, str(bad_keys[:3]))
 check("the same structure as the English master in every language (list lines, bold labels, placeholders, paragraphs)", not bad_shape, str(bad_shape[:2]))
 check("no English master text left as a title or text in another language (and none cut to a stub)", not bleed and not short, str((bleed[:3], short[:3])))
 check("the date and the version number stay in the line of every language", all("{version}" in catalog.load(c)["notes.version"] and "{version}" in catalog.load(c)["notes.version_date"] and "{date}" in catalog.load(c)["notes.version_date"] for c in CODES))
@@ -172,7 +176,7 @@ def fits(page_, tag):
                 return
 
 
-for theme in ("walnut", "retro", "light", "dark"):
+for theme in THEMES:
     ws.set_theme(theme)
     for code in CODES:
         speak(code)
@@ -187,7 +191,7 @@ for theme in ("walnut", "retro", "light", "dark"):
                         bad.append((theme, "ar", "not right to left"))
 scale.choose(100)
 ws.set_theme("walnut")
-check("four themes, 15 languages, the text sizes, wide / medium / narrow window: no sideways scroll, no card wider than the page, no label shorter than its text needs", not bad, str(bad[:3]))
+check(f"themes {', '.join(THEMES)}, 15 languages, the text sizes, wide / medium / narrow window: no sideways scroll, no card wider than the page, no label shorter than its text needs", not bad, str(bad[:3]))
 
 # Arabic: the text starts at the right edge
 speak("ar")
@@ -243,4 +247,6 @@ if SHOTS:
     shot("notes_dark_ja_top.png")
 
 print("\nALL OK" if not fails else f"\n{len(fails)} FAILED: {fails}", flush=True)
-os._exit(1 if fails else 0)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _leave import leave  # noqa: E402
+leave(1 if fails else 0)

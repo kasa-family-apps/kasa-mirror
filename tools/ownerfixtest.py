@@ -264,7 +264,7 @@ check("... the other phones stay in the grid and every session is the same one (
 win.tabs.setCurrentWidget(win.multi)
 card_mirror("S2")
 pause(0.2)
-check("'Yansıt' on a phone that has its own tab only brings that tab to the front (nothing opened twice)", win.tabs.currentWidget() is win.tab_for("S2") and len(brain._phones) == 4 and win.tabs.count() == 3)
+check("'Yansıt' on a phone that has its own tab only brings that tab to the front (nothing opened twice)", win.tabs.currentWidget() is win.tab_for("S2") and len(brain._phones) == 4 and win.tabs.count() == 4)
 # e) a new phone with the multi view on: independent tab, the grid is not touched
 ws.set_devices(devs)
 pause(0.1)
@@ -274,7 +274,7 @@ check("multi view on, 'Yansıt' on a phone that is not open: its own independent
 # f) 'Çoklu görünüm' again gathers the phones that have their own tab into the grid
 picker.open_multi.click()
 pause(0.5)
-check("'Çoklu görünüm' pressed again puts the phones with their own tabs into the grid too (sessions untouched)", all(win.in_multi(f"S{i}") for i in range(5)) and win.tabs.count() == 2 and len(brain._phones) == 5
+check("'Çoklu görünüm' pressed again puts the phones with their own tabs into the grid too (sessions untouched)", all(win.in_multi(f"S{i}") for i in range(5)) and win.tabs.count() == 3 and len(brain._phones) == 5
       and {s: brain._phones[s][0] for s in links} == links)
 # g) 'Hepsini yansıt' (the multi view on): every phone in a tab of its own, none twice
 win._open_all_from_user()
@@ -283,7 +283,7 @@ check("'Hepsini yansıt' (multi view was on): every phone in a tab of its own, f
       and {s: brain._phones[s][0] for s in links} == links)
 win._open_all_from_user()
 pause(0.2)
-check("pressing it again changes nothing", len(brain._phones) == 5 and win.tabs.count() == 6)
+check("pressing it again changes nothing", len(brain._phones) == 5 and win.tabs.count() == 7)
 # h) every adb call of this whole test went to the stand-in (nothing reached a phone)
 adb_path = os.environ.get("KASA_MIRROR_ADB", "")
 check("adb in this run is the stand-in that reaches nothing", adb_path.lower().endswith("adb.cmd") and "nophone" in Path(adb_path).read_text(errors="ignore").lower(), adb_path)

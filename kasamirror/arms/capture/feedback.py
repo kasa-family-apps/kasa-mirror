@@ -11,7 +11,7 @@ from PySide6.QtCore import QEasingCurve, QPointF, QRect, QRectF, Qt, QVariantAni
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
-from ...ports import looks, icons, tr
+from ...ports import balloons, looks, icons, tr
 from .notice_size import NoticePlan, plan
 
 FLASH_MS = 220                 # the flash: up fast, down softly
@@ -73,7 +73,7 @@ class Notice(_Overlay):
         if on_click is not None:
             self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, False)
             self.setCursor(Qt.CursorShape.PointingHandCursor)
-            self.setToolTip(tr("capture.reveal_tip"))
+            balloons.say(self, tr("capture.reveal_tip"))
 
     @property
     def plan(self) -> NoticePlan:

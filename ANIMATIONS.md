@@ -1,172 +1,128 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # KASA Mirror in motion
 
-25 short animations, one feature each. This page loads about 47 MB. These existing recordings demonstrate earlier interfaces; menu positions, logos and some window behavior may differ in version 1.2.0. No new agent demonstration is claimed. [Back to the main page](README.md) · [All features](FEATURES.md)
+18 short animations of version 1.3.0, one feature each. This page loads about 31 MB. [Back to the main page](README.md) · [All features](FEATURES.md)
 
-Phones named KASA Phone A–D are simulated demo devices; **Test Phone**, **Test Phone 1** and **Test Phone 2** are real phones.
+Galaxy S22 Ultra is a real phone. Pixel 9 Pro, Xiaomi 15, OnePlus 13 and Galaxy S25 are **simulated demo devices**; the pictures do not show tests on those models. The recordings use the Dark theme; Retro Walnut 98 is the default.
 
-[Magnetic windows](#magnetic-windows) · [Several phones](#several-phones) · [File transfer](#file-transfer) · [Capture](#capture) · [Picture](#picture) · [Connecting](#connecting) · [Themes](#themes)
+[Control Center](#control-center) · [Windows](#windows) · [Files and apps](#files-and-apps) · [Capture](#capture) · [Connecting](#connecting) · [Themes](#themes)
 
-## Magnetic windows
+## Control Center
 
-### Magnetic windows: snap together
+### Control several phones
 
-Bring one phone window close to another and they join like magnets. *Shown with simulated demo devices.*
+Pick one phone or all of them; end one phone's mirroring from its card. *Shown with one real phone and simulated demo devices.*
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-magnetic-windows-snap-two-phones.webp" width="560" alt="Magnetic windows: snap together" /></p>
+![Control several phones](docs/media/animations/kasa-mirror-multi-phone-control.webp)
 
-### Snap more windows
+### Dark phone screen
 
-A third and a fourth window join the same group. *Shown with simulated demo devices.*
+On supported phones, the phone's own screen goes dark while mirroring continues. *Shown with a real phone.*
 
-![Snap more windows](docs/media/animations/kasa-mirror-magnetic-windows-snap-four-phones.webp)
+<p align="center"><img src="docs/media/animations/kasa-mirror-physical-screen-dark.webp" width="560" alt="Dark phone screen" /></p>
 
-### Move snapped windows together
+## Windows
 
-Drag one window and the whole snapped group moves with it. *Shown with simulated demo devices.*
+### Join and separate windows
 
-![Move snapped windows together](docs/media/animations/kasa-mirror-magnetic-windows-move-as-group.webp)
+Drag a phone window to another to join them; hold Shift to separate. *Shown with one real phone and simulated demo devices.*
 
-### Shift + drag to separate
+![Join and separate windows](docs/media/animations/kasa-mirror-magnet-join-separate.webp)
 
-Hold Shift while dragging to take one window out of the group. *Shown with simulated demo devices.*
+### Blue Arc effect
 
-![Shift + drag to separate](docs/media/animations/kasa-mirror-magnetic-windows-shift-drag-detach.webp)
+Joining with the Blue Arc effect. *Shown with one real phone and simulated demo devices.*
 
-### Resize snapped windows together
+<p align="center"><img src="docs/media/animations/kasa-mirror-magnet-effect-blue-arc.webp" width="560" alt="Blue Arc effect" /></p>
 
-Pull a corner of one window and the whole snapped group grows or shrinks with it. *Shown with simulated demo devices.*
+### Plasma Curtain effect
 
-![Resize snapped windows together](docs/media/animations/kasa-mirror-magnetic-windows-resize-together.webp)
+Joining with the Plasma Curtain effect. *Shown with one real phone and simulated demo devices.*
 
-### Drag a window back into the app
+<p align="center"><img src="docs/media/animations/kasa-mirror-magnet-effect-plasma-curtain.webp" width="560" alt="Plasma Curtain effect" /></p>
 
-Drop a separate phone window onto the main window and it returns as a tab. *Shown with simulated demo devices.*
+### Spark Bridge effect
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-rejoin-window-to-main-app.webp" width="560" alt="Drag a window back into the app" /></p>
+Joining with the Spark Bridge effect. *Shown with one real phone and simulated demo devices.*
 
-### Return a snapped group to the app
+<p align="center"><img src="docs/media/animations/kasa-mirror-magnet-effect-spark-bridge.webp" width="560" alt="Spark Bridge effect" /></p>
 
-Drop a snapped group onto the main window and both phones return as tabs. *Shown with simulated demo devices.*
+### Snap to a monitor edge
 
-![Return a snapped group to the app](docs/media/animations/kasa-mirror-rejoin-snapped-group-to-main-app.webp)
+A phone window snaps to the edge of the monitor. *Shown with a real phone.*
 
-## Several phones
+<p align="center"><img src="docs/media/animations/kasa-mirror-snap-monitor-edge.webp" width="420" alt="Snap to a monitor edge" /></p>
 
-### Drag a tab into its own window
+### Snap to another program
 
-Pull a phone tab out of the main window to give it a window of its own. *Shown with simulated demo devices.*
+A phone window snaps to another program's window. *Shown with a real phone.*
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-drag-tab-out-to-separate-window.webp" width="560" alt="Drag a tab into its own window" /></p>
+<p align="center"><img src="docs/media/animations/kasa-mirror-snap-other-app.webp" width="560" alt="Snap to another program" /></p>
 
-### Multi view: focus one phone
+### Rotate the phone
 
-See several phones together, focus on one and go back. *Shown with simulated demo devices.*
+The window adjusts itself when the phone turns. *Shown with a simulated demo device.*
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-multi-view-focus-one-phone.webp" width="560" alt="Multi view: focus one phone" /></p>
+<p align="center"><img src="docs/media/animations/kasa-mirror-rotation-auto-arrange.webp" width="560" alt="Rotate the phone" /></p>
 
-### Multi view: reorder phones
+### Frameless view
 
-Drag a phone by its header to change its place. *Shown with simulated demo devices.*
+Switch all phone windows to frameless and back. *Shown with one real phone and simulated demo devices.*
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-multi-view-reorder-phones.webp" width="560" alt="Multi view: reorder phones" /></p>
+![Frameless view](docs/media/animations/kasa-mirror-frameless-windows.webp)
 
-## File transfer
+## Files and apps
 
-### Drag files: PC to phone
+### Copy a file
 
-Drag a file from the computer panel to the phone panel.
+Copy a file from the computer to the phone. *Shown with a simulated demo device.*
 
-![Drag files: PC to phone](docs/media/animations/kasa-mirror-drag-and-drop-files-pc-to-phone.webp)
+![Copy a file](docs/media/animations/kasa-mirror-file-transfer.webp)
 
-### Drag files: phone to PC
+### Install an APK
 
-Drag a file from the phone panel to the computer panel.
+Drop an APK file onto a phone's picture and confirm to install it. The phone may ask for confirmation or refuse. *Shown with a real phone.*
 
-![Drag files: phone to PC](docs/media/animations/kasa-mirror-drag-and-drop-files-phone-to-pc.webp)
-
-### Drag files: phone to phone
-
-Drag a file from one phone panel to another. *Recorded with two real phones.*
-
-![Drag files: phone to phone](docs/media/animations/kasa-mirror-drag-and-drop-files-phone-to-phone.webp)
-
-### Copy files with buttons
-
-Pick a file and press To phone or To PC.
-
-![Copy files with buttons](docs/media/animations/kasa-mirror-copy-files-with-direction-buttons.webp)
-
-### Copy a folder and files
-
-Select a folder and several files and drag them across in one go.
-
-![Copy a folder and files](docs/media/animations/kasa-mirror-copy-folder-and-multiple-files.webp)
-
-### Drop a file onto the phone screen
-
-Drag a file from the file window onto the mirrored picture to copy it to that phone.
-
-![Drop a file onto the phone screen](docs/media/animations/kasa-mirror-drop-file-onto-phone-screen.webp)
-
-### File views
-
-Choose a view in the View menu: large icons, tiles, content, details and more.
-
-![File views](docs/media/animations/kasa-mirror-file-transfer-view-modes.webp)
+![Install an APK](docs/media/animations/kasa-mirror-apk-drag-install.webp)
 
 ## Capture
 
 ### Take a screenshot
 
-One button saves the phone picture and copies it to the clipboard.
+One button saves the phone picture and copies it to the clipboard. *Shown with a real phone.*
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-take-screenshot.webp" width="300" alt="Take a screenshot" /></p>
+<p align="center"><img src="docs/media/animations/kasa-mirror-screenshot-single.webp" width="560" alt="Take a screenshot" /></p>
 
-### Capture a region
+### Group screenshot
 
-Drag over the picture to capture only that area.
+All mirrored phones in one picture. *Shown with one real phone and simulated demo devices.*
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-capture-screen-region.webp" width="300" alt="Capture a region" /></p>
+![Group screenshot](docs/media/animations/kasa-mirror-screenshot-all.webp)
 
-### Record to MP4
+### Record a phone
 
-Start recording, keep using the phone, stop to save the video.
+Record one phone's screen to MP4. *Shown with a real phone.*
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-record-screen-to-mp4.webp" width="300" alt="Record to MP4" /></p>
+<p align="center"><img src="docs/media/animations/kasa-mirror-video-record-single.webp" width="560" alt="Record a phone" /></p>
 
-## Picture
+### Group recording
 
-### Zoom and fit
+Record all mirrored phones in one silent video. *Shown with one real phone and simulated demo devices.*
 
-Enlarge the picture step by step, reset it or fit it to the screen.
-
-<p align="center"><img src="docs/media/animations/kasa-mirror-zoom-in-and-fit-to-screen.webp" width="300" alt="Zoom and fit" /></p>
-
-### Space + drag to pan
-
-Move an enlarged picture with Space and the mouse.
-
-<p align="center"><img src="docs/media/animations/kasa-mirror-pan-zoomed-picture-space-drag.webp" width="300" alt="Space + drag to pan" /></p>
-
-### Rotate the phone screen
-
-Turn the phone's screen from the computer; the picture and its window follow. *Shown with a sample video.*
-
-![Rotate the phone screen](docs/media/animations/kasa-mirror-rotate-phone-screen.webp)
+![Group recording](docs/media/animations/kasa-mirror-video-record-all.webp)
 
 ## Connecting
 
-### Wireless pairing screens
+### USB and wireless
 
-Where to pair by QR code or pairing code (the code is hidden; no pairing is shown).
+Phones connected by USB, and wireless pairing by QR code or pairing code in the Device menu (no pairing is shown). *Shown with one real phone and simulated demo devices.*
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-wireless-pairing-screens.webp" width="560" alt="Wireless pairing screens" /></p>
+<p align="center"><img src="docs/media/animations/kasa-mirror-usb-wireless-connection.webp" width="420" alt="USB and wireless" /></p>
 
 ## Themes
 
 ### Four themes
 
-The same screen in each of the four themes. *Shown with simulated demo devices.*
+Switch between the four themes in Settings. *Shown with one real phone and simulated demo devices.*
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-switch-between-four-themes.webp" width="560" alt="Four themes" /></p>
+<p align="center"><img src="docs/media/animations/kasa-mirror-themes-four.webp" width="560" alt="Four themes" /></p>

@@ -5,7 +5,7 @@ KASA Mirror shows the screen of an Android device in a window on a Windows PC an
 
 **Free & Open Source · No Accounts · No Ads · No Tracking**
 
-Features and usage guide for **KASA Mirror 1.2.0**. Version 1.2.0 is available as the [standalone Setup on GitHub](https://github.com/kasa-family-apps/kasa-mirror/releases/tag/v1.2.0). Version 1.2.0 is also available in the [Microsoft Store](https://apps.microsoft.com/detail/9NQK6K1V4JB3). See [compatibility notes](#compatibility-notes) for device and platform limits.
+Features and usage guide for **KASA Mirror 1.3.0**. See [compatibility notes](#compatibility-notes) for device and platform limits.
 
 ## Contents
 
@@ -16,17 +16,20 @@ Features and usage guide for **KASA Mirror 1.2.0**. Version 1.2.0 is available a
 - [Phone controls](#phone-controls)
 - [AI agents](#ai-agents)
 - [Several phones](#several-phones)
+- [KASA Control Center](#kasa-control-center)
 - [Windows and view](#windows-and-view)
 - [Phone sound](#phone-sound)
 - [Screenshots](#screenshots)
 - [Screen recording](#screen-recording)
 - [File transfer](#file-transfer)
+- [Installing an app (APK)](#installing-an-app-apk)
 - [Menus, toolbar and shortcuts](#menus-toolbar-and-shortcuts)
 - [Settings](#settings)
 - [Themes and languages](#themes-and-languages)
 - [Installing, updating and uninstalling](#installing-updating-and-uninstalling)
 - [Privacy and connection protection](#privacy-and-connection-protection)
 - [Price and licence](#price-and-licence)
+- [New in 1.3.0](#new-in-130)
 - [New in 1.1.0](#new-in-110)
 - [Limitations](#limitations)
 - [Compatibility notes](#compatibility-notes)
@@ -51,17 +54,17 @@ Features and usage guide for **KASA Mirror 1.2.0**. Version 1.2.0 is available a
 - Connected devices are found automatically; each has a card with its name, kind, model, connection (USB, Wi-Fi, or USB and Wi-Fi) and state.
 - States shown: ready, mirroring, USB debugging approval needed, offline, waiting for permission, no permission, not supported (with the reason: Android too old, no screen to mirror, or a watch).
 - **Mirror** button or double-click opens a device; **Show** brings an already mirrored one to the front.
-- **Mirror all** and **Multi view** appear when two or more devices are ready.
+- **Mirror all**, **Multi view** and **Mirror all in separate windows** appear when two or more devices are ready.
+- **Drag to mirror:** drag a ready device's card out of the main window and its mirroring starts in a separate window where you drop it. Dropping it inside the window or cancelling starts nothing.
 - A phone connected by USB and Wi-Fi at the same time is shown as one card, and USB is preferred. An open connection is kept.
 - **×** removes a card from the list for the current session and closes its view. Nothing is forgotten; the card returns when the device really reconnects.
 - **Refresh** reads the devices again, asks adb to reconnect offline connections and clears dead or duplicate entries. It also brings back a card you removed if that device is still reachable. It does not restart active mirroring, sound or recording.
 - A Wi-Fi connection that is already offline when the program starts is not listed; a phone that drops while the program is running stays listed as offline and becomes ready again when it returns.
 - If a mirrored phone disappears for a few seconds, only its own view is closed; the others continue.
 
-![The device list with a phone mirrored beside it](images/01-theme-retro-walnut-98.png)
+![KASA Control Center beside three mirrored phones](images/01-control-center-three-phones.png)
 
-*KASA Phone A–D are simulated demo devices.*
-
+*Galaxy S22 Ultra is a real phone. Pixel 9 Pro, Xiaomi 15, OnePlus 13 and Galaxy S25 are simulated demo devices; the pictures do not show tests on those models.*
 
 ### Connection setup (adb)
 
@@ -80,10 +83,7 @@ Features and usage guide for **KASA Mirror 1.2.0**. Version 1.2.0 is available a
 - Only private or link-local (IPv4) addresses are accepted. There is no relay or cloud service.
 - QR pairing and automatic discovery need an adb that can search the local network; the pairing-code route with a typed address remains available without it.
 
-![Settings: connected devices, QR code pairing and pairing code](images/13-wireless-qr-and-code-pairing.png)
-
-More animations: [Wireless pairing screens](ANIMATIONS.md#wireless-pairing-screens)
-
+More animations: [USB and wireless](ANIMATIONS.md#usb-and-wireless)
 
 ## Picture
 
@@ -91,7 +91,7 @@ More animations: [Wireless pairing screens](ANIMATIONS.md#wireless-pairing-scree
 - H.264 video. The program requests up to 60 frames per second at about 16 Mbit/s; the rate actually reached depends on the phone, the PC and the connection. If a phone's encoder refuses a size, a smaller one is tried.
 - Video is decoded by the graphics hardware (Direct3D 11) when it passes the program's own check, otherwise by the processor.
 - Drawn by the graphics card (OpenGL 3.3) with Lanczos scaling, with a processor path as fallback.
-- **Picture quality:** general quality or a per-phone override: Automatic, Full, High (longest side 1920), Medium (1280), Low (960). A phone can follow the general setting again. General changes apply to connected phones that follow it; only the connection whose stream size changes restarts. Automatic adapts to the displayed picture and available performance.
+- **Picture quality:** general quality or a per-phone override: Automatic, Full, High (longest side 1920), Medium (1280), Low (960). A phone can follow the general setting again. General changes apply to connected phones that follow it; the picture size changes within the running connection, without interrupting mirroring. Automatic adapts to the displayed picture and available performance.
 - The status line shows resolution, frames per second and latency.
 
 ## Mouse and keyboard
@@ -118,7 +118,10 @@ More animations: [Wireless pairing screens](ANIMATIONS.md#wireless-pairing-scree
 - Screen on/off (power button), volume down, volume up.
 - Rotate the phone's screen left or right. This changes the phone's rotation settings; the earlier values are restored when the connection permits, and **Turn auto-rotate back on** restores them by hand.
 - Rotate only the picture on the PC, without rotating the phone.
-- **Keep the phone's screen on** (all connected phones; not offered for TV, car and watch devices): lengthens the screen timeout and restores the earlier value afterwards. Values you change yourself are respected, and you are told if a phone refuses. The lock screen is not changed.
+- **Keep the phone's screen on** (a setting you switch on; all connected phones, mirrored or not, over USB or Wi-Fi; not offered for TV, car and watch devices): regularly tells the phone that it is in use. The phone's screen timeout and developer settings are not changed. When the connection ends or KASA Mirror closes, the phone follows its own screen timeout again. It does not wake or unlock a sleeping phone, you can still turn the screen off by hand, and you are told if a phone refuses.
+- **Dark phone screen** (Device menu or Control Center): on supported phones, switches the phone's own screen dark while mirroring goes on. You can turn it back on at any time. When mirroring ends normally, KASA Mirror asks the phone to do this as well; if the screen stays dark, use the phone's power button. You are told if a phone does not support this. It is separate from the screen on/off button, which works like the power button.
+
+More animations: [Dark phone screen](ANIMATIONS.md#dark-phone-screen)
 
 ## AI agents
 
@@ -132,16 +135,27 @@ More animations: [Wireless pairing screens](ANIMATIONS.md#wireless-pairing-scree
 - **Separate window**: from the tab menu, or by dragging a tab or a multi view header out of the main window. Drag the window back onto the main window to rejoin. The connection, sound and a running recording continue. While you drag, a small live picture of the phone follows the pointer.
 - **Multi view**: all phones in one grid (two side by side; three or four in a 2×2 grid; five or six in 3×2, and so on). Drag the headers to reorder (the order is remembered), focus one phone, reset the layout. The selected phone receives the shortcuts and is the one you hear. Zoom steps apply to all phones shown.
 
-![Multi view with four phone views](images/09-multi-view-four-phones.png)
+![Five phones side by side, each in its own window](images/03-five-phones-normal-windows.png)
 
-![Phones in separate windows](images/10-four-separate-phone-windows.png)
+*One real phone and four simulated demo devices.*
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-multi-view-focus-one-phone.webp" width="560" alt="Multi view: focus one phone" /></p>
+More animations: [Control several phones](ANIMATIONS.md#control-several-phones)
 
-*KASA Phone A–D are simulated demo devices.*
+## KASA Control Center
 
-More animations: [Drag a tab into its own window](ANIMATIONS.md#drag-a-tab-into-its-own-window) · [Multi view: reorder phones](ANIMATIONS.md#multi-view-reorder-phones)
+- A permanent tab with a card for each mirrored phone. Choose **Selected device** or **All devices**; the current target is always shown. A phone's mirroring can be ended from its card.
+- **Capture:** screenshot, region (one phone only) and recording.
+- **Power and rotation:** screen on/off and rotate left or right.
+- **This phone:** phone screen on or dark, phone sound and volume, picture quality, and normal or frameless window. An action that is not possible for all devices at once is not available for that choice.
+- **Captures:** opens the screenshot or video folder. After saving, **Show in folder** selects the file in File Explorer.
+- Magnetic snapping and effects, device refresh, wireless connection, file transfer and all settings are reachable from here. The controls use the same values as the menus and Settings.
+- When every phone has a window of its own, the tab comes to the front by itself; **Show KASA Control Center automatically** in Settings turns this off.
 
+<p align="center"><img src="images/05-control-center-all-devices.png" width="420" alt="KASA Control Center with all devices selected" /></p>
+
+![Choosing one phone or all of them in the Control Center](docs/media/animations/kasa-mirror-multi-phone-control.webp)
+
+*One real phone and simulated demo devices.*
 
 ## Windows and view
 
@@ -149,23 +163,20 @@ More animations: [Drag a tab into its own window](ANIMATIONS.md#drag-a-tab-into-
 - **Fit to screen** and **full screen** (F11; leave with Esc, F11 or the on-screen button).
 - **Lock window ratio** keeps the phone's shape while resizing (on by default).
 - A picture larger than the window is moved with **Space + drag** or **Space + wheel** (Shift for sideways). A small on-screen helper explains this and can be switched off.
-- **Magnetic windows**: separate phone windows snap to each other and to screen edges, and linked windows move and resize together. Hold **Shift** while dragging to separate them.
+- **Magnetic windows**: separate phone windows snap to each other, to monitor edges and to the visible edges of other programs' windows; each of the three can be switched separately. Other programs' windows are never moved, resized or grouped. Linked phone windows move and resize together, come to the front together, keep their arrangement when a phone rotates and, with the ratio locked, close the gaps between them. Hold **Shift** while dragging to separate them or to pass an edge without snapping.
+- **Magnetic window effects**: three visual effects (Blue Arc, Plasma Curtain, Spark Bridge) and three sounds (Magnetic Pulse, Electric Arc, Plasma Fusion), with adjustable intensity and volume. Both can be turned off.
+- **Frameless view** (Alt+B): a phone in a separate window with only its picture and a thin edge. Drag the edge to move the window, its outer rim and corners to resize; a right click on the edge or Alt+B brings the normal frame back. While recording, the edge is red. A window opens with its normal frame the next time.
 - Window positions and sizes are remembered, and windows are brought back into view when monitors change.
 - Closing the main window ends the program, including its other windows; if a file copy is running, you are asked first.
 - One instance of the program runs per user; starting it again brings the window to the front.
 
-![Two linked phone windows](images/11-two-linked-phone-windows.png)
+![Five frameless phone windows joined into one row](images/04-five-phones-frameless-joined.png)
 
-![Phone windows next to each other and the View menu](images/08-magnetic-windows-view-menu.png)
+![Switching all phone windows to frameless and back](docs/media/animations/kasa-mirror-frameless-windows.webp)
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-magnetic-windows-snap-two-phones.webp" width="560" alt="Magnetic windows: snap together" /></p>
+*One real phone and simulated demo devices.*
 
-*KASA Phone A–D are simulated demo devices.*
-
-More animations: [Snap more windows](ANIMATIONS.md#snap-more-windows) · [Move snapped windows together](ANIMATIONS.md#move-snapped-windows-together) · [Shift + drag to separate](ANIMATIONS.md#shift--drag-to-separate) · [Resize snapped windows together](ANIMATIONS.md#resize-snapped-windows-together) · [Drag a window back into the app](ANIMATIONS.md#drag-a-window-back-into-the-app) · [Return a snapped group to the app](ANIMATIONS.md#return-a-snapped-group-to-the-app)
-
-More animations: [Zoom and fit](ANIMATIONS.md#zoom-and-fit) · [Space + drag to pan](ANIMATIONS.md#space--drag-to-pan) · [Rotate the phone screen](ANIMATIONS.md#rotate-the-phone-screen)
-
+More animations: [Join and separate windows](ANIMATIONS.md#join-and-separate-windows) · [Blue Arc effect](ANIMATIONS.md#blue-arc-effect) · [Plasma Curtain effect](ANIMATIONS.md#plasma-curtain-effect) · [Spark Bridge effect](ANIMATIONS.md#spark-bridge-effect) · [Snap to a monitor edge](ANIMATIONS.md#snap-to-a-monitor-edge) · [Snap to another program](ANIMATIONS.md#snap-to-another-program) · [Rotate the phone](ANIMATIONS.md#rotate-the-phone)
 
 ## Phone sound
 
@@ -180,9 +191,12 @@ More animations: [Zoom and fit](ANIMATIONS.md#zoom-and-fit) · [Space + drag to 
 - **Whole screen** (Alt+P) or **region** (Alt+S), taken at the phone's full resolution.
 - Region selection happens over the picture: drag to select, Enter for the whole screen, Esc or right click to cancel; the selected size is shown. A rotated view is respected.
 - Manual captures are copied to the PC clipboard **and** saved as PNG. Requested agent captures leave the PC clipboard alone unless requested. Saved captures use a PNG file named with the device name, date and time. Default folder: `Pictures\Screenshots`; changeable.
+- **Group screenshot:** all mirrored phones side by side in one picture, in their own proportions, without the desktop or other programs (Capture menu, or **All devices** in the Control Center).
 - A notice says what actually succeeded; click it to show the file in File Explorer.
 
-<p align="center"><img src="docs/media/animations/kasa-mirror-capture-screen-region.webp" width="300" alt="Capture a region" /></p>
+![One picture of all mirrored phones](docs/media/animations/kasa-mirror-screenshot-all.webp)
+
+*One real phone and simulated demo devices.*
 
 More animations: [Take a screenshot](ANIMATIONS.md#take-a-screenshot)
 
@@ -194,8 +208,9 @@ More animations: [Take a screenshot](ANIMATIONS.md#take-a-screenshot)
 - If the picture size changes (for example on rotation), recording continues in a new file.
 - The file is completed when you stop, disconnect or close the program; it is written in parts of about one second, so that an interrupted file is designed to play up to the last completed part.
 - A red recording indicator shows the time. A notice on completion opens the file's location. Default folder: `Videos`; changeable.
+- **Group recording:** all mirrored phones side by side in one MP4 file. A group recording has **no sound**. If one phone disconnects, the others continue; the recording ends with the last phone.
 
-More animations: [Record to MP4](ANIMATIONS.md#record-to-mp4)
+More animations: [Record a phone](ANIMATIONS.md#record-a-phone) · [Group recording](ANIMATIONS.md#group-recording)
 
 ## File transfer
 
@@ -212,18 +227,20 @@ More animations: [Record to MP4](ANIMATIONS.md#record-to-mp4)
 - Menu entries: **File transfer…**, **Pick files from this phone…**, **Send files to this phone…**
 - Works over USB and over a local wireless connection.
 
-| | |
-|---|---|
-| ![File transfer between the computer and a phone](images/05-file-transfer-pc-to-phone.png)<br>This computer and a phone | ![File transfer between two phones](images/06-file-transfer-phone-to-phone.png)<br>Two phones |
-| ![File transfer with picture thumbnails](images/07-file-transfer-photo-thumbnails.png)<br>Picture thumbnails | ![File transfer in the content view](images/12-file-transfer-content-view.png)<br>Content view |
+![File transfer between the computer and a phone](images/06-file-transfer.png)
 
-All eight views are shown in the animation below.
+*The phone shown is a simulated demo device.*
 
-![Drag files: PC to phone](docs/media/animations/kasa-mirror-drag-and-drop-files-pc-to-phone.webp)
+More animations: [Copy a file](ANIMATIONS.md#copy-a-file)
 
-![File views](docs/media/animations/kasa-mirror-file-transfer-view-modes.webp)
+## Installing an app (APK)
 
-More animations: [Drag files: phone to PC](ANIMATIONS.md#drag-files-phone-to-pc) · [Drag files: phone to phone](ANIMATIONS.md#drag-files-phone-to-phone) · [Copy files with buttons](ANIMATIONS.md#copy-files-with-buttons) · [Copy a folder and files](ANIMATIONS.md#copy-a-folder-and-files) · [Drop a file onto the phone screen](ANIMATIONS.md#drop-a-file-onto-the-phone-screen)
+- Drop one APK file onto a phone's picture. A window shows the app, package, version, size and phone; nothing is installed until you choose **Install**.
+- You can choose **Copy as a file instead**, or cancel. After installing, **Open app** starts it.
+- An app that is already installed is updated and keeps its data. A newer version is not replaced by an older one, and an app from another source (another signature) is not changed.
+- Android's own checks stay in place: the phone may ask for confirmation on its screen or refuse the installation, and you are told why. Install only files from sources you trust.
+
+![Dropping an APK file onto a phone's picture and confirming](docs/media/animations/kasa-mirror-apk-drag-install.webp)
 
 ## Menus, toolbar and shortcuts
 
@@ -248,6 +265,7 @@ Shared settings stay in step with Settings; per-phone choices remain separate.
 | Alt+G | Reset zoom |
 | F11 | Full screen |
 | Alt+L | Lock window ratio |
+| Alt+B | Frameless view (separate phone window) |
 | Alt+P | Screenshot |
 | Alt+S | Region screenshot |
 | Alt+Left / Alt+Right | Rotate the phone's screen |
@@ -272,15 +290,7 @@ Shared settings stay in step with Settings; per-phone choices remain separate.
 - First start uses the language chosen in Setup, otherwise the Windows display language, otherwise English. Languages can be changed while the program is running; language names and number formats follow the chosen language.
 - The privacy policy is available in English and Turkish; other languages show the English text.
 
-| | |
-|---|---|
-| ![Retro Walnut 98 theme](images/01-theme-retro-walnut-98.png)<br>Retro Walnut 98 | ![Retro Titanium 98 theme](images/02-theme-retro-titanium-98.png)<br>Retro Titanium 98 |
-| ![Light theme](images/03-theme-light.png)<br>Light | ![Dark theme](images/04-theme-dark.png)<br>Dark |
-
-![Settings: language, theme, window options and picture quality](images/14-general-settings.png)
-
-<p align="center"><img src="docs/media/animations/kasa-mirror-switch-between-four-themes.webp" width="560" alt="The device list in four themes" /></p>
-
+<p align="center"><img src="docs/media/animations/kasa-mirror-themes-four.webp" width="560" alt="The device list in four themes" /></p>
 
 ## Installing, updating and uninstalling
 
@@ -308,9 +318,14 @@ Shared settings stay in step with Settings; per-phone choices remain separate.
 - Open source under **GPL-3.0-or-later**. Third-party components keep their own licences, listed in `THIRD_PARTY_NOTICES.md`. The KASA name, including "KASA Mirror", and the logos are not covered by the code licence and are handled separately; no trademark registration is claimed.
 - KEIS (KASA Engraved Icon Set) is owned by KASA Family Apps. The icon code published with KASA Mirror is covered by GPL-3.0-or-later, with no added restriction. Unpublished parts of the shared KEIS library remain private. Licence rights already granted remain unaffected.
 
+## New in 1.3.0
+
+- **New:** [KASA Control Center](#kasa-control-center); drag a device card to mirror it, and all ready phones in [separate windows](#device-list) with one command; snapping to other programs' windows, automatic alignment and [effects](#windows-and-view); [frameless view](#windows-and-view); [dark phone screen](#phone-controls) on supported phones; [APK install](#installing-an-app-apk) by drag and drop; [group screenshot](#screenshots) and silent [group recording](#screen-recording).
+- **Improved:** the phone's screen can be kept on, when you switch this on, without changing phone settings; picture quality changes without interrupting mirroring; lossless screenshots are saved faster (the time depends on the phone, the picture and the PC); simpler device management, help balloons that match the theme and easier access to saved files.
+
 ## New in 1.1.0
 
-These changes are part of version 1.1.0, in the Microsoft Store edition and the standalone installer; the source is the tag `v1.1.0`. Later changes of version 1.2.0 are described in the sections above.
+These changes are part of version 1.1.0, in the Microsoft Store edition and the standalone installer; the source is the tag `v1.1.0`. Changes of later versions are described in the sections above.
 
 - **Text size:** Settings > General offers 100, 105, 110, 115 or 120 % on top of Windows' own text size setting. It is applied at once, saved, and does not touch the phone picture. The program also follows a change of Windows' text size (and of screen resolution and scaling) while it runs.
 - **File transfer right-click menu:** Open, Open with, Cut, Copy, Paste, Rename, Delete, New folder and Properties, for the PC and for phones. A phone's file is opened from a read-only temporary copy on the PC. **Cut** removes an original only after every file of it was written and verified in the destination (a cancelled, failed or partly skipped copy keeps the original). **Delete** always asks first: on the PC it goes to the Recycle Bin, on a phone it cannot be undone. Nothing is replaced silently. Copying itself still never deletes anything.
@@ -322,8 +337,10 @@ These changes are part of version 1.1.0, in the Microsoft Store edition and the 
 - 64-bit Windows (x86-64) and Android devices only; iPhone and iPad are not supported.
 - Android 9 and older and watches are not supported. Wireless needs Android 11 or newer.
 - One pointer only: no pinch or other multi-finger gestures.
-- No app installation to the phone, no phone camera or microphone streaming, no game controller support.
-- No option to keep mirroring with the phone's screen switched off, and no selection of a secondary or virtual display.
+- Apps are installed only from an APK file you drop and confirm (one file at a time; no split packages). No phone camera or microphone streaming, no game controller support.
+- The dark phone screen works only on phones that support it. If the phone itself is asleep or locked, wake it first.
+- Region screenshots are for one phone at a time; group recordings have no sound.
+- No selection of a secondary or virtual display.
 - Video is H.264 only; there are no settings for bit rate or frame rate.
 - Connections are local (USB or the same network); there is no remote access over the Internet.
 - Screens and sound that Android or an app protects (for example some banking or protected video apps) may appear black or silent.
@@ -345,4 +362,5 @@ Compatibility has not yet been established for:
 - Restricted networks and firewalls, and wireless transfer performance across devices
 - A broad range of graphics hardware, screen readers and Windows high-contrast mode
 - Update notices against a live release, including after the PC wakes from sleep
-- Store-managed updates to a later version (no later version has been published yet)
+- Dragging and snapping across monitors with different scaling, and high-DPI displays
+- APK installation and the dark phone screen across manufacturers and Android versions

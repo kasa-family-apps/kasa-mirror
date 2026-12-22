@@ -55,7 +55,8 @@ def _palette(colors: dict, disabled_text: tuple) -> QPalette:
 
 # The list a drop-down opens: Fusion paints its picked row from its own colours (pale on pale); this makes the picked and the hovered row use the palette's highlight pair, which is readable
 # in both looks (white on teal, contrast >= 4.5).
-POPUP_SHEET = ("QComboBox QAbstractItemView { selection-background-color: palette(highlight); selection-color: palette(highlighted-text); } "
+POPUP_SHEET = ("QToolTip { background: palette(window); color: palette(window-text); border: 1px solid palette(mid); padding: 4px 7px; } "     # the balloons wear the look's own panel, words and edge
+               "QComboBox QAbstractItemView { selection-background-color: palette(highlight); selection-color: palette(highlighted-text); } "
                "QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selected { background: palette(highlight); color: palette(highlighted-text); }")
 
 

@@ -14,6 +14,7 @@ import dev.kasamirror.server.ports.DisplayState;
 import dev.kasamirror.server.ports.KeyFrames;
 import dev.kasamirror.server.ports.Mirror;
 import dev.kasamirror.server.ports.Options;
+import dev.kasamirror.server.ports.SizeRequest;
 
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -30,7 +31,7 @@ public final class VideoArm {
     private VideoArm() {
     }
 
-    /** Streams until the client goes away, restarting the capture when the display size changes. */
+    /** Streams until the client goes away, restarting the capture when the display size or the asked picture size changes. */
     public static void stream(Options opt, DataOutputStream out) throws Exception {
         while (true) {
             DisplayState state = DisplayAccess.state(opt.displayId);
@@ -91,6 +92,8 @@ public final class VideoArm {
                     sync.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
                     codec.setParameters(sync);
                 }
+                int asked = SizeRequest.take();
+                boolean resize = asked >= 0 && asked != opt.maxSize;
                 if (index >= 0) {
                     ByteBuffer data = codec.getOutputBuffer(index);
                     if (info.size > 0 && data != null) {
@@ -103,6 +106,10 @@ public final class VideoArm {
                         StreamWriter.packet(out, info.presentationTimeUs, buf, info.size);
                     }
                     codec.releaseOutputBuffer(index, false);
+                }
+                if (resize) {
+                    opt.maxSize = asked;                    // the same connection, a new capture: sound, control and a darkened screen go on
+                    return true;
                 }
                 long now = System.nanoTime();
                 if ((now - lastPoll) / 1_000_000L >= (hurried ? HURRIED_POLL_MS : POLL_MS)) {

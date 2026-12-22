@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPalette, QPen
 from PySide6.QtWidgets import QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from ...host.engraving import engraved
-from ...ports import icons, looks, textsize
+from ...ports import balloons, icons, looks, textsize
 
 ICON = 26                      # the icon of a card (logical pixels at 100 %)
 ARROW = 18
@@ -49,7 +49,7 @@ class OneLine(QLabel):
         shown = self._full if width == 0 or self.fontMetrics().horizontalAdvance(self._full) <= width else self.fontMetrics().elidedText(self._full, Qt.TextElideMode.ElideRight, width)
         if shown != self.text():
             super().setText(shown)
-        self.setToolTip(self._full if shown != self._full else "")
+        balloons.say(self, self._full if shown != self._full else "")
         self.updateGeometry()
 
     def resizeEvent(self, event):                          # noqa: N802

@@ -4,14 +4,16 @@
 
 ## Download
 
-Microsoft Store (main distribution and update channel): <Store address>
+Microsoft Store (recommended; signed by the Store, automatic updates): https://apps.microsoft.com/detail/9NQK6K1V4JB3
 
-<!-- Only if this release has a SIGNED Setup, add the table and the lines below. An unsigned Setup is never published. -->
+Standalone installer, with the same version and features as the Store edition. **This Setup is not digitally signed.** Windows cannot confirm who published it, so SmartScreen or another protection may warn you. Take the warning seriously: download the file only from this official page, compare its SHA-256, and do not run it if the values differ.
+
+<!-- The Setup is published unsigned and always called unsigned. Fill in the size and the SHA-256 from the final file only; never guess them. -->
 | File | Size | SHA-256 |
 |---|---|---|
 | `KASA-Mirror-Setup.exe` | NN.N MB | `…` |
 
-Designed for per-user installation without administrator elevation. Signed by: **<publisher name>**.
+Designed for per-user installation without administrator elevation.
 
 Check the file: `Get-FileHash .\KASA-Mirror-Setup.exe -Algorithm SHA256`
 

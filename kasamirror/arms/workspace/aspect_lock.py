@@ -33,7 +33,8 @@ class AspectWindowMixin:
         return super().nativeEvent(event_type, message)
 
     def _constrain(self, tab, edge: int, rect) -> bool:
-        if not tab.fit.locked:
+        magnet = getattr(self, "magnet", None)
+        if not tab.fit.locked and (magnet is None or magnet.group_size(self) < 2):      # (a joined phone window keeps its shape with the lock off too)
             return False
         rw, rh = tab.canvas.rotated_native_size()
         if not rw or not rh:

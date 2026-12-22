@@ -8,7 +8,7 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer
 from PySide6.QtWidgets import QHBoxLayout, QListWidget, QListWidgetItem, QStackedWidget, QWidget
 
-from ...ports import looks, SettingsHooks, texts, tr
+from ...ports import balloons, looks, SettingsHooks, texts, tr
 from . import look
 from .pages import build_pages
 
@@ -98,7 +98,7 @@ class SettingsWindow(QWidget):
             icon, page = self.pages[key]
             item.setIcon(look.category_icon(icon))
             item.setText("" if self._compact else tr(page.title_key))
-            item.setToolTip(tr(page.title_key))
+            balloons.say(item, tr(page.title_key))
             item.setSizeHint(QSize(0, 44))
         for _icon, page in self.pages.values():
             page.retranslate()

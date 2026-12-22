@@ -6,8 +6,6 @@ Two threads on purpose: if scaling is slow the picture skips frames, the decoder
 """
 from __future__ import annotations
 
-import os
-import queue
 import threading
 import time
 from typing import Callable
@@ -16,6 +14,7 @@ from PySide6.QtGui import QImage, QTransform
 
 from ...ports import Frame, YuvFrame
 from . import ffdecode, hwdecode
+from .livequeue import LiveQueue, MAX_AGE
 
 LANCZOS_MAX_PIXELS = 1_100_000      # above this the slower Lanczos scaler would hold the picture back
 
@@ -81,7 +80,12 @@ class FramePipeline:
         self._on_frame_ready = on_frame_ready
         self._on_stats = on_stats
         self._stopping = threading.Event()
-        self._packets: queue.Queue = queue.Queue()
+        self._packets = LiveQueue()
+        self._sample = (0.0, 0.0, 0.0)
+        self._latest_stamp = (0, 0.0)
+        self._confirmed = (-1, 0.0)
+        self._late = 0.0
+        self._next_confirm = 0.0
         self._target = (0, 0, 0)
         self._raw = None
         self._raw_ready = threading.Condition()
@@ -103,9 +107,22 @@ class FramePipeline:
 
     def stop(self):
         self._stopping.set()
+        self._packets.close()
+        with self._raw_ready:
+            self._raw_ready.notify()
 
-    def feed(self, arrived: float, data: bytes):
-        self._packets.put((arrived, data))
+    def feed(self, arrived: float, data: bytes, pts_us=None):
+        self._packets.put(arrived, data, pts_us)
+
+    def metrics(self):
+        at, lag, changed = self._sample
+        epoch, arrived = self._confirmed
+        queue = self._packets.snapshot()
+        # A timely picture stays current during encoder silence. An unconfirmed newer
+        # picture, a slow hand-over or a lost stream must never validate an agent preview.
+        live = (not self._stopping.is_set() and epoch == queue["resets"] and not self._pending
+                and (arrived >= queue["newest"] or time.perf_counter() - arrived <= MAX_AGE))
+        return dict(queue, sampled_at=at, lag_ms=lag, changed_fps=changed, live=live, last_late=self._late)
 
     def set_target(self, width: int, height: int, rotation: int = 0):
         """Size to scale frames to before they are rotated by `rotation` degrees clockwise (device
@@ -116,9 +133,21 @@ class FramePipeline:
         self._gpu = bool(on)
 
     def take_frame(self) -> Frame | None:
+        late = False
         with self._lock:
+            epoch, arrived = self._latest_stamp
+            if self._stopping.is_set() or epoch != self._packets.epoch:
+                self._latest = None
+            elif self._pending:
+                late = time.perf_counter() - arrived > MAX_AGE
+                self._confirmed = (-1, 0.0) if late else self._latest_stamp
             self._pending = False
-            return self._latest
+            picture = self._latest
+        # A late hand-over does not prove the picture current, and a still phone may send nothing more: ask it for a fresh one.
+        if late and self._request_key is not None and time.perf_counter() >= self._next_confirm:
+            self._next_confirm = time.perf_counter() + 2.0
+            self._request_key()
+        return picture
 
     # --- stage 1: decode --------------------------------------------------------------------
 
@@ -127,11 +156,18 @@ class FramePipeline:
         hw_filter = ParameterSetFilter()
         try:
             while not self._stopping.is_set():
-                try:
-                    arrived, data = self._packets.get(timeout=0.2)
-                except queue.Empty:
+                packet = self._packets.get()
+                if packet is None:
+                    if not self._stopping.is_set() and self._request_key is not None:
+                        self._request_key()
                     continue
+                arrived, data, epoch, restart = packet
                 try:
+                    if restart:
+                        decoder.flush()
+                        if checker is not None:
+                            checker.flush()
+                        hw_filter = ParameterSetFilter()
                     feed = data
                     if decoder.hardware and hw_filter is not None:
                         feed = hw_filter(data)
@@ -149,10 +185,17 @@ class FramePipeline:
                     decoder, checker = self._back_to_software(decoder, checker, f"memory access error in the hardware decoder: {e}")
                     continue
                 except ffdecode.DecodeError:
+                    if restart:
+                        self._packets.failed_restart(epoch)
                     continue  # a damaged packet; the next key frame repairs the picture
+                if frames:
+                    self._packets.decoded(epoch)
                 for frame in frames:
                     with self._raw_ready:
-                        stale, self._raw = self._raw, (arrived, frame)   # the scaler only ever wants the newest
+                        if self._stopping.is_set() or epoch != self._packets.epoch:
+                            frame.close()
+                            continue
+                        stale, self._raw = self._raw, (arrived, frame, epoch)
                         self._raw_ready.notify()
                     if stale is not None:
                         stale[1].close()
@@ -219,7 +262,8 @@ class FramePipeline:
     # --- stage 2: scale and convert ---------------------------------------------------------
 
     def _scale_loop(self):
-        shown, lag_sum, window_start = 0, 0.0, time.perf_counter()
+        shown, changed, lag_sum, window_start = 0, 0, 0.0, time.perf_counter()
+        last_epoch = 0
         scaler = ffdecode.Scaler()
         last, last_target = None, None           # the picture on screen: a frame identical to it at the same size needs no work at all
         try:
@@ -230,26 +274,45 @@ class FramePipeline:
                     taken, self._raw = self._raw, None
                 if taken is None:
                     continue
-                arrived, frame = taken
+                arrived, frame, epoch = taken
+                now = time.perf_counter()
+                if epoch != self._packets.epoch:
+                    frame.close()
+                    continue
+                if now - arrived > MAX_AGE:
+                    self._late = time.monotonic()
+                if epoch != last_epoch or now - window_start > 2.5:
+                    shown, changed, lag_sum, window_start = 0, 0, 0.0, now
+                    if epoch != last_epoch:
+                        last_target = None
+                    last_epoch = epoch
                 target = self._target
                 if last is not None and target == last_target and frame.same_picture(last):
                     self.unchanged += 1                  # still screen: no scaling, no colour conversion, no repaint
+                    with self._lock:
+                        self._latest_stamp = epoch, arrived
+                        if not self._pending and now - arrived <= MAX_AGE:
+                            self._confirmed = self._latest_stamp
                     frame.close()
                 else:
                     try:
-                        self._publish(frame, scaler)
+                        if not self._publish(frame, scaler, epoch, arrived):
+                            frame.close()
+                            continue
                     except Exception:
                         frame.close()
                         continue
                     if last is not None:
                         last.close()
                     last, last_target = frame, target
+                    changed += 1
                 shown += 1
-                lag_sum += (time.perf_counter() - arrived) * 1000
                 now = time.perf_counter()
+                lag_sum += (now - arrived) * 1000
                 if now - window_start >= 1.0:
+                    self._sample = (time.monotonic(), lag_sum / shown, changed / (now - window_start))
                     self._on_stats(shown / (now - window_start), lag_sum / shown)
-                    shown, lag_sum, window_start = 0, 0.0, now
+                    shown, changed, lag_sum, window_start = 0, 0, 0.0, now
         finally:
             scaler.close()
             if last is not None:
@@ -259,11 +322,10 @@ class FramePipeline:
             if leftover is not None:
                 leftover[1].close()
 
-    def _publish(self, frame, scaler):
+    def _publish(self, frame, scaler, epoch, arrived):
         native_w, native_h = frame.width, frame.height
         if self._gpu and frame.format in ffdecode.GPU_FORMATS:
-            self._publish_yuv(frame)
-            return
+            return self._commit(self._yuv(frame), epoch, arrived)
         tw, th, rotation = self._target
         if 0 < tw < native_w and 0 < th < native_h:
             # Downscaling is where sharpness is lost: bilinear (the default) halves it, Lanczos keeps ~95%.
@@ -277,14 +339,9 @@ class FramePipeline:
         if rotation:
             image = image.transformed(QTransform().rotate(rotation))         # clockwise, like the view rotation; exact for multiples of 90
             pixels = b""                                                      # the rotated picture owns its pixels
-        with self._lock:
-            self._latest = Frame(image, pixels, native_w, native_h, rotation)
-            if self._pending:
-                return
-            self._pending = True
-        self._on_frame_ready()
+        return self._commit(Frame(image, pixels, native_w, native_h, rotation), epoch, arrived)
 
-    def _publish_yuv(self, frame):
+    def _yuv(self, frame):
         """No scaling and no colour conversion here: the graphics card does both. The planes stay where the decoder put them (one more reference to
         the frame keeps them alive until the picture has been drawn)."""
         keep = frame.clone()
@@ -295,9 +352,18 @@ class FramePipeline:
             yuv = YuvFrame(w, h, ((data[0], lines[0], w, h), (data[1], lines[1], cw, ch)), keep, nv12=True)
         else:
             yuv = YuvFrame(w, h, ((data[0], lines[0], w, h), (data[1], lines[1], cw, ch), (data[2], lines[2], cw, ch)), keep)
+        return Frame(None, b"", w, h, 0, yuv)
+
+    def _commit(self, picture, epoch, arrived):
         with self._lock:
-            self._latest = Frame(None, b"", w, h, 0, yuv)
+            if self._stopping.is_set() or epoch != self._packets.epoch:
+                return False
+            if time.perf_counter() - arrived > MAX_AGE:
+                self._late = time.monotonic()
+            self._latest = picture
+            self._latest_stamp = epoch, arrived
             if self._pending:
-                return
+                return True
             self._pending = True
         self._on_frame_ready()
+        return True

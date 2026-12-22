@@ -3,6 +3,8 @@
 """Long names: a label that shortens itself to its width (full text on hover) and a helper for tab titles."""
 from __future__ import annotations
 
+from ...ports import balloons
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import QLabel, QSizePolicy
@@ -26,7 +28,7 @@ class ElidedLabel(QLabel):
 
     def set_full_text(self, text: str):
         self._full = text
-        self.setToolTip(text)
+        balloons.say(self, text)
         self._elide()
 
     def full_text(self) -> str:

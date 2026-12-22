@@ -192,4 +192,6 @@ if str(shots) not in ("", "."):
             win.grab().save(str(shots / f"multi_empty_{theme}_{count}.png"))
 check("the old long text about USB is gone from every language", all("multi.empty" not in catalog.load(c) for c in ("en", "tr", "de", "ar", "ja")))
 print("\nALL OK" if not fails else f"\n{len(fails)} FAILED: {fails}", flush=True)
-os._exit(1 if fails else 0)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _leave import leave  # noqa: E402
+leave(1 if fails else 0)

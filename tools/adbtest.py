@@ -29,6 +29,8 @@ Path(scrcpy_dir).mkdir(parents=True)
 Path(scrcpy_dir, "adb.exe").write_bytes(b"MZ")
 check("stand-in scrcpy adb.exe created for the test", Path(scrcpy_dir, "adb.exe").is_file())
 
+# The order of the places only: the stand-ins are two-byte files, so the version and signature check (its own tests: adbintegrationtest, adbsecuritytest) is answered here with yes.
+real_usable, adb.is_usable = adb.is_usable, lambda path: True
 with tempfile.TemporaryDirectory() as tmp:
     empty = {"LOCALAPPDATA": tmp, "PATH": ""}
     check("nothing installed -> not found", adb.find_adb(empty) is None)
@@ -45,6 +47,12 @@ with tempfile.TemporaryDirectory() as tmp:
     override.parent.mkdir()
     override.write_bytes(b"MZ")
     check("KASA_MIRROR_ADB override wins", adb.find_adb({"LOCALAPPDATA": tmp, "PATH": str(clean), "KASA_MIRROR_ADB": str(override)}) == str(override))
+
+adb.is_usable = real_usable
+with tempfile.TemporaryDirectory() as tmp:
+    fake = Path(tmp) / "adb.exe"
+    fake.write_bytes(b"MZ")
+    check("an unsigned stand-in is refused by the real check", adb.find_adb({"LOCALAPPDATA": tmp, "PATH": tmp}) is None)
 
 real = adb.find_adb()
 check("on this PC the app now uses", real is not None and "scrcpy" not in real.lower(), real)
@@ -63,6 +71,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("progress was reported up to the full size", bool(seen) and seen[-1] == info.size, f"last {seen[-1]}")
     out = subprocess.run([str(path), "version"], capture_output=True, text=True).stdout.splitlines()[:2]
     check("downloaded adb runs", "Android Debug Bridge" in " ".join(out), " | ".join(out))
+    check("the downloaded adb passes the check the program makes before it runs an adb (version and Google signature)", adb.is_usable(path))
     marker = (path.parent / "KASA-MIRROR-ACCEPTED.json").read_text(encoding="utf-8")
     check("acceptance record written", adbfetch.LICENSE_ID in marker)
 

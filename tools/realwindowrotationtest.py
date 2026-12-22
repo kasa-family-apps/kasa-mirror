@@ -101,4 +101,6 @@ finally:
     if now != ORIGINAL:
         fails.append("phone not back to its earlier settings")
 print("ALL OK" if not fails else f"{len(fails)} FAILED: {fails}")
-os._exit(1 if fails else 0)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _leave import leave  # noqa: E402
+leave(1 if fails else 0)

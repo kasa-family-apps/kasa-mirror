@@ -58,11 +58,11 @@ def button_down() -> bool:
 class TearSession(QObject):
     """One outward drag. `update` is called on every move with the pointer, `finish` on the drop."""
 
-    def __init__(self, window: QWidget, source, title: str):
-        """`source(side)`: the phone's small picture (canvas.thumbnail); `title`: the phone's name (shown on a plain card until there is a picture)."""
+    def __init__(self, window: QWidget, source, title: str, opacity: float | None = None):
+        """`source(side)`: the phone's small picture (canvas.thumbnail); `title`: the phone's name (shown on a plain card until there is a picture); `opacity`: how solid the preview is."""
         super().__init__(window)
         self._window = window
-        self.preview = DragPreview(source, title)
+        self.preview = DragPreview(source, title, opacity=opacity)
         self.cancelled = False
         self.outside = False
         QApplication.instance().installEventFilter(self)
@@ -201,7 +201,7 @@ class RejoinWatcher(QObject):
 
     @_quiet
     def eventFilter(self, _watched, event):                       # noqa: N802 (Qt name)
-        if event.type() == QEvent.Type.Move and not self._moving and button_down() and not self._carried_by_main():
+        if event.type() == QEvent.Type.Move and not self._moving and button_down() and not self._carried_by_main() and not getattr(self._win, "placing", False):
             self._moving = True
             self._start_pos = event.oldPos()
             self._start_size = self._win.size()
