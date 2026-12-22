@@ -6,7 +6,7 @@
   <p><strong>Your Android device on your Windows desktop.</strong></p>
   <p><strong>Free &amp; Open Source · No Accounts · No Ads · No Tracking</strong></p>
   <p>Mirror and control it over USB or encrypted local Wi-Fi, manage several phones together and copy files.</p>
-  <p><sub>Latest version: <a href="https://github.com/kasa-family-apps/kasa-mirror/releases/latest">1.3.0</a>. An Android screen mirroring and control app for Windows; it is not related to TP-Link Kasa smart-home products.</sub></p>
+  <p><sub>Latest version: <a href="https://github.com/kasa-family-apps/kasa-mirror/releases/latest">1.2.0</a> (version 1.3.0 is not released yet). An Android screen mirroring and control app for Windows; it is not related to TP-Link Kasa smart-home products.</sub></p>
   <p>
     <img src="docs/branding/badge-free.svg" width="151" height="28" alt="Free and open source" />
     <img src="docs/branding/badge-license.svg" width="132" height="28" alt="GPL-3.0-or-later" />
@@ -91,7 +91,9 @@ Four themes (Retro Walnut 98 is the default) or follow Windows, and 15 languages
 
 **[All 18 animations, one feature each](ANIMATIONS.md)** and **[all screenshots](GALLERY.md)** are on separate pages. The complete list, with every option and limitation, is in [FEATURES.md](FEATURES.md).
 
-## New in 1.3.0
+## Coming in 1.3.0 (not released yet)
+
+Version 1.3.0 is not released yet: its source is published, and the released version is 1.2.0 until 1.3.0 appears in the Microsoft Store. The pictures and animations on this page show version 1.3.0.
 
 - **KASA Control Center:** a permanent tab for managing mirrored phones one by one or all together: screenshots, recording, sound, picture quality, rotation, screen and window look.
 - **Flexible mirroring:** drag a ready device's card out of the main window, or open all ready phones in separate windows with one command.

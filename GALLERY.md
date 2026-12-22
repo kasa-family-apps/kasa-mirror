@@ -5,7 +5,7 @@
 
 **Free & Open Source · No Accounts · No Ads · No Tracking**
 
-Pictures of version 1.3.0 in the Dark theme; Retro Walnut 98 is the default. Galaxy S22 Ultra is a real phone. Pixel 9 Pro, Xiaomi 15, OnePlus 13 and Galaxy S25 are **simulated demo devices**; the pictures do not show tests on those models.
+Pictures of version 1.3.0 (not released yet) in the Dark theme; Retro Walnut 98 is the default. Galaxy S22 Ultra is a real phone. Pixel 9 Pro, Xiaomi 15, OnePlus 13 and Galaxy S25 are **simulated demo devices**; the pictures do not show tests on those models.
 
 ## KASA Control Center
 

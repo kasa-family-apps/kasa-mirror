@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # KASA Mirror in motion
 
-18 short animations of version 1.3.0, one feature each. This page loads about 31 MB. [Back to the main page](README.md) · [All features](FEATURES.md)
+18 short animations of version 1.3.0 (not released yet), one feature each. This page loads about 31 MB. [Back to the main page](README.md) · [All features](FEATURES.md)
 
 Galaxy S22 Ultra is a real phone. Pixel 9 Pro, Xiaomi 15, OnePlus 13 and Galaxy S25 are **simulated demo devices**; the pictures do not show tests on those models. The recordings use the Dark theme; Retro Walnut 98 is the default.
 
