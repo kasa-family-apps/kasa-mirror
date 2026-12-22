@@ -5,7 +5,7 @@ KASA Mirror shows the screen of an Android device in a window on a Windows PC an
 
 **Free & Open Source · No Accounts · No Ads · No Tracking**
 
-Features and usage guide for **KASA Mirror 1.3.0**. Version 1.3.0 is not released yet: its source is published, and the released version is 1.2.0 until 1.3.0 appears in the Microsoft Store. See [compatibility notes](#compatibility-notes) for device and platform limits.
+Features and usage guide for **KASA Mirror 1.3.0**. See [compatibility notes](#compatibility-notes) for device and platform limits.
 
 ## Contents
 
